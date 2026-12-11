@@ -7,9 +7,10 @@ Verify that the Vue frontend can call the NestJS backend.
 ## Current behavior
 
 1. The Home page mounts.
-2. The frontend sends `GET http://localhost:3000/ping`.
-3. The backend returns the plain-text value `pong`.
-4. The frontend stores the response and renders it below "Home".
+2. The frontend sends `GET /ping` using `VITE_API_URL`, or `http://localhost:3000/ping` for local Vite development.
+3. Docker routes the `/api/ping` frontend request through Nginx to the backend.
+4. The backend returns the plain-text value `pong`.
+5. The frontend stores the response and renders it below "Home".
 
 ## API contract
 
@@ -39,9 +40,12 @@ CORS is enabled by the backend application.
 
 - CORS and listen setup: `back/src/main.ts`
 - Root module: `back/src/app.module.ts`
-- Ping module: `back/src/ping/ping.module.ts`
-- Controller: `back/src/ping/ping.controller.ts`
-- Service: `back/src/ping/ping.service.ts`
+- Ping module: `back/src/modules/ping/ping.module.ts`
+- Controller: `back/src/modules/ping/ping.controller.ts`
+- Service: `back/src/modules/ping/ping.service.ts`
+- Infrastructure module: `back/src/infrastructure/infrastructure.module.ts`
+- Prisma module: `back/src/infrastructure/prisma/prisma.module.ts`
+- Prisma service: `back/src/infrastructure/prisma/prisma.service.ts`
 
 The backend listens on `PORT` or port `3000` by default.
 

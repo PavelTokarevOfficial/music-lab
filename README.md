@@ -7,6 +7,8 @@ and a NestJS backend.
 
 - `front/` - Vue 3, Vite, and TypeScript client.
 - `back/` - NestJS API.
+- `back/src/infrastructure/` - Prisma database and S3/MinIO infrastructure services.
+- `back/src/modules/` - application feature modules.
 - `docs/features/` - feature specifications shared by frontend and backend.
 - `AGENTS.md` - entry point for AI agents working in this repository.
 
@@ -25,6 +27,61 @@ npm run dev
 ```
 
 The frontend runs with Vite and calls the API at `http://localhost:3000`.
+
+## Docker Compose
+
+Start the frontend, backend, PostgreSQL, and S3-compatible storage with one command:
+
+```bash
+docker compose up --build
+```
+
+The services are available at:
+
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:3000`
+- PostgreSQL: `localhost:5432`
+- S3 API (MinIO): `http://localhost:9000`
+- MinIO Console: `http://localhost:9001`
+- Создайте bucket `music-lab` в MinIO Console при первом запуске
+
+S3 credentials:
+
+- Access key: `minioadmin`
+- Secret key: `minioadmin`
+- Bucket: `music-lab`
+
+Stop and remove containers:
+
+```bash
+docker compose down
+```
+
+To also remove the PostgreSQL and S3 volumes:
+
+```bash
+docker compose down -v
+```
+
+## Prisma CLI
+
+Run Prisma commands from `back/`:
+
+```bash
+cd back
+npm run prisma:generate
+npm run prisma:push
+npm run prisma:migrate -- --name init
+npm run prisma:migrate:deploy
+npm run prisma:studio
+npm run prisma:reset
+```
+
+The local database URL is:
+
+```text
+postgresql://music_lab:music_lab@localhost:5432/music_lab
+```
 
 ## Documentation
 

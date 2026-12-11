@@ -10,6 +10,7 @@ the behavior and contract across both sides.
 | --- | --- | --- | --- |
 | [Application shell and navigation](./application-shell.md) | Implemented | Vue Router and shared header | N/A |
 | [Ping/Pong](./ping-pong.md) | Implemented | Fetches `/ping` on Home mount | `GET /ping` |
+| [Docker Compose and Prisma](./docker-prisma.md) | Implemented | Nginx and Docker service | Prisma, PostgreSQL, and S3/MinIO |
 
 ## Maintaining this index
 

@@ -1,0 +1,86 @@
+# Docker Compose and Prisma
+
+## Purpose
+
+Provide one-command local startup for the frontend, backend, PostgreSQL
+database, and S3-compatible object storage via MinIO, plus a reusable
+Prisma setup.
+
+## Current behavior
+
+- `docker compose up --build` builds and starts PostgreSQL, MinIO, NestJS, and the
+  production frontend.
+- PostgreSQL waits for a health check before the backend starts.
+- PostgreSQL and MinIO are declared in the root `docker-compose.yml`.
+- The `music-lab` bucket is created manually in MinIO Console on first setup.
+- The backend applies the Prisma schema with `prisma db push` before listening.
+- The frontend calls the backend through `/api` in Docker.
+- Local frontend development continues to use `VITE_API_URL` or
+  `http://localhost:3000`.
+
+## API contract
+
+No new HTTP endpoints are added. Existing `/ping` behavior is unchanged.
+
+## Frontend implementation
+
+- Docker image: `front/Dockerfile`
+- Nginx reverse proxy: `front/nginx.conf`
+- API URL: `VITE_API_URL`
+- Docker Compose service: `front`
+
+## Backend implementation
+
+- Prisma schema: `back/prisma/schema.prisma`
+- Infrastructure module: `back/src/infrastructure/infrastructure.module.ts`
+- Prisma service: `back/src/infrastructure/prisma/prisma.service.ts`
+- Prisma module: `back/src/infrastructure/prisma/prisma.module.ts`
+- S3 configuration service: `back/src/infrastructure/s3/s3.service.ts`
+- S3 module: `back/src/infrastructure/s3/s3.module.ts`
+- Docker image: `back/Dockerfile`
+- Docker Compose service: `back`
+
+The backend uses `DATABASE_URL` and exposes PostgreSQL port `5432`.
+
+S3/MinIO settings:
+
+- API: `http://localhost:9000`
+- Console: `http://localhost:9001`
+- Access key: `minioadmin`
+- Secret key: `minioadmin`
+- Bucket: `music-lab`
+
+Backend environment variables:
+
+- `S3_ENDPOINT`
+- `S3_PUBLIC_ENDPOINT`
+- `S3_REGION`
+- `S3_ACCESS_KEY`
+- `S3_SECRET_KEY`
+- `S3_BUCKET`
+
+## Validation
+
+```bash
+docker compose up --build
+curl http://localhost:3000/ping
+curl http://localhost:5173/api/ping
+```
+
+Prisma CLI commands:
+
+```bash
+cd back
+npm run prisma:generate
+npm run prisma:push
+npm run prisma:migrate -- --name init
+npm run prisma:migrate:deploy
+npm run prisma:studio
+npm run prisma:reset
+```
+
+## Known limitations
+
+- Docker startup uses `prisma db push`; use migrations for evolving production schemas.
+- Prisma has no application models yet.
+- PostgreSQL credentials are development-only defaults.
