@@ -1,0 +1,1 @@
+export { createAppInstance } from './app'

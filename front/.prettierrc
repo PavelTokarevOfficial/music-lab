@@ -1,0 +1,11 @@
+{
+    "singleQuote": true,
+    "semi": false,
+    "tabWidth": 4,
+    "useTabs": false,
+    "trailingComma": "es5",
+    "printWidth": 100,
+    "bracketSpacing": true,
+    "singleAttributePerLine": true,
+    "vueIndentScriptAndStyle": false
+}

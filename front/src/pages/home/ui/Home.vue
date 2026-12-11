@@ -1,0 +1,7 @@
+<script setup lang="ts"></script>
+
+<template>
+    <main class='p-4'>
+        <span class='text-white'>Home</span>
+    </main>
+</template>
