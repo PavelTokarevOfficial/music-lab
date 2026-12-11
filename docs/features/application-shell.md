@@ -15,8 +15,9 @@ Provide the shared page layout and navigation between the main application pages
 
 | URL | Page | UI behavior |
 | --- | --- | --- |
-| `/` | Home | Shows the page title and Ping/Pong response |
+| `/` | Home | Tests an installed AI model with an uploaded audio file |
 | `/about` | About | Shows the About page title |
+| `/models` | Models | Lists and manages the static model catalog |
 
 Unknown routes use Vue Router's default behavior unless routing fallback logic
 is added later.

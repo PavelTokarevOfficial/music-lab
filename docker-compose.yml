@@ -43,9 +43,14 @@ services:
       S3_ACCESS_KEY: minioadmin
       S3_SECRET_KEY: minioadmin
       S3_BUCKET: music-lab
+      MODELS_DIR: /app/.models
       PORT: 3000
+    volumes:
+      - music_lab_models:/app/.models
     ports:
       - "3000:3000"
+    cpus: "1.0"
+    mem_limit: 1g
     depends_on:
       db:
         condition: service_healthy
@@ -65,4 +70,5 @@ services:
 volumes:
   music_lab_postgres: {}
   music_lab_s3: {}
+  music_lab_models: {}
 

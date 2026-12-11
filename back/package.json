@@ -28,12 +28,21 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@nestjs/common": "^12.0.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/platform-express": "^12.0.1",
+    "@nestjs/platform-socket.io": "^12.6.3",
+    "@nestjs/websockets": "^12.6.3",
     "@prisma/client": "^6.19.2",
+    "ffmpeg-static": "^5.3.0",
+    "multer": "^2.5.0",
+    "music-metadata": "^13.3.0",
+    "onnxruntime-node": "^1.31.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",
@@ -41,6 +50,8 @@
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
     "@types/express": "^5.0.0",
+    "@types/ffmpeg-static": "^3.0.3",
+    "@types/multer": "^2.3.0",
     "@types/node": "^24.0.0",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",
@@ -60,6 +71,8 @@
     "@prisma/engines": true,
     "prisma": true,
     "esbuild": true,
-    "fsevents@2.3.3": true
+    "fsevents@2.3.3": true,
+    "ffmpeg-static@5.3.0": true,
+    "onnxruntime-node@1.31.1": true
   }
 }

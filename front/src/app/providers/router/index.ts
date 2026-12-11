@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 const Home = () => import('@/pages/home/ui/Home.vue')
-const About = () => import('@/pages/about/ui/About.vue')
+const Models = () => import('@/pages/models/ui/Models.vue')
 
 export const router = createRouter({
     history: createWebHistory(),
@@ -11,8 +11,8 @@ export const router = createRouter({
             component: Home,
         },
         {
-            path: '/about',
-            component: About,
+            path: '/models',
+            component: Models,
         },
     ],
 })

@@ -6,8 +6,8 @@ Verify that the Vue frontend can call the NestJS backend.
 
 ## Current behavior
 
-1. The Home page mounts.
-2. The frontend sends `GET /ping` using `VITE_API_URL`, or `http://localhost:3000/ping` for local Vite development.
+1. The frontend and backend are started.
+2. A caller sends `GET /ping` using `VITE_API_URL`, or `http://localhost:3000/ping` for local backend access.
 3. Docker routes the `/api/ping` frontend request through Nginx to the backend.
 4. The backend returns the plain-text value `pong`.
 5. The frontend stores the response and renders it below "Home".
@@ -30,11 +30,7 @@ CORS is enabled by the backend application.
 
 ## Frontend implementation
 
-- Request: `front/src/pages/home/ui/Home.vue`
-- The request runs from `onMounted`.
-- The response is read with `response.text()`.
-- The response is currently stored in a component ref.
-- There is no loading state, error handling, timeout, or retry behavior.
+- The Home page no longer calls `/ping`; the endpoint remains available for connectivity checks.
 
 ## Backend implementation
 

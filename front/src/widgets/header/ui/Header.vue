@@ -5,8 +5,8 @@ const links = [
         label: 'Home',
     },
     {
-        url: '/about',
-        label: 'About',
+        url: '/models',
+        label: 'Models',
     },
 ]
 </script>

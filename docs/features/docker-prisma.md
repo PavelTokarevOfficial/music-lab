@@ -58,6 +58,7 @@ Backend environment variables:
 - `S3_ACCESS_KEY`
 - `S3_SECRET_KEY`
 - `S3_BUCKET`
+- `MODELS_DIR`
 
 ## Validation
 

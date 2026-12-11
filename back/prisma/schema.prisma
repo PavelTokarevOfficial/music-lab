@@ -6,3 +6,84 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum StoredFileType {
+  AUDIO
+  MODEL
+  IMAGE
+  DOCUMENT
+  OTHER
+}
+
+enum ModelStatus {
+  NOT_INSTALLED
+  DOWNLOADING
+  INSTALLED
+  ERROR
+  CANCELLED
+}
+
+enum AnalysisStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model StoredFile {
+  id           String         @id @default(cuid())
+  fileType     StoredFileType
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  s3Key        String         @unique
+  s3Bucket     String
+  metadata     Json?
+  createdAt    DateTime       @default(now())
+  audioJobs    AnalysisJob[]  @relation("AudioFile")
+}
+
+model Model {
+  id             String      @id @default(cuid())
+  catalogId      String      @unique
+  name           String
+  version        String
+  format         String
+  status         ModelStatus @default(NOT_INSTALLED)
+  diskPath       String?
+  sizeBytes      Int?
+  downloadedBytes Int        @default(0)
+  errorMessage   String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  analysisJobs   AnalysisJob[]
+}
+
+model AnalysisJob {
+  id           String         @id @default(cuid())
+  status       AnalysisStatus @default(PENDING)
+  progress     Int            @default(0)
+  stage        String         @default("Queued")
+  errorMessage String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  audioFileId  String
+  audioFile    StoredFile     @relation("AudioFile", fields: [audioFileId], references: [id], onDelete: Cascade)
+  modelId      String
+  model        Model          @relation(fields: [modelId], references: [id])
+  result       AnalysisResult?
+}
+
+model AnalysisResult {
+  id         String      @id @default(cuid())
+  genres     Json
+  duration   Float
+  modelName  String
+  modelVersion String
+  createdAt  DateTime    @default(now())
+  jobId      String      @unique
+  job        AnalysisJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
