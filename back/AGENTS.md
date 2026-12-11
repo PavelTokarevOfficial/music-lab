@@ -1,5 +1,14 @@
 # AGENTS.md
 
+## Project instructions
+
+This is the backend instruction file for agents. For repository-wide rules,
+feature requirements, and the documentation contract, start with
+[../AGENTS.md](../AGENTS.md).
+
+Read [../docs/features/README.md](../docs/features/README.md) and affected
+feature documents before changing API behavior.
+
 ## NestJS
 
 This app's version of NestJS is likely newer than what you know. https://docs.nestjs.com/llms.txt indexes its documentation, with a markdown page per chapter.
