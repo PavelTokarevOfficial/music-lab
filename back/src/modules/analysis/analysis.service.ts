@@ -295,6 +295,7 @@ export class AnalysisService {
         include: { audioFile: true },
       });
       if (!job) throw new Error('Analysis job disappeared');
+      const processingTimeMs = Date.now() - startedAt;
       const duration =
         typeof (job.audioFile.metadata as { duration?: number } | null)?.duration ===
         'number'
@@ -306,6 +307,7 @@ export class AnalysisService {
           jobId,
           genres: JSON.parse(JSON.stringify(genres)),
           duration,
+          processingTimeMs,
           modelName: MTG_JAMENDO_MODEL_NAME,
           modelVersion: MTG_JAMENDO_MODEL_VERSION,
         },

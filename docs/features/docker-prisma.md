@@ -8,12 +8,17 @@ Prisma setup.
 
 ## Current behavior
 
-- `docker compose up --build` builds and starts PostgreSQL, MinIO, NestJS, and the
-  production frontend.
+- `docker compose up --build` builds and starts PostgreSQL, MinIO, NestJS, and
+  the Vite development frontend.
 - PostgreSQL waits for a health check before the backend starts.
 - PostgreSQL and MinIO are declared in the root `docker-compose.yml`.
 - The `music-lab` bucket is created manually in MinIO Console on first setup.
 - The backend applies the Prisma schema with `prisma db push` before listening.
+- The frontend source is bind-mounted into the Vite container; edits are applied
+  with HMR without rebuilding the image. `node_modules` stays in a Docker
+  volume, and Vite polls for changes so edits are detected through Docker mounts.
+- Vite proxies `/api` requests (removing the prefix) and Socket.IO websocket
+  traffic to the backend container.
 - The frontend calls the backend through `/api` in Docker.
 - Local frontend development continues to use `VITE_API_URL` or
   `http://localhost:3000`.
@@ -24,8 +29,9 @@ No new HTTP endpoints are added. Existing `/ping` behavior is unchanged.
 
 ## Frontend implementation
 
-- Docker image: `front/Dockerfile`
-- Nginx reverse proxy: `front/nginx.conf`
+- Docker image: `front/Dockerfile` (`development` target in Compose,
+  `runtime` target for production builds)
+- Nginx reverse proxy: `front/nginx.conf` (production image)
 - API URL: `VITE_API_URL`
 - Docker Compose service: `front`
 
@@ -70,6 +76,9 @@ docker compose up --build
 curl http://localhost:3000/ping
 curl http://localhost:5173/api/ping
 ```
+
+After startup, frontend source edits under `front/` trigger Vite HMR; dependency
+or Docker configuration changes still require rebuilding the affected image.
 
 Prisma CLI commands:
 

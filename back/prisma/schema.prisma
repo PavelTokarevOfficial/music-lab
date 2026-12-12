@@ -51,12 +51,14 @@ model AnalysisJob {
 }
 
 model AnalysisResult {
-  id         String      @id @default(cuid())
-  genres     Json
-  duration   Float
-  modelName  String
-  modelVersion String
-  createdAt  DateTime    @default(now())
-  jobId      String      @unique
-  job        AnalysisJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  id              String      @id @default(cuid())
+  genres          Json
+  duration        Float
+  // Existing results predate timing data; new analyses always persist a value.
+  processingTimeMs Int?
+  modelName       String
+  modelVersion    String
+  createdAt       DateTime    @default(now())
+  jobId           String      @unique
+  job             AnalysisJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }

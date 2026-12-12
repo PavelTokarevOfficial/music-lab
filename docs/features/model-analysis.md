@@ -8,8 +8,11 @@ download flow, or model-management page.
 
 ## Current behavior
 
-- `/` uploads audio, then starts analysis against the bundled MTG-Jamendo Genre
-  model.
+- `/` opens an upload dialog from the `+` button, then starts analysis against
+  the bundled MTG-Jamendo Genre model. Analysis job states use the shared
+  Marker and Progress UI components. Upload success and API/network errors are
+  presented as accessible toast notifications. The app uses the shadcn dark
+  theme, and progress labels remain on one line at narrow widths.
 - The backend decodes audio to mono 16 kHz PCM, extracts Essentia-compatible
   mel frames, runs the Discogs-EffNet feature extractor, and passes its
   embeddings to the 87-class MTG-Jamendo genre head.
@@ -49,11 +52,18 @@ List uploaded files or upload a file without starting analysis.
 Deletes an uploaded audio object and its associated analysis jobs/results.
 
 Result fields include `genres` (ranked `{genre, probability}` entries),
-`duration`, `modelName`, and `modelVersion`.
+`duration` (audio length in seconds), `processingTimeMs` (elapsed inference
+time in milliseconds, persisted in the database), `modelName`, and
+`modelVersion`. The timing field is nullable to preserve older result rows;
+new analyses always populate it.
 
 ## Implementation
 
 - Testing page: `front/src/pages/home/ui/Home.vue`
+- Shared upload dialog controls and status marker:
+  `front/src/shared/ui/dialog/`, `front/src/shared/ui/input/`,
+  `front/src/shared/ui/marker/`, `front/src/shared/ui/progress/`,
+  `front/src/shared/ui/toast/`
 - Router and navigation: `front/src/app/providers/router/index.ts`,
   `front/src/widgets/header/ui/Header.vue`
 - Analysis API and jobs: `back/src/modules/analysis/analysis.controller.ts`,
