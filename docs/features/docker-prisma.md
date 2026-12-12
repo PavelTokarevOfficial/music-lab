@@ -20,6 +20,8 @@ Prisma setup.
 - Vite proxies `/api` requests (removing the prefix) and Socket.IO websocket
   traffic to the backend container.
 - The frontend calls the backend through `/api` in Docker.
+- Development containers mount backend and frontend source directories.
+- The backend runs `npm run start:dev` with polling filesystem watchers.
 - Local frontend development continues to use `VITE_API_URL` or
   `http://localhost:3000`.
 
