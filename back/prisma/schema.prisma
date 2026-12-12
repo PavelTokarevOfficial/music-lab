@@ -9,18 +9,9 @@ datasource db {
 
 enum StoredFileType {
   AUDIO
-  MODEL
   IMAGE
   DOCUMENT
   OTHER
-}
-
-enum ModelStatus {
-  NOT_INSTALLED
-  DOWNLOADING
-  INSTALLED
-  ERROR
-  CANCELLED
 }
 
 enum AnalysisStatus {
@@ -44,22 +35,6 @@ model StoredFile {
   audioJobs    AnalysisJob[]  @relation("AudioFile")
 }
 
-model Model {
-  id             String      @id @default(cuid())
-  catalogId      String      @unique
-  name           String
-  version        String
-  format         String
-  status         ModelStatus @default(NOT_INSTALLED)
-  diskPath       String?
-  sizeBytes      Int?
-  downloadedBytes Int        @default(0)
-  errorMessage   String?
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-  analysisJobs   AnalysisJob[]
-}
-
 model AnalysisJob {
   id           String         @id @default(cuid())
   status       AnalysisStatus @default(PENDING)
@@ -72,8 +47,6 @@ model AnalysisJob {
   updatedAt    DateTime       @updatedAt
   audioFileId  String
   audioFile    StoredFile     @relation("AudioFile", fields: [audioFileId], references: [id], onDelete: Cascade)
-  modelId      String
-  model        Model          @relation(fields: [modelId], references: [id])
   result       AnalysisResult?
 }
 

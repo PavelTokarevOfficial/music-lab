@@ -9,8 +9,7 @@ import { parseFile } from 'music-metadata';
 import type { Express } from 'express';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service.js';
 import { S3Service } from '../../infrastructure/s3/s3.service.js';
-import { ModelManagerService } from '../models/model-manager.service.js';
-import { ModelRuntimeService } from '../models/model-runtime.service.js';
+import { MtgJamendoRuntimeService, MTG_JAMENDO_MODEL_NAME, MTG_JAMENDO_MODEL_VERSION } from './mtg-jamendo-runtime.service.js';
 import { AnalysisGateway } from './analysis.gateway.js';
 
 @Injectable()
@@ -21,8 +20,7 @@ export class AnalysisService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly s3: S3Service,
-    private readonly manager: ModelManagerService,
-    private readonly runtime: ModelRuntimeService,
+    private readonly runtime: MtgJamendoRuntimeService,
     private readonly gateway: AnalysisGateway,
   ) {}
 
@@ -39,7 +37,7 @@ export class AnalysisService {
         audioJobs: {
           orderBy: { createdAt: 'desc' },
           take: 1,
-          include: { result: true, model: true },
+          include: { result: true },
         },
       },
     });
@@ -90,43 +88,39 @@ export class AnalysisService {
     await this.broadcastLibrary();
   }
 
-  async analyzeFile(fileId: string, catalogId: string) {
-    await this.manager.getInstalled(catalogId);
+  async analyzeFile(fileId: string) {
     const storedFile = await this.prisma.storedFile.findUnique({
       where: { id: fileId },
     });
     if (!storedFile) throw new Error('Audio file not found');
 
-    const model = await this.prisma.model.findUniqueOrThrow({
-      where: { catalogId },
-    });
     const job = await this.prisma.analysisJob.create({
       data: {
         status: 'PENDING',
         progress: 0,
         stage: 'Queued',
         audioFileId: storedFile.id,
-        modelId: model.id,
       },
     });
     const controller = new AbortController();
     this.cancellationControllers.set(job.id, controller);
     await this.broadcastLibrary();
 
-    void this.processFromS3(job.id, catalogId, storedFile.s3Key, controller);
+    void this.processFromS3(job.id, storedFile.s3Key, controller);
     return this.prisma.analysisJob.findUnique({
       where: { id: job.id },
-      include: { result: true, audioFile: true, model: true },
+      include: { result: true, audioFile: true },
     });
   }
 
   private async processFromS3(
     jobId: string,
-    catalogId: string,
     s3Key: string,
     controller: AbortController,
   ) {
     const tempPath = resolve(tmpdir(), `music-lab-${randomUUID()}.audio`);
+    const startedAt = Date.now();
+    this.logger.log(`Analysis ${jobId} started: downloading stored audio for MTG-Jamendo`);
     try {
       if (controller.signal.aborted) throw new Error('Analysis cancelled');
       await this.prisma.analysisJob.update({
@@ -138,23 +132,24 @@ export class AnalysisService {
         await this.s3.download(s3Key),
         createWriteStream(tempPath),
       );
+      this.logger.log(`Analysis ${jobId}: audio download finished in ${Date.now() - startedAt}ms`);
       if (controller.signal.aborted) throw new Error('Analysis cancelled');
       await this.prisma.analysisJob.update({
         where: { id: jobId },
         data: { progress: 25, stage: 'Preparing audio' },
       });
       await this.broadcastLibrary();
-      await this.process(jobId, catalogId, tempPath, controller);
+      await this.process(jobId, tempPath, controller);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Analysis failed';
+      this.logger.error(`Analysis ${jobId} failed while downloading audio: ${message}`, error instanceof Error ? error.stack : undefined);
       await this.finishError(jobId, controller, message);
       if (existsSync(tempPath)) unlinkSync(tempPath);
       this.cancellationControllers.delete(jobId);
     }
   }
 
-  async create(file: Express.Multer.File, catalogId: string) {
-    await this.manager.getInstalled(catalogId);
+  async create(file: Express.Multer.File) {
     if (!file.mimetype.startsWith('audio/')) {
       unlinkSync(file.path);
       throw new Error('Only audio files are supported');
@@ -184,33 +179,29 @@ export class AnalysisService {
       },
     });
 
-    const model = await this.prisma.model.findUniqueOrThrow({
-      where: { catalogId },
-    });
     const job = await this.prisma.analysisJob.create({
       data: {
         status: 'PENDING',
         progress: 0,
         stage: 'Queued',
         audioFileId: storedFile.id,
-        modelId: model.id,
       },
     });
     const controller = new AbortController();
     this.cancellationControllers.set(job.id, controller);
     await this.broadcastLibrary();
 
-    void this.process(job.id, catalogId, file.path, controller);
+    void this.process(job.id, file.path, controller);
     return this.prisma.analysisJob.findUnique({
       where: { id: job.id },
-      include: { result: true, audioFile: true, model: true },
+      include: { result: true, audioFile: true },
     });
   }
 
   async get(jobId: string) {
     return this.prisma.analysisJob.findUnique({
       where: { id: jobId },
-      include: { result: true, audioFile: true, model: true },
+      include: { result: true, audioFile: true },
     });
   }
 
@@ -267,10 +258,13 @@ export class AnalysisService {
 
   private async process(
     jobId: string,
-    catalogId: string,
     filePath: string,
     controller?: AbortController,
   ) {
+    const startedAt = Date.now();
+    let lastLoggedProgress = 0;
+    let lastLoggedStage = '';
+    this.logger.log(`Analysis ${jobId} started: model=MTG-Jamendo Genre`);
     try {
       if (controller?.signal.aborted) throw new Error('Analysis cancelled');
       await this.prisma.analysisJob.update({
@@ -279,10 +273,14 @@ export class AnalysisService {
       });
       await this.broadcastLibrary();
       const genres = await this.runtime.classify(
-        catalogId,
         filePath,
         async (progress, stage) => {
           if (controller?.signal.aborted) return;
+          if (stage !== lastLoggedStage || progress >= lastLoggedProgress + 5) {
+            this.logger.log(`Analysis ${jobId}: ${progress}% ${stage}`);
+            lastLoggedStage = stage;
+            lastLoggedProgress = progress;
+          }
           await this.prisma.analysisJob.update({
             where: { id: jobId },
             data: { progress, stage },
@@ -294,7 +292,7 @@ export class AnalysisService {
       if (controller?.signal.aborted) throw new Error('Analysis cancelled');
       const job = await this.prisma.analysisJob.findUnique({
         where: { id: jobId },
-        include: { audioFile: true, model: true },
+        include: { audioFile: true },
       });
       if (!job) throw new Error('Analysis job disappeared');
       const duration =
@@ -308,8 +306,8 @@ export class AnalysisService {
           jobId,
           genres: JSON.parse(JSON.stringify(genres)),
           duration,
-          modelName: job.model.name,
-          modelVersion: job.model.version,
+          modelName: MTG_JAMENDO_MODEL_NAME,
+          modelVersion: MTG_JAMENDO_MODEL_VERSION,
         },
       });
       await this.prisma.analysisJob.update({
@@ -317,7 +315,7 @@ export class AnalysisService {
         data: { status: 'COMPLETED', progress: 100, stage: 'Completed', completedAt: new Date() },
       });
       await this.broadcastLibrary();
-      this.logger.log(`Analysis job ${jobId} completed`);
+      this.logger.log(`Analysis ${jobId} completed in ${Date.now() - startedAt}ms with ${genres.length} labels`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Inference failed';
       if (controller) {
@@ -330,7 +328,7 @@ export class AnalysisService {
         await this.broadcastLibrary();
       }
       if (!controller?.signal.aborted) {
-        this.logger.error(`Analysis job ${jobId} failed: ${message}`);
+        this.logger.error(`Analysis ${jobId} failed after ${Date.now() - startedAt}ms: ${message}`, error instanceof Error ? error.stack : undefined);
       }
     } finally {
       if (controller) this.cancellationControllers.delete(jobId);

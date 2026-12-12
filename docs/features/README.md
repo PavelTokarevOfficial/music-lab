@@ -11,7 +11,7 @@ the behavior and contract across both sides.
 | [Application shell and navigation](./application-shell.md) | Implemented | Vue Router and shared header | N/A |
 | [Ping/Pong](./ping-pong.md) | Implemented | Fetches `/ping` on Home mount | `GET /ping` |
 | [Docker Compose and Prisma](./docker-prisma.md) | Implemented | Nginx and Docker service | Prisma, PostgreSQL, and S3/MinIO |
-| [AI model management and audio analysis](./model-analysis.md) | Implemented | `/` testing page and `/models` management page | Static catalog, model downloads, S3 uploads, ONNX analysis jobs |
+| [MTG-Jamendo Genre audio analysis](./model-analysis.md) | Implemented | `/` single-model audio analysis page | Bundled Essentia ONNX pipeline, S3 uploads, analysis jobs |
 
 ## Maintaining this index
 

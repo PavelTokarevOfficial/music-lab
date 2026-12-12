@@ -18,14 +18,10 @@ export class AnalysisGateway
   server!: Server;
 
   private snapshot: unknown[] = [];
-  private modelsSnapshot: unknown[] = [];
 
   handleConnection(client: Socket) {
     if (this.snapshot.length > 0) {
       client.emit('library-updated', this.snapshot);
-    }
-    if (this.modelsSnapshot.length > 0) {
-      client.emit('models-updated', this.modelsSnapshot);
     }
   }
 
@@ -36,18 +32,10 @@ export class AnalysisGateway
     if (this.snapshot.length > 0) {
       client.emit('library-updated', this.snapshot);
     }
-    if (this.modelsSnapshot.length > 0) {
-      client.emit('models-updated', this.modelsSnapshot);
-    }
   }
 
   broadcastLibrary(files: unknown[]) {
     this.snapshot = files;
     this.server?.emit('library-updated', files);
-  }
-
-  broadcastModels(models: unknown[]) {
-    this.modelsSnapshot = models;
-    this.server?.emit('models-updated', models);
   }
 }

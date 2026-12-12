@@ -7,7 +7,7 @@ Provide the shared page layout and navigation between the main application pages
 ## Current behavior
 
 - The application mounts one shared root component.
-- A persistent header contains links to Home and About.
+- A persistent header links to Home.
 - Vue Router changes the page displayed below the header.
 - Routes are lazy-loaded.
 
@@ -15,9 +15,7 @@ Provide the shared page layout and navigation between the main application pages
 
 | URL | Page | UI behavior |
 | --- | --- | --- |
-| `/` | Home | Tests an installed AI model with an uploaded audio file |
-| `/about` | About | Shows the About page title |
-| `/models` | Models | Lists and manages the static model catalog |
+| `/` | Home | Uploads audio and runs MTG-Jamendo Genre analysis |
 
 Unknown routes use Vue Router's default behavior unless routing fallback logic
 is added later.
@@ -42,7 +40,7 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
 ## Validation
 
 - Run `npm run build` in `front/`.
-- Verify navigation to `/` and `/about` in the browser.
+- Verify navigation to `/` in the browser.
 - Verify that page navigation does not require a full reload.
 
 ## Out of scope

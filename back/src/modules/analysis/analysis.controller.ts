@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Controller, Delete, Get, Param, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { mkdirSync } from 'node:fs';
@@ -40,12 +40,8 @@ export class AnalysisController {
   }
 
   @Post('files/:fileId/analyze')
-  analyzeFile(
-    @Param('fileId') fileId: string,
-    @Body('catalogId') catalogId: string,
-  ) {
-    if (!catalogId) throw new BadRequestException('catalogId is required');
-    return this.analysis.analyzeFile(fileId, catalogId);
+  analyzeFile(@Param('fileId') fileId: string) {
+    return this.analysis.analyzeFile(fileId);
   }
 
   @Post(':jobId/cancel')
@@ -66,13 +62,9 @@ export class AnalysisController {
   )
   async create(
     @UploadedFile() file: Express.Multer.File,
-    @Body('catalogId') catalogId: string,
   ) {
     if (!file) throw new BadRequestException('Audio file is required');
-    if (!catalogId) {
-      throw new BadRequestException('catalogId is required');
-    }
-    return this.analysis.create(file, catalogId);
+    return this.analysis.create(file);
   }
 
   @Get(':jobId')

@@ -58,7 +58,10 @@ Backend environment variables:
 - `S3_ACCESS_KEY`
 - `S3_SECRET_KEY`
 - `S3_BUCKET`
-- `MODELS_DIR`
+
+The single MTG-Jamendo ONNX model and its Essentia metadata are bundled into the
+backend image from `back/models/mtg-jamendo`; they are not stored in a separate
+Docker volume.
 
 ## Validation
 
@@ -83,5 +86,6 @@ npm run prisma:reset
 ## Known limitations
 
 - Docker startup uses `prisma db push`; use migrations for evolving production schemas.
-- Prisma has no application models yet.
+- Prisma stores uploaded files, analysis jobs, and analysis results. The ML
+  model weights are bundled files, not database records.
 - PostgreSQL credentials are development-only defaults.
