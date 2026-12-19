@@ -2,7 +2,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import * as ort from 'onnxruntime-node';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { fftRadix2 } from './spectral-fft.js';
+import { fftRadix2 } from '../../spectral-fft.js';
 
 interface WorkerData {
   pcmPath: string;

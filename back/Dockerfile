@@ -1,6 +1,6 @@
 FROM node:22-bookworm-slim AS build
 
-RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ffmpeg && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY package*.json ./
@@ -11,7 +11,7 @@ RUN npm run build
 
 FROM node:22-bookworm-slim AS development
 
-RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ffmpeg && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY package*.json ./
@@ -27,7 +27,7 @@ CMD ["sh", "-c", "npx prisma db push --accept-data-loss && npm run start:dev"]
 
 FROM node:22-bookworm-slim AS runtime
 
-RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ffmpeg && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY package*.json ./

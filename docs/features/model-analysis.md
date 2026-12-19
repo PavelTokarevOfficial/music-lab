@@ -43,11 +43,11 @@ Returns the job, linked audio file, and result when available.
 
 Cancels an active analysis job and terminates its ONNX worker.
 
-### `GET /analysis/files` and `POST /analysis/files`
+### `GET /files` and `POST /files`
 
 List uploaded files or upload a file without starting analysis.
 
-### `DELETE /analysis/files/:fileId`
+### `DELETE /files/:fileId`
 
 Deletes an uploaded audio object and its associated analysis jobs/results.
 
@@ -56,6 +56,9 @@ Result fields include `genres` (ranked `{genre, probability}` entries),
 time in milliseconds, persisted in the database), `modelName`, and
 `modelVersion`. The timing field is nullable to preserve older result rows;
 new analyses always populate it.
+
+Each result can also persist generic `payload` JSON. MTG-Jamendo stores its
+genre payload there while retaining `genres` for the existing API/UI contract.
 
 ## Implementation
 
@@ -68,9 +71,16 @@ new analyses always populate it.
   `front/src/widgets/header/ui/Header.vue`
 - Analysis API and jobs: `back/src/modules/analysis/analysis.controller.ts`,
   `back/src/modules/analysis/analysis.service.ts`
+- File management: `back/src/modules/files/files.controller.ts`,
+  `back/src/modules/files/files.service.ts`
+- Realtime gateway: `back/src/modules/realtime/realtime.gateway.ts`,
+  `back/src/modules/realtime/realtime.module.ts`
 - MTG-Jamendo runtime and isolated worker:
-  `back/src/modules/analysis/mtg-jamendo-runtime.service.ts`,
-  `back/src/modules/analysis/mtg-jamendo-runtime.worker.ts`
+  `back/src/modules/analysis/runtimes/mtg-jamendo/mtg-jamendo-runtime.service.ts`,
+  `back/src/modules/analysis/runtimes/mtg-jamendo/mtg-jamendo-runtime.worker.ts`
+- Generic runtime contract and registry:
+  `back/src/modules/analysis/runtimes/analysis-runtime.ts`,
+  `back/src/modules/analysis/runtimes/analysis-runtime.registry.ts`
 - Bundled graphs and metadata: `back/models/mtg-jamendo/`
 - Runtime: `onnxruntime-node`
 
@@ -93,6 +103,9 @@ with genre labels, scores, progress stages, and no model selection step.
 
 - Audio input is capped at 600 seconds by the decoder.
 - ONNX inference runs in a worker thread with a 300-second timeout.
+- Audio decoding uses the bundled `ffmpeg-static` binary when available and
+  falls back to the system `ffmpeg` executable installed in the backend Docker
+  image.
 - The bundled Essentia model files are distributed under the license included
   in `back/models/mtg-jamendo/LICENSE`; attribution and noncommercial/no-
   derivatives terms apply.

@@ -1,9 +1,9 @@
 import { Global, Module } from '@nestjs/common';
-import { AnalysisGateway } from '../analysis/analysis.gateway.js';
+import { RealtimeGateway } from './realtime.gateway.js';
 
 @Global()
 @Module({
-  providers: [AnalysisGateway],
-  exports: [AnalysisGateway],
+  providers: [RealtimeGateway],
+  exports: [RealtimeGateway],
 })
 export class RealtimeModule {}

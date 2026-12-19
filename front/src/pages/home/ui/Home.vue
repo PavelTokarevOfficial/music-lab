@@ -57,7 +57,7 @@ function notifyError(description: string) {
 }
 
 async function loadFiles() {
-    const response = await fetch(`${apiUrl}/analysis/files`)
+    const response = await fetch(`${apiUrl}/files`)
     if (!response.ok) throw new Error('Failed to load uploaded tracks')
     files.value = await response.json()
 }
@@ -76,7 +76,7 @@ async function uploadFile() {
     const form = new FormData()
     form.set('file', selectedFile.value)
     try {
-        const response = await fetch(`${apiUrl}/analysis/files`, {
+        const response = await fetch(`${apiUrl}/files`, {
             method: 'POST',
             body: form,
         })
@@ -111,7 +111,7 @@ async function analyze(file: AudioFile) {
 async function removeFile(file: AudioFile) {
     deletingIds.value = [...deletingIds.value, file.id]
     try {
-        const response = await fetch(`${apiUrl}/analysis/files/${file.id}`, {
+        const response = await fetch(`${apiUrl}/files/${file.id}`, {
             method: 'DELETE',
         })
         if (!response.ok) notifyError(await response.text())

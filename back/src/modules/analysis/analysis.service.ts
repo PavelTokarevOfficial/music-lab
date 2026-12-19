@@ -1,16 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { createReadStream, existsSync, unlinkSync } from 'node:fs';
+import { existsSync, unlinkSync } from 'node:fs';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { parseFile } from 'music-metadata';
 import type { Express } from 'express';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service.js';
 import { S3Service } from '../../infrastructure/s3/s3.service.js';
-import { MtgJamendoRuntimeService, MTG_JAMENDO_MODEL_NAME, MTG_JAMENDO_MODEL_VERSION } from './mtg-jamendo-runtime.service.js';
-import { AnalysisGateway } from './analysis.gateway.js';
+import { FilesService } from '../files/files.service.js';
+import { AnalysisRuntimeRegistry } from './runtimes/analysis-runtime.registry.js';
 
 @Injectable()
 export class AnalysisService {
@@ -20,79 +19,16 @@ export class AnalysisService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly s3: S3Service,
-    private readonly runtime: MtgJamendoRuntimeService,
-    private readonly gateway: AnalysisGateway,
+    private readonly runtimes: AnalysisRuntimeRegistry,
+    private readonly files: FilesService,
   ) {}
 
   private async broadcastLibrary() {
-    const files = await this.listFiles();
-    this.gateway.broadcastLibrary(files);
-  }
-
-  async listFiles() {
-    return this.prisma.storedFile.findMany({
-      where: { fileType: 'AUDIO' },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        audioJobs: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          include: { result: true },
-        },
-      },
-    });
-  }
-
-  async upload(file: Express.Multer.File) {
-    if (!file.mimetype.startsWith('audio/')) {
-      unlinkSync(file.path);
-      throw new Error('Only audio files are supported');
-    }
-
-    let metadata;
-    try {
-      metadata = await parseFile(file.path);
-    } catch (error) {
-      unlinkSync(file.path);
-      throw error;
-    }
-
-    const duration = metadata.format.duration ?? 0;
-    const extension = file.originalname.split('.').pop()?.toLowerCase() ?? 'bin';
-    const key = `audio/${randomUUID()}.${extension}`;
-    await this.s3.upload(key, createReadStream(file.path), file.mimetype);
-
-    const storedFile = await this.prisma.storedFile.create({
-      data: {
-        fileType: 'AUDIO',
-        originalName: file.originalname,
-        mimeType: file.mimetype,
-        sizeBytes: file.size,
-        s3Key: key,
-        s3Bucket: this.s3.config.bucket,
-        metadata: { duration },
-      },
-    });
-    unlinkSync(file.path);
-    await this.broadcastLibrary();
-    return storedFile;
-  }
-
-  async removeFile(fileId: string) {
-    const storedFile = await this.prisma.storedFile.findUnique({
-      where: { id: fileId },
-    });
-    if (!storedFile) throw new Error('Audio file not found');
-    await this.s3.delete(storedFile.s3Key);
-    await this.prisma.storedFile.delete({ where: { id: fileId } });
-    await this.broadcastLibrary();
+    await this.files.broadcastLibrary();
   }
 
   async analyzeFile(fileId: string) {
-    const storedFile = await this.prisma.storedFile.findUnique({
-      where: { id: fileId },
-    });
-    if (!storedFile) throw new Error('Audio file not found');
+    const storedFile = await this.files.get(fileId);
 
     const job = await this.prisma.analysisJob.create({
       data: {
@@ -150,34 +86,7 @@ export class AnalysisService {
   }
 
   async create(file: Express.Multer.File) {
-    if (!file.mimetype.startsWith('audio/')) {
-      unlinkSync(file.path);
-      throw new Error('Only audio files are supported');
-    }
-
-    let metadata;
-    try {
-      metadata = await parseFile(file.path);
-    } catch (error) {
-      unlinkSync(file.path);
-      throw error;
-    }
-    const duration = metadata.format.duration ?? 0;
-    const extension = file.originalname.split('.').pop()?.toLowerCase() ?? 'bin';
-    const key = `audio/${randomUUID()}.${extension}`;
-    await this.s3.upload(key, createReadStream(file.path), file.mimetype);
-
-    const storedFile = await this.prisma.storedFile.create({
-      data: {
-        fileType: 'AUDIO',
-        originalName: file.originalname,
-        mimeType: file.mimetype,
-        sizeBytes: file.size,
-        s3Key: key,
-        s3Bucket: this.s3.config.bucket,
-        metadata: { duration },
-      },
-    });
+    const storedFile = await this.files.upload(file);
 
     const job = await this.prisma.analysisJob.create({
       data: {
@@ -191,7 +100,7 @@ export class AnalysisService {
     this.cancellationControllers.set(job.id, controller);
     await this.broadcastLibrary();
 
-    void this.process(job.id, file.path, controller);
+    void this.processFromS3(job.id, storedFile.s3Key, controller);
     return this.prisma.analysisJob.findUnique({
       where: { id: job.id },
       include: { result: true, audioFile: true },
@@ -264,7 +173,8 @@ export class AnalysisService {
     const startedAt = Date.now();
     let lastLoggedProgress = 0;
     let lastLoggedStage = '';
-    this.logger.log(`Analysis ${jobId} started: model=MTG-Jamendo Genre`);
+    const runtime = this.runtimes.getDefault();
+    this.logger.log(`Analysis ${jobId} started: model=${runtime.modelName}`);
     try {
       if (controller?.signal.aborted) throw new Error('Analysis cancelled');
       await this.prisma.analysisJob.update({
@@ -272,7 +182,7 @@ export class AnalysisService {
         data: { status: 'PROCESSING', progress: 25, stage: 'Preparing audio', startedAt: new Date() },
       });
       await this.broadcastLibrary();
-      const genres = await this.runtime.classify(
+      const analysisResult = await runtime.analyze(
         filePath,
         async (progress, stage) => {
           if (controller?.signal.aborted) return;
@@ -305,11 +215,12 @@ export class AnalysisService {
       await this.prisma.analysisResult.create({
         data: {
           jobId,
-          genres: JSON.parse(JSON.stringify(genres)),
+          genres: JSON.parse(JSON.stringify(analysisResult.legacyGenres ?? [])),
+          payload: JSON.parse(JSON.stringify(analysisResult.payload)),
           duration,
           processingTimeMs,
-          modelName: MTG_JAMENDO_MODEL_NAME,
-          modelVersion: MTG_JAMENDO_MODEL_VERSION,
+          modelName: runtime.modelName,
+          modelVersion: runtime.modelVersion,
         },
       });
       await this.prisma.analysisJob.update({
@@ -317,7 +228,10 @@ export class AnalysisService {
         data: { status: 'COMPLETED', progress: 100, stage: 'Completed', completedAt: new Date() },
       });
       await this.broadcastLibrary();
-      this.logger.log(`Analysis ${jobId} completed in ${Date.now() - startedAt}ms with ${genres.length} labels`);
+      const resultCount = Array.isArray(analysisResult.legacyGenres)
+        ? analysisResult.legacyGenres.length
+        : 1;
+      this.logger.log(`Analysis ${jobId} completed in ${Date.now() - startedAt}ms with ${resultCount} labels`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Inference failed';
       if (controller) {

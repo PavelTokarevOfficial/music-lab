@@ -1,11 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { readFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import ffmpegPath from 'ffmpeg-static';
 import { Worker } from 'node:worker_threads';
+import type { AnalysisRuntime, AnalysisRuntimeResult } from '../analysis-runtime.js';
 
 export const MTG_JAMENDO_MODEL_NAME = 'MTG-Jamendo Genre';
 export const MTG_JAMENDO_MODEL_VERSION = '1';
@@ -31,8 +33,23 @@ export interface GenreProbability {
 }
 
 @Injectable()
-export class MtgJamendoRuntimeService {
+export class MtgJamendoRuntimeService implements AnalysisRuntime {
   private readonly logger = new Logger(MtgJamendoRuntimeService.name);
+  readonly kind = 'mtg-jamendo-genre';
+  readonly modelName = MTG_JAMENDO_MODEL_NAME;
+  readonly modelVersion = MTG_JAMENDO_MODEL_VERSION;
+
+  async analyze(
+    audioPath: string,
+    onProgress?: (progress: number, stage: string) => void | Promise<void>,
+    signal?: AbortSignal,
+  ): Promise<AnalysisRuntimeResult> {
+    const genres = await this.classify(audioPath, onProgress, signal);
+    return {
+      payload: { genres },
+      legacyGenres: genres,
+    };
+  }
 
   async classify(
     audioPath: string,
@@ -135,8 +152,11 @@ export class MtgJamendoRuntimeService {
 
   private decodeAudio(inputPath: string, outputPath: string): Promise<void> {
     return new Promise((resolvePromise, reject) => {
-      const binaryPath = ffmpegPath as unknown as string;
-      if (!binaryPath) return reject(new Error('FFmpeg binary is unavailable'));
+      const staticBinaryPath = ffmpegPath as unknown as string | null;
+      const binaryPath =
+        staticBinaryPath && existsSync(staticBinaryPath)
+          ? staticBinaryPath
+          : 'ffmpeg';
       const ffmpeg = spawn(binaryPath, [
         '-v', 'error', '-i', inputPath, '-t', '600', '-ac', '1', '-ar', '16000',
         '-f', 's16le', '-y', outputPath,

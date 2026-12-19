@@ -53,6 +53,7 @@ model AnalysisJob {
 model AnalysisResult {
   id              String      @id @default(cuid())
   genres          Json
+  payload         Json?
   duration        Float
   // Existing results predate timing data; new analyses always persist a value.
   processingTimeMs Int?
