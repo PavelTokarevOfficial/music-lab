@@ -31,6 +31,7 @@ Provide Deezer-backed artist and track search plus locally persisted favorites.
 - Favorite artist page: `front/src/pages/music/ui/MusicArtists.vue`
 - Favorite track page: `front/src/pages/music/ui/MusicTracks.vue`
 - Artist detail page: `front/src/pages/music/ui/MusicArtist.vue`
+- Music route pages only compose widgets; API/loading/removal logic lives in `front/src/widgets/music/ui`.
 - Routes: `/music/artists`, `/music/tracks`
 - Artist detail route: `/music/artists/:deezerId`
 - Header link: `front/src/widgets/header/ui/Header.vue`
