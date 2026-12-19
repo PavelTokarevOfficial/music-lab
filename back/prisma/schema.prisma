@@ -63,3 +63,44 @@ model AnalysisResult {
   jobId           String      @unique
   job             AnalysisJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }
+
+model FavoriteArtist {
+  id         String   @id @default(cuid())
+  deezerId   String   @unique
+  name       String
+  picture    String?
+  pictureSmall String?
+  pictureMedium String?
+  pictureBig String?
+  pictureXl  String?
+  link       String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  tracks     FavoriteTrack[]
+}
+
+model FavoriteTrack {
+  id          String   @id @default(cuid())
+  deezerId    String   @unique
+  title       String
+  titleShort  String?
+  link        String?
+  preview     String?
+  duration    Int?
+  rank        Int?
+  explicitLyrics Boolean @default(false)
+  artistName  String?
+  artistDeezerId String?
+  artistPicture String?
+  albumTitle  String?
+  albumCover  String?
+  albumCoverSmall String?
+  albumCoverMedium String?
+  albumCoverBig String?
+  albumCoverXl String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  artist      FavoriteArtist? @relation(fields: [artistDeezerId], references: [deezerId], onDelete: SetNull)
+}

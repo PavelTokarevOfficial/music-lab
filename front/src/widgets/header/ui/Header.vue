@@ -11,6 +11,13 @@
             >
                 Music Lab
             </RouterLink>
+            <RouterLink
+                to="/music"
+                class="text-white px-2 py-1 rounded-xl"
+                active-class="bg-gray-400/40"
+            >
+                Музыка
+            </RouterLink>
         </nav>
     </header>
 </template>

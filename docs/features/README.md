@@ -12,6 +12,7 @@ the behavior and contract across both sides.
 | [Ping/Pong](./ping-pong.md) | Implemented | Fetches `/ping` on Home mount | `GET /ping` |
 | [Docker Compose and Prisma](./docker-prisma.md) | Implemented | Nginx and Docker service | Prisma, PostgreSQL, and S3/MinIO |
 | [MTG-Jamendo Genre audio analysis](./model-analysis.md) | Implemented | `/` single-model audio analysis page | Bundled Essentia ONNX pipeline, S3 uploads, analysis jobs |
+| [Music search and favorites](./music.md) | Implemented | `/music` unified Deezer search and favorites | Deezer proxy and PostgreSQL favorites |
 
 ## Maintaining this index
 
