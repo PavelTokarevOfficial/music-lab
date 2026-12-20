@@ -13,6 +13,7 @@ the behavior and contract across both sides.
 | [Docker Compose and Prisma](./docker-prisma.md) | Implemented | Nginx and Docker service | Prisma, PostgreSQL, and S3/MinIO |
 | [MTG-Jamendo Genre audio analysis](./model-analysis.md) | Implemented | `/` single-model audio analysis page | Bundled Essentia ONNX pipeline, S3 uploads, analysis jobs |
 | [Music search and favorites](./music.md) | Implemented | `/music` unified Deezer search and favorites | Deezer proxy and PostgreSQL favorites |
+| [Downloads (yt-dlp)](./downloads.md) | Implemented | N/A (API-only) | Python yt-dlp service and NestJS proxy with shared Docker volume |
 
 ## Maintaining this index
 

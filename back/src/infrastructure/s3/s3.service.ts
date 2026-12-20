@@ -1,10 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
   PutObjectCommand,
+  PutBucketPolicyCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import type { Readable } from 'node:stream';
@@ -19,7 +20,7 @@ export interface S3Config {
 }
 
 @Injectable()
-export class S3Service {
+export class S3Service implements OnModuleInit {
   private readonly logger = new Logger(S3Service.name);
   private readonly client: S3Client;
 
@@ -44,6 +45,10 @@ export class S3Service {
     });
   }
 
+  async onModuleInit(): Promise<void> {
+    await this.ensureBucket();
+  }
+
   async ensureBucket(): Promise<void> {
     try {
       await this.client.send(new HeadBucketCommand({ Bucket: this.config.bucket }));
@@ -51,6 +56,27 @@ export class S3Service {
       await this.client.send(new CreateBucketCommand({ Bucket: this.config.bucket }));
       this.logger.log(`Created S3 bucket ${this.config.bucket}`);
     }
+    await this.client.send(
+      new PutBucketPolicyCommand({
+        Bucket: this.config.bucket,
+        Policy: JSON.stringify({
+          Version: '2012-10-17',
+          Statement: [
+            {
+              Sid: 'PublicRead',
+              Effect: 'Allow',
+              Principal: { AWS: ['*'] },
+              Action: ['s3:GetObject'],
+              Resource: [`arn:aws:s3:::${this.config.bucket}/*`],
+            },
+          ],
+        }),
+      }),
+    );
+  }
+
+  publicUrl(key: string): string {
+    return `${this.config.publicEndpoint.replace(/\/$/, '')}/${this.config.bucket}/${key.split('/').map(encodeURIComponent).join('/')}`;
   }
 
   async upload(key: string, body: Readable | Buffer, contentType: string): Promise<string> {

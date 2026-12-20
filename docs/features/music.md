@@ -24,6 +24,13 @@ Provide Deezer-backed artist and track search plus locally persisted favorites.
 - Artist detail route `/music/artists/:id` shows the artist and saved tracks from the media library.
 - Artist detail track cards are metadata-only; Deezer previews/audio players are not shown because tracks cannot yet be attached to media-library audio.
 - Saved tracks store the Deezer artist ID and are linked to a favorite artist in PostgreSQL when that artist exists.
+- Adding a track favorite saves the favorite immediately and responds without waiting for audio.
+- In the background, the track title and artist name are sent to the internal yt-dlp downloader.
+- The downloaded shared-volume file is uploaded to S3 under `tracks/<deezerId>/<filename>` and
+  the resulting key is stored in `FavoriteTrack.s3Key`.
+- Removing a track favorite attempts to remove its S3 object and its PostgreSQL record.
+- Favorite track cards with `s3Key` show a native `<audio controls>` player using the direct
+  public S3 URL returned as `publicUrl`.
 
 ## Frontend implementation
 
@@ -46,6 +53,7 @@ Provide Deezer-backed artist and track search plus locally persisted favorites.
 - Add/remove artists: `POST /music/favorites/artists`, `DELETE /music/favorites/artists/:deezerId`
 - Add/remove tracks: `POST /music/favorites/tracks`, `DELETE /music/favorites/tracks/:deezerId`
 - Prisma models: `FavoriteArtist`, `FavoriteTrack`
+- Download integration: internal `DownloadsService`, shared downloads volume, and `S3Service`
 
 ## API contract
 
@@ -56,6 +64,10 @@ Tracks store `artistDeezerId` from Deezer's nested `artist.id`. PostgreSQL also 
 optional relation between `FavoriteTrack.artistDeezerId` and `FavoriteArtist.deezerId`;
 the relation is populated when the artist is present in favorites. Existing or non-favorite
 artists are matched in artist detail responses using the track metadata fallback.
+Adding a favorite track requires an artist name. The favorite is created and the request
+returns immediately; download and S3 upload continue in the background, then `s3Key` is
+stored on the favorite. Downloader or S3 failures are logged and do not prevent the favorite
+record from being created.
 
 ## Validation
 
@@ -63,8 +75,11 @@ artists are matched in artist detail responses using the track metadata fallback
 - Run backend `npm run build`.
 - Search for an artist and track and verify both result sections.
 - Add and remove favorites, reopen the page, and verify PostgreSQL-backed local results.
+- Add a track favorite and verify that the internal yt-dlp service receives title and artist,
+  the shared-volume file appears in S3, and `FavoriteTrack.s3Key` is populated.
 
 ## Known limitations
 
 - Favorites are global in the current application; there is no per-user account model.
 - Deletions are best-effort and return success if no matching record exists.
+- Track download and S3 upload run asynchronously after the favorite is created.

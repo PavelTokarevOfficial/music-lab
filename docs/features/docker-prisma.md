@@ -26,6 +26,13 @@ Prisma setup.
   runtime prefers `ffmpeg-static` when present and falls back to `ffmpeg`.
 - Local frontend development continues to use `VITE_API_URL` or
   `http://localhost:3000`.
+- The Python FastAPI `downloader` service runs yt-dlp and is built from
+  `downloader/` (`python:3.12-slim`), exposes port `8000` only inside the
+  Docker network (no published ports), and waits for its health check before
+  the backend starts.
+- `downloader` and `back` share the `music_lab_downloads` volume at
+  `/data/downloads`; the backend reaches the service as
+  `http://downloader:8000` via `DOWNLOADER_URL`.
 
 ## API contract
 

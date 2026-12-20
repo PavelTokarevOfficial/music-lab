@@ -1,0 +1,1 @@
+ALTER TABLE "FavoriteTrack" ADD COLUMN "s3Key" TEXT;

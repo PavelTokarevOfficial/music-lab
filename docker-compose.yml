@@ -46,6 +46,8 @@ services:
       S3_SECRET_KEY: minioadmin
       S3_BUCKET: music-lab
       MODELS_DIR: /app/.models
+      DOWNLOADER_URL: http://downloader:8000
+      DOWNLOADS_DIR: /data/downloads
       PORT: 3000
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "500"
@@ -57,12 +59,15 @@ services:
     volumes:
       - ./back:/app
       - music_lab_models:/app/.models
+      - music_lab_downloads:/data/downloads
     cpus: "1.0"
     mem_limit: 1g
     depends_on:
       db:
         condition: service_healthy
       minio:
+        condition: service_healthy
+      downloader:
         condition: service_healthy
     develop:
       watch:
@@ -73,6 +78,31 @@ services:
             - node_modules/
             - dist/
             - .git/
+
+  downloader:
+    build:
+      context: ./downloader
+    environment:
+      DOWNLOADS_DIR: /data/downloads
+      YTDLP_TIMEOUT_SECONDS: "300"
+      TEMP_MAX_AGE_SECONDS: "3600"
+      MAX_CONCURRENT_DOWNLOADS: "2"
+    volumes:
+      - music_lab_downloads:/data/downloads
+    # Internal-only service: reachable from the backend as http://downloader:8000.
+    expose:
+      - "8000"
+    mem_limit: 1g
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
 
   front:
     # Development server serves the mounted source and applies HMR on edits.
@@ -96,4 +126,5 @@ volumes:
   music_lab_s3: {}
   front_node_modules: {}
   music_lab_models: {}
+  music_lab_downloads: {}
 

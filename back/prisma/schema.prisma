@@ -99,6 +99,7 @@ model FavoriteTrack {
   albumCoverMedium String?
   albumCoverBig String?
   albumCoverXl String?
+  s3Key       String?
   metadata    Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

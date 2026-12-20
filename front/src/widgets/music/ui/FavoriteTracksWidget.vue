@@ -9,6 +9,8 @@ interface FavoriteTrack {
     albumTitle?: string | null
     albumCoverMedium?: string | null
     albumCover?: string | null
+    s3Key?: string | null
+    publicUrl?: string | null
 }
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000'
@@ -49,6 +51,13 @@ onMounted(async () => {
                 <div class="min-w-0 flex-1">
                     <div class="truncate font-semibold">{{ track.title }}</div>
                     <div class="truncate text-sm text-slate-400">{{ track.artistName }}<span v-if="track.albumTitle"> · {{ track.albumTitle }}</span></div>
+                    <audio
+                        v-if="track.publicUrl"
+                        :src="track.publicUrl"
+                        controls
+                        preload="metadata"
+                        class="mt-2 h-8 w-full"
+                    />
                 </div>
                 <button @click="remove(track)" class="shrink-0 rounded-lg bg-slate-700 px-3 py-2 text-sm">Удалить</button>
             </article>

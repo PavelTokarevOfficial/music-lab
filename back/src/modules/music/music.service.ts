@@ -1,6 +1,11 @@
-import { BadGatewayException, BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service.js';
+import { S3Service } from '../../infrastructure/s3/s3.service.js';
+import { DownloadsService } from '../downloads/downloads.service.js';
 
 interface DeezerCollection {
   data?: Array<Record<string, any>>;
@@ -8,7 +13,13 @@ interface DeezerCollection {
 
 @Injectable()
 export class MusicService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(MusicService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly downloads: DownloadsService,
+    private readonly s3: S3Service,
+  ) {}
 
   async search(query: string) {
     try {
@@ -37,7 +48,13 @@ export class MusicService {
       this.prisma.favoriteArtist.findMany({ orderBy: { createdAt: 'desc' } }),
       this.prisma.favoriteTrack.findMany({ orderBy: { createdAt: 'desc' } }),
     ]);
-    return { artists, tracks };
+    return {
+      artists,
+      tracks: tracks.map((track) => ({
+        ...track,
+        publicUrl: track.s3Key ? this.s3.publicUrl(track.s3Key) : null,
+      })),
+    };
   }
 
   private async reconcileTrackArtistLinks(): Promise<void> {
@@ -160,16 +177,20 @@ export class MusicService {
     const deezerId = this.requireDeezerId(track);
     const artist = this.objectValue(track, 'artist');
     const album = this.objectValue(track, 'album');
+    const title = this.requireString(track, 'title');
+    const artistName = artist ? this.optionalString(artist, 'name') : null;
+    if (!artistName) throw new BadRequestException('Track artist name is required');
+
     const artistDeezerIdCandidate = artist ? this.optionalDeezerId(artist) : null;
     const savedArtist = artistDeezerIdCandidate
       ? await this.prisma.favoriteArtist.findUnique({ where: { deezerId: artistDeezerIdCandidate }, select: { deezerId: true } })
       : null;
     const artistDeezerId = savedArtist?.deezerId ?? null;
-    return this.prisma.favoriteTrack.upsert({
+    const favorite = await this.prisma.favoriteTrack.upsert({
       where: { deezerId },
       create: {
         deezerId,
-        title: this.requireString(track, 'title'),
+        title,
         titleShort: this.optionalString(track, 'title_short'),
         link: this.optionalString(track, 'link'),
         preview: this.optionalString(track, 'preview'),
@@ -188,7 +209,7 @@ export class MusicService {
         metadata: track as Prisma.InputJsonObject,
       },
       update: {
-        title: this.requireString(track, 'title'),
+        title,
         titleShort: this.optionalString(track, 'title_short'),
         link: this.optionalString(track, 'link'),
         preview: this.optionalString(track, 'preview'),
@@ -207,9 +228,64 @@ export class MusicService {
         metadata: track as Prisma.InputJsonObject,
       },
     });
+
+    void this.downloadAndStoreFavoriteTrack(deezerId, title, artistName).catch((error) => {
+      this.logger.error(`Could not download favorite track ${deezerId}`, error instanceof Error ? error.stack : String(error));
+    });
+    return favorite;
+  }
+
+  private async downloadAndStoreFavoriteTrack(deezerId: string, title: string, artistName: string): Promise<void> {
+    const downloaded = await this.downloads.download(title, artistName);
+    const filePath = this.downloads.resolveFile(downloaded.filename);
+    let fileSize: number;
+    try {
+      fileSize = (await stat(filePath)).size;
+    } catch {
+      throw new BadGatewayException('Downloaded track file is unavailable');
+    }
+    if (fileSize === 0) throw new BadGatewayException('Downloaded track file is empty');
+
+    const filename = basename(downloaded.filename);
+    const s3Key = `tracks/${deezerId}/${filename}`;
+    await this.s3.upload(s3Key, createReadStream(filePath), this.audioContentType(filename));
+    await this.prisma.favoriteTrack.update({
+      where: { deezerId },
+      data: { s3Key },
+    });
+  }
+
+  private audioContentType(filename: string): string {
+    switch (extname(filename).toLowerCase()) {
+      case '.mp3':
+        return 'audio/mpeg';
+      case '.m4a':
+        return 'audio/mp4';
+      case '.ogg':
+        return 'audio/ogg';
+      case '.opus':
+        return 'audio/opus';
+      case '.flac':
+        return 'audio/flac';
+      case '.wav':
+        return 'audio/wav';
+      default:
+        return 'application/octet-stream';
+    }
   }
 
   async removeTrack(deezerId: string) {
+    const favorite = await this.prisma.favoriteTrack.findUnique({
+      where: { deezerId },
+      select: { s3Key: true },
+    });
+    if (favorite?.s3Key) {
+      try {
+        await this.s3.delete(favorite.s3Key);
+      } catch {
+        // Favorite removal should still succeed if S3 cleanup is unavailable.
+      }
+    }
     await this.prisma.favoriteTrack.deleteMany({ where: { deezerId } });
     return { success: true };
   }
