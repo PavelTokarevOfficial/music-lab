@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-const Home = () => import('@/pages/home/ui/Home.vue')
 const Music = () => import('@/pages/music/ui/Music.vue')
 const MusicArtists = () => import('@/pages/music/ui/MusicArtists.vue')
 const MusicTracks = () => import('@/pages/music/ui/MusicTracks.vue')
@@ -11,7 +10,7 @@ export const router = createRouter({
     routes: [
         {
             path: '/',
-            component: Home,
+            redirect: '/music',
         },
         {
             path: '/music',

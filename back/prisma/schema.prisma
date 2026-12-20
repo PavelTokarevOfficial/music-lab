@@ -7,61 +7,13 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum StoredFileType {
-  AUDIO
-  IMAGE
-  DOCUMENT
-  OTHER
-}
-
-enum AnalysisStatus {
-  PENDING
-  PROCESSING
+enum TrackProcessingStatus {
+  QUEUED
+  DOWNLOADING
+  DOWNLOADED
+  ANALYZING
   COMPLETED
   FAILED
-  CANCELLED
-}
-
-model StoredFile {
-  id           String         @id @default(cuid())
-  fileType     StoredFileType
-  originalName String
-  mimeType     String
-  sizeBytes    Int
-  s3Key        String         @unique
-  s3Bucket     String
-  metadata     Json?
-  createdAt    DateTime       @default(now())
-  audioJobs    AnalysisJob[]  @relation("AudioFile")
-}
-
-model AnalysisJob {
-  id           String         @id @default(cuid())
-  status       AnalysisStatus @default(PENDING)
-  progress     Int            @default(0)
-  stage        String         @default("Queued")
-  errorMessage String?
-  startedAt    DateTime?
-  completedAt  DateTime?
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
-  audioFileId  String
-  audioFile    StoredFile     @relation("AudioFile", fields: [audioFileId], references: [id], onDelete: Cascade)
-  result       AnalysisResult?
-}
-
-model AnalysisResult {
-  id              String      @id @default(cuid())
-  genres          Json
-  payload         Json?
-  duration        Float
-  // Existing results predate timing data; new analyses always persist a value.
-  processingTimeMs Int?
-  modelName       String
-  modelVersion    String
-  createdAt       DateTime    @default(now())
-  jobId           String      @unique
-  job             AnalysisJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }
 
 model FavoriteArtist {
@@ -101,7 +53,23 @@ model FavoriteTrack {
   albumCoverXl String?
   s3Key       String?
   metadata    Json?
+  status      TrackProcessingStatus @default(QUEUED)
+  downloadProgress Int @default(0)
+  downloadError String?
+  analysisProgress Int @default(0)
+  analysisStage String @default("Queued")
+  analysisError String?
+  genres      Json?
+  analysisPayload Json?
+  processingTimeMs Int?
+  modelName   String?
+  modelVersion String?
+  downloadedAt DateTime?
+  analyzedAt  DateTime?
+  processingStartedAt DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   artist      FavoriteArtist? @relation(fields: [artistDeezerId], references: [deezerId], onDelete: SetNull)
+
+  @@index([status])
 }

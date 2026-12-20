@@ -30,13 +30,17 @@ export class RealtimeGateway
     this.replaySnapshots(client);
   }
 
-  @SubscribeMessage('subscribe-library')
-  subscribeLibrary(client: Socket) {
-    this.replaySnapshot(client, 'library-updated');
+  @SubscribeMessage('subscribe-music')
+  subscribeMusic(client: Socket) {
+    this.replaySnapshot(client, 'music-updated');
   }
 
   publish(event: string, payload: unknown) {
     this.snapshots.set(event, payload);
+    this.server?.emit(event, payload);
+  }
+
+  emit(event: string, payload: unknown) {
     this.server?.emit(event, payload);
   }
 

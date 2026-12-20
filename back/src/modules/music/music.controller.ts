@@ -36,6 +36,11 @@ export class MusicController {
     return this.musicService.addTrack(track);
   }
 
+  @Post('favorites/tracks/:deezerId/retry')
+  retryTrack(@Param('deezerId') deezerId: string) {
+    return this.musicService.retryTrack(deezerId);
+  }
+
   @Delete('favorites/tracks/:deezerId')
   removeTrack(@Param('deezerId') deezerId: string) {
     return this.musicService.removeTrack(deezerId);

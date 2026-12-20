@@ -1,11 +1,14 @@
-import { BadGatewayException, BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
-import { basename, extname } from 'node:path';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service.js';
 import { S3Service } from '../../infrastructure/s3/s3.service.js';
-import { DownloadsService } from '../downloads/downloads.service.js';
+import { MusicLibraryService } from './music-library.service.js';
+import { TrackProcessingService } from './track-processing.service.js';
 
 interface DeezerCollection {
   data?: Array<Record<string, any>>;
@@ -13,11 +16,10 @@ interface DeezerCollection {
 
 @Injectable()
 export class MusicService {
-  private readonly logger = new Logger(MusicService.name);
-
   constructor(
     private readonly prisma: PrismaService,
-    private readonly downloads: DownloadsService,
+    private readonly library: MusicLibraryService,
+    private readonly processing: TrackProcessingService,
     private readonly s3: S3Service,
   ) {}
 
@@ -43,48 +45,12 @@ export class MusicService {
   }
 
   async getFavorites() {
-    await this.reconcileTrackArtistLinks();
-    const [artists, tracks] = await Promise.all([
-      this.prisma.favoriteArtist.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.prisma.favoriteTrack.findMany({ orderBy: { createdAt: 'desc' } }),
-    ]);
-    return {
-      artists,
-      tracks: tracks.map((track) => ({
-        ...track,
-        publicUrl: track.s3Key ? this.s3.publicUrl(track.s3Key) : null,
-      })),
-    };
-  }
-
-  private async reconcileTrackArtistLinks(): Promise<void> {
-    const [artists, tracks] = await Promise.all([
-      this.prisma.favoriteArtist.findMany({ select: { deezerId: true } }),
-      this.prisma.favoriteTrack.findMany({
-        where: { artistDeezerId: null },
-        select: { id: true, metadata: true },
-      }),
-    ]);
-    const artistIds = new Set(artists.map((artist) => artist.deezerId));
-    const matchingTracks = tracks.filter((track) => {
-      const metadata = track.metadata as Record<string, unknown> | null;
-      const metadataArtist = metadata?.artist as Record<string, unknown> | undefined;
-      return metadataArtist && artistIds.has(String(metadataArtist.id));
-    });
-    await Promise.all(matchingTracks.map(async (track) => {
-      const metadata = track.metadata as Record<string, unknown>;
-      const metadataArtist = metadata.artist as Record<string, unknown>;
-      await this.prisma.favoriteTrack.update({
-        where: { id: track.id },
-        data: { artistDeezerId: String(metadataArtist.id) },
-      });
-    }));
+    return this.library.getFavorites();
   }
 
   async getArtist(deezerId: string) {
     const favoriteArtist = await this.prisma.favoriteArtist.findUnique({
       where: { deezerId },
-      include: { tracks: { orderBy: { createdAt: 'desc' } } },
     });
     let artist: Record<string, unknown> | null = favoriteArtist;
     if (!artist) {
@@ -104,13 +70,7 @@ export class MusicService {
       };
     }
 
-    const tracks = await this.prisma.favoriteTrack.findMany({ orderBy: { createdAt: 'desc' } });
-    const matchingTracks = tracks.filter((track) => {
-      if (track.artistDeezerId === deezerId) return true;
-      const metadata = track.metadata as Record<string, unknown> | null;
-      const metadataArtist = metadata?.artist as Record<string, unknown> | undefined;
-      return metadataArtist && String(metadataArtist.id) === deezerId;
-    });
+    const tracks = await this.library.getTracksForArtist(deezerId);
     let topTracks: Array<Record<string, unknown>> = [];
     try {
       const topResponse = await fetch(`https://api.deezer.com/artist/${encodeURIComponent(deezerId)}/top?limit=50`);
@@ -121,7 +81,12 @@ export class MusicService {
     } catch {
       topTracks = [];
     }
-    return { artist, tracks: matchingTracks, topTracks };
+    return {
+      artist,
+      tracks,
+      topTracks,
+      queue: await this.library.getQueueStats(),
+    };
   }
 
   async addArtist(artist: Record<string, unknown>) {
@@ -151,25 +116,14 @@ export class MusicService {
         metadata: source as Prisma.InputJsonObject,
       },
     });
-    const tracks = await this.prisma.favoriteTrack.findMany({ select: { id: true, metadata: true } });
-    const matchingTrackIds = tracks
-      .filter((track) => {
-        const metadata = track.metadata as Record<string, unknown> | null;
-        const metadataArtist = metadata?.artist as Record<string, unknown> | undefined;
-        return metadataArtist && String(metadataArtist.id) === deezerId;
-      })
-      .map((track) => track.id);
-    if (matchingTrackIds.length) {
-      await this.prisma.favoriteTrack.updateMany({
-        where: { id: { in: matchingTrackIds } },
-        data: { artistDeezerId: deezerId },
-      });
-    }
+    await this.library.reconcileTrackArtistLinks();
+    await this.library.broadcast();
     return favoriteArtist;
   }
 
   async removeArtist(deezerId: string) {
     await this.prisma.favoriteArtist.deleteMany({ where: { deezerId } });
+    await this.library.broadcast();
     return { success: true };
   }
 
@@ -181,11 +135,24 @@ export class MusicService {
     const artistName = artist ? this.optionalString(artist, 'name') : null;
     if (!artistName) throw new BadRequestException('Track artist name is required');
 
+    const existing = await this.prisma.favoriteTrack.findUnique({ where: { deezerId } });
     const artistDeezerIdCandidate = artist ? this.optionalDeezerId(artist) : null;
     const savedArtist = artistDeezerIdCandidate
       ? await this.prisma.favoriteArtist.findUnique({ where: { deezerId: artistDeezerIdCandidate }, select: { deezerId: true } })
       : null;
     const artistDeezerId = savedArtist?.deezerId ?? null;
+    const resetProcessing = !existing || existing.status === 'FAILED';
+    const processingData = resetProcessing
+      ? {
+          status: 'QUEUED' as const,
+          downloadProgress: 0,
+          downloadError: null,
+          analysisProgress: 0,
+          analysisStage: 'Queued',
+          analysisError: null,
+          processingStartedAt: new Date(),
+        }
+      : {};
     const favorite = await this.prisma.favoriteTrack.upsert({
       where: { deezerId },
       create: {
@@ -207,6 +174,11 @@ export class MusicService {
         albumCoverBig: album ? this.optionalString(album, 'cover_big') : null,
         albumCoverXl: album ? this.optionalString(album, 'cover_xl') : null,
         metadata: track as Prisma.InputJsonObject,
+        status: 'QUEUED',
+        downloadProgress: 0,
+        analysisProgress: 0,
+        analysisStage: 'Queued',
+        processingStartedAt: new Date(),
       },
       update: {
         title,
@@ -226,52 +198,38 @@ export class MusicService {
         albumCoverBig: album ? this.optionalString(album, 'cover_big') : null,
         albumCoverXl: album ? this.optionalString(album, 'cover_xl') : null,
         metadata: track as Prisma.InputJsonObject,
+        ...processingData,
       },
     });
 
-    void this.downloadAndStoreFavoriteTrack(deezerId, title, artistName).catch((error) => {
-      this.logger.error(`Could not download favorite track ${deezerId}`, error instanceof Error ? error.stack : String(error));
-    });
-    return favorite;
-  }
-
-  private async downloadAndStoreFavoriteTrack(deezerId: string, title: string, artistName: string): Promise<void> {
-    const downloaded = await this.downloads.download(title, artistName);
-    const filePath = this.downloads.resolveFile(downloaded.filename);
-    let fileSize: number;
-    try {
-      fileSize = (await stat(filePath)).size;
-    } catch {
-      throw new BadGatewayException('Downloaded track file is unavailable');
+    if (!existing) {
+      return this.library.toPublicTrack(
+        await this.processing.enqueueDownload(favorite),
+      );
     }
-    if (fileSize === 0) throw new BadGatewayException('Downloaded track file is empty');
-
-    const filename = basename(downloaded.filename);
-    const s3Key = `tracks/${deezerId}/${filename}`;
-    await this.s3.upload(s3Key, createReadStream(filePath), this.audioContentType(filename));
-    await this.prisma.favoriteTrack.update({
-      where: { deezerId },
-      data: { s3Key },
-    });
-  }
-
-  private audioContentType(filename: string): string {
-    switch (extname(filename).toLowerCase()) {
-      case '.mp3':
-        return 'audio/mpeg';
-      case '.m4a':
-        return 'audio/mp4';
-      case '.ogg':
-        return 'audio/ogg';
-      case '.opus':
-        return 'audio/opus';
-      case '.flac':
-        return 'audio/flac';
-      case '.wav':
-        return 'audio/wav';
-      default:
-        return 'application/octet-stream';
+    if (existing.status === 'FAILED') {
+      return this.library.toPublicTrack(await this.processing.retry(favorite));
     }
+    if (existing.status === 'DOWNLOADED' && existing.s3Key) {
+      return this.library.toPublicTrack(
+        await this.processing.enqueueAnalysis(favorite),
+      );
+    }
+    if (existing.status === 'QUEUED' && existing.s3Key) {
+      return this.library.toPublicTrack(
+        await this.processing.enqueueAnalysis(favorite),
+      );
+    }
+    if (
+      !existing.s3Key &&
+      (existing.status === 'COMPLETED' || existing.status === 'DOWNLOADED')
+    ) {
+      return this.library.toPublicTrack(
+        await this.processing.enqueueDownload(favorite),
+      );
+    }
+    await this.library.broadcast();
+    return this.library.toPublicTrack(favorite);
   }
 
   async removeTrack(deezerId: string) {
@@ -287,7 +245,14 @@ export class MusicService {
       }
     }
     await this.prisma.favoriteTrack.deleteMany({ where: { deezerId } });
+    await this.library.broadcast();
     return { success: true };
+  }
+
+  async retryTrack(deezerId: string) {
+    const track = await this.prisma.favoriteTrack.findUnique({ where: { deezerId } });
+    if (!track) throw new NotFoundException('Track not found');
+    return this.library.toPublicTrack(await this.processing.retry(track));
   }
 
   private requireDeezerId(item: Record<string, unknown>): string {

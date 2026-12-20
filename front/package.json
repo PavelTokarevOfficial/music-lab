@@ -10,7 +10,7 @@
         "format": "prettier --write \"**/*.{vue,js,ts,jsx,tsx,json,css,scss,html}\""
     },
     "dependencies": {
-        "@lucide/vue": "^1.90.0",
+        "@lucide/vue": "^1.94.0",
         "@tailwindcss/vite": "^4.1.18",
         "@vueuse/core": "^15.1.0",
         "class-variance-authority": "^0.7.1",

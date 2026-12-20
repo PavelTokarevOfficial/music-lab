@@ -2,41 +2,52 @@
 
 ## Purpose
 
-Provide one-command local startup for the frontend, backend, PostgreSQL
-database, and S3-compatible object storage via MinIO, plus a reusable
-Prisma setup.
+Provide one-command local startup for the frontend, backend, analyzer worker,
+PostgreSQL database, Kafka broker, Python downloader, and S3-compatible object
+storage via MinIO, plus a reusable Prisma setup.
 
 ## Current behavior
 
-- `docker compose up --build` builds and starts PostgreSQL, MinIO, NestJS, and
-  the Vite development frontend.
-- PostgreSQL waits for a health check before the backend starts.
+- `docker compose up --build` builds and starts PostgreSQL, MinIO, Kafka
+  (Redpanda), a Kafka topic initializer, NestJS, the analyzer worker, the Python
+  downloader, and the Vite development frontend.
+- PostgreSQL and Kafka wait for health checks before dependent services start.
+- `kafka-init` creates the download/analysis topics before the backend,
+  analyzer, and downloader start.
 - PostgreSQL and MinIO are declared in the root `docker-compose.yml`.
-- The `music-lab` bucket is created manually in MinIO Console on first setup.
+- The `music-lab` bucket is created by the backend on startup.
 - The backend applies the Prisma schema with `prisma db push` before listening.
 - The frontend source is bind-mounted into the Vite container; edits are applied
   with HMR without rebuilding the image. `node_modules` stays in a Docker
   volume, and Vite polls for changes so edits are detected through Docker mounts.
+- Backend and analyzer source directories are bind-mounted; their
+  `node_modules` also stays in a shared Docker volume.
 - Vite proxies `/api` requests (removing the prefix) and Socket.IO websocket
   traffic to the backend container.
 - The frontend calls the backend through `/api` in Docker.
 - Development containers mount backend and frontend source directories.
-- The backend runs `npm run start:dev` with polling filesystem watchers.
+- The backend runs `npm run start:dev` with polling filesystem watchers and
+  owns the development TypeScript build into `dist/`.
+- The analyzer runs `npm run start:worker:dev`, which watches `src/`, compiles
+  the worker into its own `dist-worker/` output with polling, and restarts
+  `dist-worker/worker.js`. It does not depend on the backend rebuild or touch
+  the shared `dist/` directory.
 - Backend Docker stages install system FFmpeg for audio decoding. The analysis
   runtime prefers `ffmpeg-static` when present and falls back to `ffmpeg`.
 - Local frontend development continues to use `VITE_API_URL` or
   `http://localhost:3000`.
-- The Python FastAPI `downloader` service runs yt-dlp and is built from
-  `downloader/` (`python:3.12-slim`), exposes port `8000` only inside the
-  Docker network (no published ports), and waits for its health check before
-  the backend starts.
+- The Python FastAPI `downloader` service runs yt-dlp and consumes Kafka
+  download jobs. It is built from `downloader/` (`python:3.12-slim`), exposes
+  port `8000` only inside the Docker network (no published ports), and waits for
+  its health check before the backend starts.
 - `downloader` and `back` share the `music_lab_downloads` volume at
-  `/data/downloads`; the backend reaches the service as
+  `/data/downloads`; the backend reaches the HTTP service as
   `http://downloader:8000` via `DOWNLOADER_URL`.
 
 ## API contract
 
-No new HTTP endpoints are added. Existing `/ping` behavior is unchanged.
+No new HTTP endpoints are added by Docker Compose. The application API contract
+is documented in the music, downloads, and track-processing feature documents.
 
 ## Frontend implementation
 
@@ -50,12 +61,13 @@ No new HTTP endpoints are added. Existing `/ping` behavior is unchanged.
 
 - Prisma schema: `back/prisma/schema.prisma`
 - Infrastructure module: `back/src/infrastructure/infrastructure.module.ts`
+- Kafka module and service: `back/src/infrastructure/kafka/`
 - Prisma service: `back/src/infrastructure/prisma/prisma.service.ts`
 - Prisma module: `back/src/infrastructure/prisma/prisma.module.ts`
 - S3 configuration service: `back/src/infrastructure/s3/s3.service.ts`
 - S3 module: `back/src/infrastructure/s3/s3.module.ts`
 - Docker image: `back/Dockerfile`
-- Docker Compose service: `back`
+- Docker Compose services: `back`, `analyzer`, `kafka`, `kafka-init`
 
 The backend uses `DATABASE_URL` and exposes PostgreSQL port `5432`.
 
@@ -75,6 +87,17 @@ Backend environment variables:
 - `S3_ACCESS_KEY`
 - `S3_SECRET_KEY`
 - `S3_BUCKET`
+- `KAFKA_BROKERS`
+- `MODELS_DIR`
+- `DOWNLOADS_DIR`
+- `DOWNLOADER_URL`
+
+Analyzer environment variables:
+
+- `KAFKA_BROKERS`
+- `MODELS_DIR`
+- `ANALYSIS_CONCURRENCY`
+- S3 settings
 
 The single MTG-Jamendo ONNX model and its Essentia metadata are bundled into the
 backend image from `back/models/mtg-jamendo`; they are not stored in a separate
@@ -84,8 +107,8 @@ Docker volume.
 
 ```bash
 docker compose up --build
-curl http://localhost:3000/ping
-curl http://localhost:5173/api/ping
+curl http://localhost:3000/
+curl http://localhost:5173/api/
 ```
 
 After startup, frontend source edits under `front/` trigger Vite HMR; dependency
@@ -106,6 +129,9 @@ npm run prisma:reset
 ## Known limitations
 
 - Docker startup uses `prisma db push`; use migrations for evolving production schemas.
-- Prisma stores uploaded files, analysis jobs, and analysis results. The ML
-  model weights are bundled files, not database records.
-- PostgreSQL credentials are development-only defaults.
+- Prisma stores favorite artists and favorite tracks, including download and
+  analysis state/results on `FavoriteTrack`. The ML model weights are bundled
+  files, not database records.
+- PostgreSQL and Kafka credentials are development-only defaults.
+- Kafka runs as a single Redpanda node in Compose; production deployments should
+  use a replicated broker cluster.

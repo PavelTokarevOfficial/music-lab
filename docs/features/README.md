@@ -8,12 +8,12 @@ the behavior and contract across both sides.
 
 | Feature | Status | Frontend | Backend |
 | --- | --- | --- | --- |
-| [Application shell and navigation](./application-shell.md) | Implemented | Vue Router and shared header | N/A |
-| [Ping/Pong](./ping-pong.md) | Implemented | Fetches `/ping` on Home mount | `GET /ping` |
-| [Docker Compose and Prisma](./docker-prisma.md) | Implemented | Nginx and Docker service | Prisma, PostgreSQL, and S3/MinIO |
-| [MTG-Jamendo Genre audio analysis](./model-analysis.md) | Implemented | `/` single-model audio analysis page | Bundled Essentia ONNX pipeline, S3 uploads, analysis jobs |
-| [Music search and favorites](./music.md) | Implemented | `/music` unified Deezer search and favorites | Deezer proxy and PostgreSQL favorites |
-| [Downloads (yt-dlp)](./downloads.md) | Implemented | N/A (API-only) | Python yt-dlp service and NestJS proxy with shared Docker volume |
+| [Application shell and navigation](./application-shell.md) | Implemented | Vue Router and shared header, `/` redirects to `/music` | N/A |
+| [Docker Compose and Prisma](./docker-prisma.md) | Implemented | Nginx and Docker service | Prisma, PostgreSQL, Kafka, S3/MinIO, analyzer worker |
+| [MTG-Jamendo Genre audio analysis](./model-analysis.md) | Implemented | Analysis progress/results shown on favorite tracks | Bundled Essentia ONNX runtime, Kafka analyzer worker |
+| [Music search and favorites](./music.md) | Implemented | `/music` unified Deezer search and favorites | Deezer proxy, PostgreSQL favorites, background processing |
+| [Downloads (yt-dlp)](./downloads.md) | Implemented | Progress shown on favorite tracks | Python yt-dlp Kafka consumer, NestJS proxy and shared Docker volume |
+| [Track processing pipeline](./track-processing.md) | Implemented | WebSocket progress, queue stats, retry action | Kafka download/analysis queues, S3 uploads, recovery, analyzer worker |
 
 ## Maintaining this index
 

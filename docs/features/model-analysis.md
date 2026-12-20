@@ -2,87 +2,66 @@
 
 ## Purpose and scope
 
-Upload audio, run one bundled MTG-Jamendo Genre model, and inspect its top
-multi-label genre predictions. There is no model catalog, model selector,
-download flow, or model-management page.
+Run the bundled MTG-Jamendo Genre model against favorite track audio and store
+its top multi-label genre predictions on the track row. The old manual upload
+page, model catalog, model selector, and standalone analysis API were removed.
 
 ## Current behavior
 
-- `/` opens an upload dialog from the `+` button, then starts analysis against
-  the bundled MTG-Jamendo Genre model. Analysis job states use the shared
-  Marker and Progress UI components. Upload success and API/network errors are
-  presented as accessible toast notifications. The app uses the shadcn dark
-  theme, and progress labels remain on one line at narrow widths.
-- The backend decodes audio to mono 16 kHz PCM, extracts Essentia-compatible
-  mel frames, runs the Discogs-EffNet feature extractor, and passes its
-  embeddings to the 87-class MTG-Jamendo genre head.
+- Favorite track audio is analyzed in the background by the analyzer worker
+  process (`back/src/worker.ts`) through Kafka.
+- The worker consumes `music.analysis.jobs`, downloads the MP3 from S3, decodes
+  audio to mono 16 kHz PCM, extracts Essentia-compatible mel frames, runs the
+  Discogs-EffNet feature extractor, and passes its embeddings to the 87-class
+  MTG-Jamendo genre head.
+- Progress and stage updates are published to `music.analysis.progress`.
+  Completed results are published to `music.analysis.completed`; failures are
+  published to `music.analysis.failed`.
 - Results contain the top 15 official class labels and their independent
   sigmoid scores. Scores are not normalized with softmax.
-- Analysis progress and status updates are broadcast over `/updates` using the
-  `library-updated` event.
+- The NestJS API consumes analysis events and stores `genres`, `analysisPayload`,
+  `processingTimeMs`, `modelName`, and `modelVersion` directly on
+  `FavoriteTrack`.
+- Progress and results are broadcast to the frontend over `/updates` as
+  `track-progress` and `music-updated`.
 - ONNX graph files and official metadata are bundled under
   `back/models/mtg-jamendo` and copied into the backend image at build time.
+  `MODELS_DIR` defaults to `./models` and resolves `mtg-jamendo/` beneath it.
 
 ## API contract
 
-### `POST /analysis/files/:fileId/analyze`
+There is no HTTP upload or standalone analysis endpoint. The contract is the
+Kafka event contract described in
+[track-processing.md](./track-processing.md):
 
-Starts MTG-Jamendo analysis for an already uploaded audio file. It requires no
-request body or model identifier.
+- `music.analysis.jobs`: `{ trackId, deezerId, s3Key, duration }`.
+- `music.analysis.progress`: `{ trackId, deezerId, percent, stage }`.
+- `music.analysis.completed`: `{ trackId, deezerId, genres, payload, processingTimeMs, modelName, modelVersion }`.
+- `music.analysis.failed`: `{ trackId, deezerId, error }`.
 
-### `POST /analysis`
+Result fields persisted on `FavoriteTrack`:
 
-Multipart upload with a `file` field. Stores the audio and starts analysis with
-the bundled model.
-
-### `GET /analysis/:jobId`
-
-Returns the job, linked audio file, and result when available.
-
-### `POST /analysis/:jobId/cancel`
-
-Cancels an active analysis job and terminates its ONNX worker.
-
-### `GET /files` and `POST /files`
-
-List uploaded files or upload a file without starting analysis.
-
-### `DELETE /files/:fileId`
-
-Deletes an uploaded audio object and its associated analysis jobs/results.
-
-Result fields include `genres` (ranked `{genre, probability}` entries),
-`duration` (audio length in seconds), `processingTimeMs` (elapsed inference
-time in milliseconds, persisted in the database), `modelName`, and
-`modelVersion`. The timing field is nullable to preserve older result rows;
-new analyses always populate it.
-
-Each result can also persist generic `payload` JSON. MTG-Jamendo stores its
-genre payload there while retaining `genres` for the existing API/UI contract.
+- `genres` — ranked `{genre, probability}` entries.
+- `analysisPayload` — generic model payload JSON.
+- `processingTimeMs` — elapsed inference time in milliseconds.
+- `modelName` and `modelVersion`.
+- `analysisProgress`, `analysisStage`, and `analysisError` for progress/error UI.
 
 ## Implementation
 
-- Testing page: `front/src/pages/home/ui/Home.vue`
-- Shared upload dialog controls and status marker:
-  `front/src/shared/ui/dialog/`, `front/src/shared/ui/input/`,
-  `front/src/shared/ui/marker/`, `front/src/shared/ui/progress/`,
-  `front/src/shared/ui/toast/`
-- Router and navigation: `front/src/app/providers/router/index.ts`,
-  `front/src/widgets/header/ui/Header.vue`
-- Analysis API and jobs: `back/src/modules/analysis/analysis.controller.ts`,
-  `back/src/modules/analysis/analysis.service.ts`
-- File management: `back/src/modules/files/files.controller.ts`,
-  `back/src/modules/files/files.service.ts`
-- Realtime gateway: `back/src/modules/realtime/realtime.gateway.ts`,
-  `back/src/modules/realtime/realtime.module.ts`
+- Analyzer worker entry point: `back/src/worker.ts`, `back/src/worker.module.ts`
+- Kafka analysis consumer: `back/src/modules/analysis/analysis-worker.service.ts`
+- Runtime registry and module:
+  `back/src/modules/analysis/runtimes/analysis-runtime.registry.ts`,
+  `back/src/modules/analysis/analysis-runtime.module.ts`
 - MTG-Jamendo runtime and isolated worker:
   `back/src/modules/analysis/runtimes/mtg-jamendo/mtg-jamendo-runtime.service.ts`,
   `back/src/modules/analysis/runtimes/mtg-jamendo/mtg-jamendo-runtime.worker.ts`
-- Generic runtime contract and registry:
-  `back/src/modules/analysis/runtimes/analysis-runtime.ts`,
-  `back/src/modules/analysis/runtimes/analysis-runtime.registry.ts`
+- Generic runtime contract: `back/src/modules/analysis/runtimes/analysis-runtime.ts`
 - Bundled graphs and metadata: `back/models/mtg-jamendo/`
 - Runtime: `onnxruntime-node`
+- API-side event handling and persistence:
+  `back/src/modules/music/track-processing.service.ts`
 
 ## Validation
 
@@ -96,8 +75,9 @@ cd ../front
 npm run build
 ```
 
-Manual: upload a song on `/`, start analysis, and verify that the job completes
-with genre labels, scores, progress stages, and no model selection step.
+Manual: add a favorite track on `/music/tracks`, wait for download completion,
+and verify that analysis progress, genre labels, scores, and processing time
+appear on the track card.
 
 ## Known limitations
 
@@ -111,4 +91,7 @@ with genre labels, scores, progress stages, and no model selection step.
   derivatives terms apply.
 - Results average scores over overlapping 128-frame EffNet windows and show the
   15 highest-scoring tags.
+- Analysis concurrency is controlled by `ANALYSIS_CONCURRENCY` per analyzer
+  process and by Kafka partition count; scale analyzer replicas for more
+  throughput.
 - Authentication and user ownership are not configured.

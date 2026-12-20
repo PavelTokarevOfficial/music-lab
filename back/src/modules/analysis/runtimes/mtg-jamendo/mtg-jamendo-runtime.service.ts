@@ -11,7 +11,10 @@ import type { AnalysisRuntime, AnalysisRuntimeResult } from '../analysis-runtime
 
 export const MTG_JAMENDO_MODEL_NAME = 'MTG-Jamendo Genre';
 export const MTG_JAMENDO_MODEL_VERSION = '1';
-const MODEL_DIRECTORY = resolve(process.cwd(), 'models/mtg-jamendo');
+const MODELS_ROOT = process.env.MODELS_DIR
+  ? resolve(process.env.MODELS_DIR)
+  : resolve(process.cwd(), 'models');
+const MODEL_DIRECTORY = resolve(MODELS_ROOT, 'mtg-jamendo');
 const CLASS_METADATA = resolve(
   MODEL_DIRECTORY,
   'classification-head/mtg_jamendo_genre-discogs-effnet-1.json',
@@ -76,12 +79,13 @@ export class MtgJamendoRuntimeService implements AnalysisRuntime {
         throw new Error(`Jamendo returned ${scores.length} scores for ${metadata.classes.length} labels`);
       }
       await onProgress?.(95, 'Ranking 87 genre scores');
-      return Array.from(scores, (probability, index) => ({
+      const rankedGenres = Array.from(scores, (probability, index) => ({
         genre: metadata.classes![index],
         probability,
       }))
         .sort((a, b) => b.probability - a.probability)
         .slice(0, 15);
+      return rankedGenres;
     } finally {
       await rm(pcmPath, { force: true });
     }

@@ -27,10 +27,19 @@ npm run dev
 ```
 
 The frontend runs with Vite and calls the API at `http://localhost:3000`.
+Background track processing requires a Kafka broker at `KAFKA_BROKERS`
+(default `localhost:9092`); the downloader and analyzer worker consume jobs from
+Kafka. Run the analyzer worker in a separate terminal:
+
+```bash
+cd back
+npm run start:worker:dev
+```
 
 ## Docker Compose
 
-Start the frontend, backend, PostgreSQL, and S3-compatible storage with one command:
+Start the frontend, backend, analyzer worker, downloader, PostgreSQL, Kafka,
+and S3-compatible storage with one command:
 
 ```bash
 docker compose up --build
@@ -41,9 +50,11 @@ The services are available at:
 - Frontend: `http://localhost:5173`
 - Backend: `http://localhost:3000`
 - PostgreSQL: `localhost:5432`
+- Kafka (Redpanda): `localhost:9092`
 - S3 API (MinIO): `http://localhost:9000`
 - MinIO Console: `http://localhost:9001`
-- Создайте bucket `music-lab` в MinIO Console при первом запуске
+
+The backend creates the `music-lab` bucket automatically on startup.
 
 S3 credentials:
 

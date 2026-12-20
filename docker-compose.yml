@@ -32,11 +32,56 @@ services:
       timeout: 3s
       retries: 20
 
+  kafka:
+    image: redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --reserve-memory
+      - 0M
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - PLAINTEXT://0.0.0.0:9092,EXTERNAL://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - PLAINTEXT://kafka:9092,EXTERNAL://localhost:9092
+    ports:
+      # Host clients reach the EXTERNAL listener on localhost:9092, while
+      # Compose services use kafka:9092.
+      - "9092:19092"
+    volumes:
+      - music_lab_kafka:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  kafka-init:
+    image: redpandadata/redpanda:v24.2.7
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        rpk topic create
+        music.download.jobs music.download.progress music.download.completed music.download.failed
+        music.analysis.jobs music.analysis.progress music.analysis.completed music.analysis.failed
+        --brokers kafka:9092 --partitions 3 --replicas 1 || true
+
   back:
     build:
       context: ./back
       target: development
-    command: sh -c "npx prisma db push --accept-data-loss && npm run start:dev"
+    command: sh -c "npm install --no-audit --no-fund && npx prisma generate && npx prisma db push --accept-data-loss && npm run start:dev"
     environment:
       DATABASE_URL: postgresql://music_lab:music_lab@db:5432/music_lab?schema=public
       S3_ENDPOINT: http://minio:9000
@@ -45,9 +90,10 @@ services:
       S3_ACCESS_KEY: minioadmin
       S3_SECRET_KEY: minioadmin
       S3_BUCKET: music-lab
-      MODELS_DIR: /app/.models
+      MODELS_DIR: /app/models
       DOWNLOADER_URL: http://downloader:8000
       DOWNLOADS_DIR: /data/downloads
+      KAFKA_BROKERS: kafka:9092
       PORT: 3000
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "500"
@@ -58,15 +104,27 @@ services:
       - "3000:3000"
     volumes:
       - ./back:/app
-      - music_lab_models:/app/.models
+      - back_node_modules:/app/node_modules
       - music_lab_downloads:/data/downloads
     cpus: "1.0"
     mem_limit: 1g
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
     depends_on:
       db:
         condition: service_healthy
       minio:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
       downloader:
         condition: service_healthy
     develop:
@@ -79,6 +137,39 @@ services:
             - dist/
             - .git/
 
+  analyzer:
+    build:
+      context: ./back
+      target: development
+    # The analyzer compiles its own isolated dist-worker/ output and watches
+    # src/, so backend rebuilds do not restart or crash it mid-build.
+    command: npm run start:worker:dev
+    environment:
+      DATABASE_URL: postgresql://music_lab:music_lab@db:5432/music_lab?schema=public
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_BUCKET: music-lab
+      MODELS_DIR: /app/models
+      KAFKA_BROKERS: kafka:9092
+      ANALYSIS_CONCURRENCY: "1"
+    volumes:
+      - ./back:/app
+      - back_node_modules:/app/node_modules
+    cpus: "1.0"
+    mem_limit: 1g
+    depends_on:
+      back:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+
   downloader:
     build:
       context: ./downloader
@@ -87,12 +178,17 @@ services:
       YTDLP_TIMEOUT_SECONDS: "300"
       TEMP_MAX_AGE_SECONDS: "3600"
       MAX_CONCURRENT_DOWNLOADS: "2"
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_GROUP_ID: music-lab-downloader
     volumes:
       - music_lab_downloads:/data/downloads
     # Internal-only service: reachable from the backend as http://downloader:8000.
     expose:
       - "8000"
     mem_limit: 1g
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -125,6 +221,6 @@ volumes:
   music_lab_postgres: {}
   music_lab_s3: {}
   front_node_modules: {}
-  music_lab_models: {}
+  back_node_modules: {}
   music_lab_downloads: {}
-
+  music_lab_kafka: {}
