@@ -74,10 +74,10 @@ number of downloader or analyzer service instances.
   queue, download, genre analysis, text analysis, and ready stages. Supplemental
   status descriptions are omitted; active download and analysis stages include
   progress in the stage title, and only the download stage shows a progress bar.
-  Genre and text analysis stages show round icon stop/start buttons. The active
-  Trace stage is highlighted only through violet text and icon color. The number
-  of processed and remaining tracks and retry action for failed tracks are also
-  shown.
+  Genre and text analysis stages show round icon play, pause, stop (remove
+  process), and retry buttons. The active Trace stage is highlighted only through violet text and
+  icon color. The number of processed and remaining tracks and the retry icon on
+  a failed download stage are also shown.
 - On API startup, queued tracks are re-enqueued, downloaded tracks without
   analysis go through the automatic-start feature flags, and stale
   `DOWNLOADING`/`ANALYZING` rows (older than `STALE_JOB_MS`, default 15
@@ -92,7 +92,7 @@ number of downloader or analyzer service instances.
 | `DOWNLOADED` | MP3 is in S3; waiting for the analyzer |
 | `ANALYZING` | Neural analysis is running; `analysisProgress` and `analysisStage` are updated |
 | `COMPLETED` | Analysis result is stored on the track |
-| `FAILED` | Download or analysis failed; error is stored and retry is available |
+| `FAILED` | Download or analysis failed; error is stored and retry is available from the failed stage trace |
 | `STOPPED` | Audio is downloaded; genre analysis is stopped per track or was not auto-started |
 
 ## Kafka topics

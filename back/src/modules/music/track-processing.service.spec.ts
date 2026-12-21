@@ -44,7 +44,7 @@ function createHarness() {
     flags as never,
   );
   service.onModuleInit();
-  return { service, prisma, kafka, library, handlers, flags, fetchMock };
+  return { service, prisma, s3, kafka, library, handlers, flags, fetchMock };
 }
 
 afterEach(() => {
@@ -450,6 +450,92 @@ describe('TrackProcessingService', () => {
       'track-1',
       expect.objectContaining({ runId: expect.any(String) }),
     );
+  });
+
+  it('resets genre analysis as if it was never started', async () => {
+    const { service, prisma, library, fetchMock } = createHarness();
+    const track = {
+      id: 'track-1',
+      deezerId: 'deezer-1',
+      status: 'COMPLETED',
+      analysisRunId: 'run-1',
+      s3Key: 'tracks/deezer-1/song.mp3',
+      genres: [{ genre: 'Rock', probability: 0.9 }],
+      analysisPayload: { genres: [] },
+      analyzedAt: new Date(),
+      processingTimeMs: 1200,
+    };
+    prisma.favoriteTrack.update.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...track, ...data }),
+    );
+
+    const result = await service.resetTrackGenre(track as never);
+
+    expect(result.status).toBe('DOWNLOADED');
+    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: 'DOWNLOADED',
+          analysisProgress: 0,
+          analysisError: null,
+          analysisRunId: null,
+          genres: expect.anything(),
+          analysisPayload: expect.anything(),
+          analyzedAt: null,
+          processingTimeMs: null,
+        }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/internal/control/cancel'),
+      expect.objectContaining({
+        body: JSON.stringify({ trackId: 'track-1', runId: 'run-1' }),
+      }),
+    );
+    expect(library.broadcastTrack).toHaveBeenCalled();
+    expect(library.broadcast).toHaveBeenCalled();
+  });
+
+  it('resets text analysis, removes its result, and cancels the worker', async () => {
+    const { service, prisma, s3, library, fetchMock } = createHarness();
+    const track = {
+      id: 'track-1',
+      deezerId: 'deezer-1',
+      status: 'COMPLETED',
+      s3Key: 'tracks/deezer-1/song.mp3',
+      textAnalysisStatus: 'COMPLETED',
+      textAnalysisRunId: 'text-run-1',
+      textAnalysisS3Key: 'text/track-1/result.json',
+    };
+    prisma.favoriteTrack.update.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...track, ...data }),
+    );
+
+    const result = await service.resetTrackText(track as never);
+
+    expect(result.textAnalysisStatus).toBe('NOT_STARTED');
+    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          textAnalysisStatus: 'NOT_STARTED',
+          textAnalysisProgress: 0,
+          textAnalysisS3Key: null,
+          textAnalysisError: null,
+          textAnalysisRunId: null,
+        }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/internal/control/cancel'),
+      expect.objectContaining({
+        body: JSON.stringify({ trackId: 'track-1', runId: 'text-run-1' }),
+      }),
+    );
+    expect(s3.delete).toHaveBeenCalledWith('text/track-1/result.json');
+    expect(library.broadcastTrack).toHaveBeenCalled();
+    expect(library.broadcast).toHaveBeenCalled();
   });
 
   it('ignores stale text analysis callbacks', async () => {

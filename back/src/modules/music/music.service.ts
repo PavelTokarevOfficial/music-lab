@@ -270,6 +270,11 @@ export class MusicService {
     return this.library.toPublicTrack(await this.processing.startTrackGenre(track));
   }
 
+  async resetTrackGenre(deezerId: string) {
+    const track = await this.requireTrack(deezerId);
+    return this.library.toPublicTrack(await this.processing.resetTrackGenre(track));
+  }
+
   async stopTrackText(deezerId: string) {
     const track = await this.requireTrack(deezerId);
     return this.library.toPublicTrack(await this.processing.stopTrackText(track));
@@ -278,6 +283,11 @@ export class MusicService {
   async startTrackText(deezerId: string) {
     const track = await this.requireTrack(deezerId);
     return this.library.toPublicTrack(await this.processing.startTrackText(track));
+  }
+
+  async resetTrackText(deezerId: string) {
+    const track = await this.requireTrack(deezerId);
+    return this.library.toPublicTrack(await this.processing.resetTrackText(track));
   }
 
   private async requireTrack(deezerId: string) {

@@ -7,7 +7,9 @@ import {
     Clock3,
     Download,
     LoaderCircle,
+    Pause,
     Play,
+    RotateCcw,
     Square,
 } from '@lucide/vue'
 import { Badge } from '@/shared/ui/badge'
@@ -18,6 +20,7 @@ import {
     TraceTitle,
 } from '@/shared/ui/trace'
 import {
+    retryTrack,
     setTrackAnalysis,
     type AnalysisAction,
     type AnalysisKind,
@@ -31,34 +34,96 @@ const props = defineProps<{
 const hasDownloadError = computed(() => Boolean(props.track.downloadError))
 const hasAnalysisError = computed(() => Boolean(props.track.analysisError))
 const hasTextAnalysisError = computed(() => Boolean(props.track.textAnalysisError))
+const hasAudio = computed(() => Boolean(props.track.s3Key))
 const pendingAction = ref<string | null>(null)
 const actionError = ref('')
 
 type StageState = 'active' | 'complete' | 'error' | 'pending'
 
-interface StageAction {
-    kind: AnalysisKind
-    mode: AnalysisAction
-}
+type StageAction =
+    | { type: 'analysis'; kind: AnalysisKind; mode: AnalysisAction }
+    | { type: 'retry' }
 
 const stages = computed<Array<{
+    key: string
     title: string
     state: StageState
     icon: unknown
     progress?: number
-    action?: StageAction
+    actions?: StageAction[]
 }>>(() => {
     const status = props.track.status
     const textStatus = props.track.textAnalysisStatus ?? 'NOT_STARTED'
-    const downloadComplete = ['DOWNLOADED', 'ANALYZING', 'COMPLETED', 'STOPPED'].includes(status)
+    const downloadComplete =
+        hasAudio.value ||
+        ['DOWNLOADED', 'ANALYZING', 'COMPLETED', 'STOPPED'].includes(status)
+
+    const downloadActions: StageAction[] =
+        hasDownloadError.value && status === 'FAILED'
+            ? [{ type: 'retry' }]
+            : []
+
+    const genreActions: StageAction[] = []
+    if (hasAudio.value) {
+        if (status === 'ANALYZING') {
+            genreActions.push(
+                { type: 'analysis', kind: 'genre', mode: 'stop' },
+                { type: 'analysis', kind: 'genre', mode: 'reset' },
+            )
+        } else if (status === 'STOPPED') {
+            genreActions.push({ type: 'analysis', kind: 'genre', mode: 'start' })
+            if (props.track.analysisStage !== 'Не запущен') {
+                genreActions.push({
+                    type: 'analysis',
+                    kind: 'genre',
+                    mode: 'reset',
+                })
+            }
+        } else if (status === 'FAILED' && hasAnalysisError.value) {
+            genreActions.push(
+                { type: 'analysis', kind: 'genre', mode: 'start' },
+                { type: 'analysis', kind: 'genre', mode: 'reset' },
+            )
+        } else if (status === 'DOWNLOADED') {
+            genreActions.push({ type: 'analysis', kind: 'genre', mode: 'start' })
+        }
+    }
+
+    const textActions: StageAction[] = []
+    if (hasAudio.value) {
+        if (textStatus === 'RUNNING' || textStatus === 'QUEUED') {
+            textActions.push(
+                { type: 'analysis', kind: 'text', mode: 'stop' },
+                { type: 'analysis', kind: 'text', mode: 'reset' },
+            )
+        } else if (textStatus === 'STOPPED') {
+            textActions.push({ type: 'analysis', kind: 'text', mode: 'start' })
+            if (props.track.textAnalysisStage !== 'Не запущен') {
+                textActions.push({
+                    type: 'analysis',
+                    kind: 'text',
+                    mode: 'reset',
+                })
+            }
+        } else if (textStatus === 'FAILED') {
+            textActions.push(
+                { type: 'analysis', kind: 'text', mode: 'start' },
+                { type: 'analysis', kind: 'text', mode: 'reset' },
+            )
+        } else if (textStatus === 'NOT_STARTED') {
+            textActions.push({ type: 'analysis', kind: 'text', mode: 'start' })
+        }
+    }
 
     return [
         {
+            key: 'queue',
             title: 'Очередь',
             state: status === 'QUEUED' ? 'active' : 'complete',
             icon: Clock3,
         },
         {
+            key: 'download',
             title:
                 status === 'DOWNLOADING'
                     ? `Скачивание ${props.track.downloadProgress}%`
@@ -72,14 +137,14 @@ const stages = computed<Array<{
                     : 'pending',
             icon: hasDownloadError.value ? CircleAlert : Download,
             progress: props.track.downloadProgress,
+            actions: downloadActions,
         },
         {
+            key: 'genre',
             title:
                 status === 'ANALYZING'
                     ? `Анализ жанра ${props.track.analysisProgress}%`
-                    : status === 'STOPPED'
-                      ? 'Анализ жанра остановлен'
-                      : 'Анализ жанра',
+                    : 'Анализ жанра',
             state: hasAnalysisError.value
                 ? 'error'
                 : status === 'ANALYZING' && props.track.analysisProgress >= 100
@@ -90,20 +155,14 @@ const stages = computed<Array<{
                     ? 'complete'
                     : 'pending',
             icon: hasAnalysisError.value ? CircleAlert : AudioLines,
-            action:
-                status === 'ANALYZING'
-                    ? { kind: 'genre', mode: 'stop' }
-                    : status === 'STOPPED'
-                      ? { kind: 'genre', mode: 'start' }
-                      : undefined,
+            actions: genreActions,
         },
         {
+            key: 'text',
             title:
                 textStatus === 'RUNNING' || textStatus === 'QUEUED'
                     ? `Анализ текста ${props.track.textAnalysisProgress ?? 0}%`
-                    : textStatus === 'STOPPED'
-                      ? 'Анализ текста остановлен'
-                      : 'Анализ текста',
+                    : 'Анализ текста',
             state: hasTextAnalysisError.value
                 ? 'error'
                 : textStatus === 'RUNNING'
@@ -114,14 +173,10 @@ const stages = computed<Array<{
                       ? 'active'
                       : 'pending',
             icon: hasTextAnalysisError.value ? CircleAlert : AudioLines,
-            action:
-                textStatus === 'RUNNING' || textStatus === 'QUEUED'
-                    ? { kind: 'text', mode: 'stop' }
-                    : ['STOPPED', 'FAILED', 'NOT_STARTED'].includes(textStatus)
-                      ? { kind: 'text', mode: 'start' }
-                      : undefined,
+            actions: textActions,
         },
         {
+            key: 'done',
             title: 'Готово',
             state:
                 status === 'COMPLETED' &&
@@ -140,12 +195,17 @@ function traceStatus(state: StageState): 'running' | 'error' | 'pending' | undef
 }
 
 function actionKey(action: StageAction): string {
-    return `${action.kind}-${action.mode}`
+    return action.type === 'retry'
+        ? 'retry'
+        : `${action.kind}-${action.mode}`
 }
 
-function actionTitle(action: StageAction): string {
+function actionTitle(action: StageAction, state: StageState): string {
     if (pendingAction.value === actionKey(action)) return 'Выполняется…'
-    return action.mode === 'stop' ? 'Остановить' : 'Запустить'
+    if (action.type === 'retry') return 'Повторить'
+    if (action.mode === 'stop') return 'Поставить на паузу'
+    if (action.mode === 'reset') return 'Остановить и удалить анализ'
+    return state === 'error' ? 'Повторить' : 'Запустить'
 }
 
 async function runAction(action: StageAction) {
@@ -154,7 +214,11 @@ async function runAction(action: StageAction) {
     pendingAction.value = key
     actionError.value = ''
     try {
-        await setTrackAnalysis(props.track.deezerId, action.kind, action.mode)
+        if (action.type === 'retry') {
+            await retryTrack(props.track.deezerId)
+        } else {
+            await setTrackAnalysis(props.track.deezerId, action.kind, action.mode)
+        }
     } catch (reason) {
         actionError.value = reason instanceof Error
             ? reason.message
@@ -176,40 +240,64 @@ const topGenres = computed(() => (props.track.genres ?? []).slice(0, 5))
 <template>
     <div class="mb-10">
         <Trace class="gap-1">
-            <div v-for="stage in stages" :key="stage.title" class="min-w-0">
+            <div v-for="stage in stages" :key="stage.key" class="min-w-0">
                 <TraceLine
                     :status="traceStatus(stage.state)"
-                    :class="stage.state === 'active' ? 'w-full text-violet-400 [&_[data-slot=trace-icon]]:text-violet-400' : 'w-full'"
+                    :class="[
+                        'gap-2.5 text-base',
+                        stage.state === 'active'
+                            ? 'w-full text-violet-400 [&_[data-slot=trace-icon]]:text-violet-400'
+                            : 'w-full',
+                    ]"
                 >
-                    <TraceIcon>
-                        <LoaderCircle v-if="stage.state === 'active'" :size="16" class="animate-spin" />
-                        <component v-else :is="stage.icon" :size="16" />
+                    <TraceIcon class="size-5">
+                        <LoaderCircle
+                            v-if="stage.state === 'active'"
+                            :size="20"
+                            class="size-5 animate-spin"
+                        />
+                        <component
+                            v-else
+                            :is="stage.icon"
+                            :size="20"
+                            class="size-5"
+                        />
                     </TraceIcon>
                     <TraceTitle>{{ stage.title }}</TraceTitle>
                     <button
-                        v-if="stage.action"
-                        @click="runAction(stage.action)"
+                        v-for="action in stage.actions"
+                        :key="actionKey(action)"
+                        @click="runAction(action)"
                         :disabled="pendingAction !== null"
-                        :title="actionTitle(stage.action)"
-                        :aria-label="actionTitle(stage.action)"
-                        class="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-slate-700 text-slate-200 transition-colors hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+                        :title="actionTitle(action, stage.state)"
+                        :aria-label="actionTitle(action, stage.state)"
+                        class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-slate-700 text-slate-200 transition-colors hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                         <LoaderCircle
-                            v-if="pendingAction === actionKey(stage.action)"
-                            :size="10"
+                            v-if="pendingAction === actionKey(action)"
+                            :size="12"
                             class="animate-spin"
                         />
-                        <Play
-                            v-else-if="stage.action.mode === 'start'"
-                            :size="9"
+                        <Pause
+                            v-else-if="action.type === 'analysis' && action.mode === 'stop'"
+                            :size="11"
                             fill="currentColor"
                         />
-                        <Square v-else :size="8" fill="currentColor" />
+                        <Square
+                            v-else-if="action.type === 'analysis' && action.mode === 'reset'"
+                            :size="10"
+                            fill="currentColor"
+                        />
+                        <RotateCcw
+                            v-else-if="action.type === 'retry' || stage.state === 'error'"
+                            :size="11"
+                        />
+                        <Play v-else :size="11" fill="currentColor" />
                     </button>
                 </TraceLine>
                 <div
                     v-if="stage.state === 'active' && stage.progress != null"
-                    class="ml-5 mt-1.5 h-1 overflow-hidden rounded-full bg-slate-800"
+                    class="ml-7 mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800"
                 >
                     <div
                         class="h-full rounded-full bg-violet-500 transition-all duration-500"

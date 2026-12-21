@@ -14,11 +14,20 @@ controls.
 
 ## Current behavior
 
-- Per-track controls appear in the stage trace of each track card: a
-  running/queued analysis shows a round icon button to stop it, and a stopped,
-  failed, or not-started text analysis shows a round icon button to start it.
-  Buttons use the same 16px size as the stage trace icon and have no text label;
-  hover tooltip and aria-label describe the action.
+- Per-track controls appear in the stage trace of each track card. An unstarted
+  analysis shows only the round play button. A running/queued analysis shows a
+  pause button (which pauses it) and a filled stop button (which cancels the job
+  and removes its result as if it was never started). A paused or failed
+  analysis shows the play/retry button and the stop button to remove the process
+  and its result. A completed analysis shows no control buttons.
+  Trace stage icons, titles, and action buttons use 20px icons/buttons and 16px
+  text. Buttons match the stage trace icon size and have no text label; hover
+  tooltip and aria-label describe the action (`Поставить на паузу`, `Запустить`,
+  `Повторить`, `Остановить и удалить анализ`).
+- Failed downloads show the same round icon retry button in the download stage
+  trace instead of a text button next to the track removal button.
+- Analysis start/stop/reset buttons are hidden while audio is still downloading
+  or when the download failed and no audio is stored in S3.
 - The favorite tracks page does not show a global stop/start block above the
   tracks. Automatic behaviour is configured only through feature flags.
 - Genre stop (`POST /music/favorites/tracks/:deezerId/analysis/genre/stop`)
@@ -34,6 +43,16 @@ controls.
 - Text start (`POST .../analysis/text/start`) re-enqueues the track whenever
   audio is stored in S3 and text analysis is stopped, failed, or not started.
   It works even when the automatic text start flag is off.
+- Genre reset (`POST .../analysis/genre/reset`) keeps the downloaded audio,
+  cancels the genre worker job, clears `genres`, `analysisPayload`,
+  `analysisRunId`, `analysisError`, progress, processing time, and analyzed
+  timestamp, and returns the track to `DOWNLOADED` with the genre stage not
+  started, as if it was never run.
+- Text reset (`POST .../analysis/text/reset`) cancels the text worker job,
+  clears text progress, error, run ID, and processing time, sets
+  `textAnalysisStatus` to `NOT_STARTED`, clears `textAnalysisS3Key`, and
+  deletes the stored text-analysis result from S3. The downloaded audio itself
+  is kept.
 - Automatic-start flags affect only tracks entering analysis after download (or
   startup recovery): a disabled flag leaves that stage in `STOPPED` with stage
   `Не запущен` instead of enqueueing a job. Genre and text flags are
@@ -68,8 +87,10 @@ Per-track control (keyed by Deezer track ID):
 
 - `POST /music/favorites/tracks/:deezerId/analysis/genre/start`
 - `POST /music/favorites/tracks/:deezerId/analysis/genre/stop`
+- `POST /music/favorites/tracks/:deezerId/analysis/genre/reset`
 - `POST /music/favorites/tracks/:deezerId/analysis/text/start`
 - `POST /music/favorites/tracks/:deezerId/analysis/text/stop`
+- `POST /music/favorites/tracks/:deezerId/analysis/text/reset`
 
 Each per-track endpoint returns the updated public track row. Invalid states
 (for example stopping an analysis that is not running, or starting before audio
@@ -134,10 +155,19 @@ Manual:
 2. During text transcription press the stop icon on the text stage; verify the
    worker processes are terminated and the text stage shows `Остановлено`.
    Press start and verify transcription restarts.
-3. Turn off `auto_start_genre_analysis` in `/settings`, add a new track, and
+3. Press the stop icon on the genre stage; verify genre results and the active
+   worker run are removed and the stage returns to the not-started state with
+   only the play button. Press stop on the text stage; verify transcription is
+   cancelled, the stored text result disappears, and the stage shows the start
+   button again.
+4. Start downloading a track and verify no analysis start buttons appear on the
+   genre or text stages until the download completes. Make a download fail and
+   verify the retry icon appears on the download stage in the trace style,
+   without a text retry button next to `Удалить`.
+5. Turn off `auto_start_genre_analysis` in `/settings`, add a new track, and
    verify genre analysis stays stopped while text analysis starts automatically.
    Press start on the track's genre stage and verify it runs.
-4. Turn off `auto_start_text_analysis`, add a track, and verify text analysis
+6. Turn off `auto_start_text_analysis`, add a track, and verify text analysis
    stays `STOPPED` until started manually for that track.
 
 ## Known limitations

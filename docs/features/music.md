@@ -28,8 +28,8 @@ processing pipeline.
 - Saved tracks store the Deezer artist ID and are linked to a favorite artist in PostgreSQL when that artist exists.
 - Adding a track favorite saves the favorite immediately and responds without waiting for audio.
 - In the background, the track is queued for download through Kafka, then uploaded to S3 under `tracks/<deezerId>/<filename>`. Genre and text analyses are then enqueued independently according to the feature flags on the settings page.
-- The favorite track pages subscribe to the `/updates` WebSocket namespace and show download progress, analysis progress/stage, genre results, processed/remaining counts, and a retry button for failed tracks.
-- Each track stage card has per-track round icon stop/start buttons for its genre and text analyses, with stopped states shown in the trace. Analysis progress bars are not shown for analysis stages; progress appears in the stage title.
+- The favorite track pages subscribe to the `/updates` WebSocket namespace and show download progress, analysis progress/stage, genre results, processed/remaining counts, and a round icon retry button on the failed download stage.
+- Each track stage card has per-track round icon play, pause, stop (remove process), and retry buttons for its genre and text analyses, with stopped states shown in the trace. Unstarted analyses show only the play button; analysis controls are hidden until audio is downloaded. Analysis progress bars are not shown for analysis stages; progress appears in the stage title.
 - Automatic starting of genre and text analyses after adding a track is controlled by feature flags on the `/settings` page (see [feature-flags.md](./feature-flags.md)). Disabling automatic start does not prevent starting that analysis manually for a specific track.
 - Removing a track favorite attempts to remove its S3 object and its PostgreSQL record.
 - Favorite track cards with `s3Key` show a native `<audio controls>` player using the direct public S3 URL returned as `publicUrl`.

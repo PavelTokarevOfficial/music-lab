@@ -1,7 +1,7 @@
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 
 export type AnalysisKind = 'genre' | 'text'
-export type AnalysisAction = 'start' | 'stop'
+export type AnalysisAction = 'start' | 'stop' | 'reset'
 
 async function post(path: string): Promise<unknown> {
     const response = await fetch(`${apiUrl}${path}`, { method: 'POST' })
@@ -31,5 +31,11 @@ export async function setTrackAnalysis(
 ): Promise<void> {
     await post(
         `/music/favorites/tracks/${encodeURIComponent(deezerId)}/analysis/${kind}/${action}`,
+    )
+}
+
+export async function retryTrack(deezerId: string): Promise<void> {
+    await post(
+        `/music/favorites/tracks/${encodeURIComponent(deezerId)}/retry`,
     )
 }

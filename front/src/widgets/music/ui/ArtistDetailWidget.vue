@@ -24,7 +24,6 @@ const artist = ref<FavoriteArtist | null>(null)
 const tracks = ref<FavoriteTrackProgress[]>([])
 const loading = ref(true)
 const error = ref('')
-const retryingIds = ref<string[]>([])
 
 function applyTrack(track: FavoriteTrackProgress) {
     const index = tracks.value.findIndex((item) => item.deezerId === track.deezerId)
@@ -56,23 +55,6 @@ async function load() {
         error.value = reason instanceof Error ? reason.message : 'Не удалось загрузить страницу артиста'
     } finally {
         loading.value = false
-    }
-}
-
-async function retry(track: FavoriteTrackProgress) {
-    retryingIds.value = [...retryingIds.value, track.deezerId]
-    error.value = ''
-    try {
-        const response = await fetch(
-            `${apiUrl}/music/favorites/tracks/${encodeURIComponent(track.deezerId)}/retry`,
-            { method: 'POST' },
-        )
-        if (!response.ok) throw new Error(await response.text())
-        await load()
-    } catch (reason) {
-        error.value = reason instanceof Error ? reason.message : 'Не удалось перезапустить обработку'
-    } finally {
-        retryingIds.value = retryingIds.value.filter((id) => id !== track.deezerId)
     }
 }
 
@@ -117,14 +99,6 @@ function onFavoritesChanged(kind: 'artists' | 'tracks') {
                                 />
                                 <TrackLyrics :url="track.publicTextAnalysisUrl" />
                             </div>
-                            <button
-                                v-if="track.status === 'FAILED'"
-                                @click="retry(track)"
-                                :disabled="retryingIds.includes(track.deezerId)"
-                                class="shrink-0 rounded-lg bg-violet-700 px-3 py-2 text-sm disabled:opacity-50"
-                            >
-                                {{ retryingIds.includes(track.deezerId) ? '…' : 'Повторить' }}
-                            </button>
                         </article>
                     </div>
                 </section>

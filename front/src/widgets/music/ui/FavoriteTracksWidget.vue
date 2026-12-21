@@ -12,7 +12,6 @@ import TrackLyrics from './TrackLyrics.vue'
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 const tracks = ref<FavoriteTrackProgress[]>([])
 const error = ref('')
-const retryingIds = ref<string[]>([])
 
 const stats = computed(() => {
     const counts = {
@@ -90,23 +89,6 @@ async function remove(track: FavoriteTrackProgress) {
     if (response.ok) await load()
 }
 
-async function retry(track: FavoriteTrackProgress) {
-    retryingIds.value = [...retryingIds.value, track.deezerId]
-    error.value = ''
-    try {
-        const response = await fetch(
-            `${apiUrl}/music/favorites/tracks/${encodeURIComponent(track.deezerId)}/retry`,
-            { method: 'POST' },
-        )
-        if (!response.ok) throw new Error(await response.text())
-        await load()
-    } catch (reason) {
-        error.value = reason instanceof Error ? reason.message : 'Не удалось перезапустить обработку'
-    } finally {
-        retryingIds.value = retryingIds.value.filter((id) => id !== track.deezerId)
-    }
-}
-
 onMounted(async () => {
     try {
         await load()
@@ -166,14 +148,6 @@ onMounted(async () => {
                     <TrackLyrics :url="track.publicTextAnalysisUrl" />
                 </div>
                 <div class="flex shrink-0 flex-col gap-2">
-                    <button
-                        v-if="track.status === 'FAILED'"
-                        @click="retry(track)"
-                        :disabled="retryingIds.includes(track.deezerId)"
-                        class="rounded-lg bg-violet-700 px-3 py-2 text-sm disabled:opacity-50"
-                    >
-                        {{ retryingIds.includes(track.deezerId) ? '…' : 'Повторить' }}
-                    </button>
                     <button @click="remove(track)" class="rounded-lg bg-slate-700 px-3 py-2 text-sm">
                         Удалить
                     </button>

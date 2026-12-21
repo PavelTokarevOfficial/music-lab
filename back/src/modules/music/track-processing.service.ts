@@ -151,6 +151,31 @@ export class TrackProcessingService
     return this.enqueueAnalysis(track);
   }
 
+  async resetTrackGenre(track: FavoriteTrack): Promise<FavoriteTrack> {
+    if (!track.s3Key) {
+      throw new BadRequestException('Аудио ещё не скачано');
+    }
+    const previousRunId = track.analysisRunId;
+    const updated = await this.prisma.favoriteTrack.update({
+      where: { id: track.id },
+      data: {
+        status: 'DOWNLOADED',
+        analysisProgress: 0,
+        analysisStage: 'Queued',
+        analysisError: null,
+        analysisRunId: null,
+        genres: Prisma.JsonNull,
+        analysisPayload: Prisma.JsonNull,
+        processingTimeMs: null,
+        analyzedAt: null,
+      },
+    });
+    await this.cancelWorkerJob('genre', track.id, previousRunId);
+    this.library.broadcastTrack(updated);
+    await this.library.broadcast();
+    return updated;
+  }
+
   async stopTrackText(track: FavoriteTrack): Promise<FavoriteTrack> {
     if (track.textAnalysisStatus === 'STOPPED') return track;
     if (
@@ -188,6 +213,38 @@ export class TrackProcessingService
       throw new BadRequestException('Аудио ещё не скачано');
     }
     return (await this.enqueueTextAnalysis(track)) ?? track;
+  }
+
+  async resetTrackText(track: FavoriteTrack): Promise<FavoriteTrack> {
+    const previousRunId = track.textAnalysisRunId;
+    const previousS3Key = track.textAnalysisS3Key;
+    const updated = await this.prisma.favoriteTrack.update({
+      where: { id: track.id },
+      data: {
+        textAnalysisStatus: 'NOT_STARTED',
+        textAnalysisProgress: 0,
+        textAnalysisStage: 'Queued',
+        textAnalysisS3Key: null,
+        textAnalysisError: null,
+        textAnalysisRunId: null,
+        textAnalysisProcessingTimeMs: null,
+      },
+    });
+    await this.cancelWorkerJob('text', track.id, previousRunId);
+    if (previousS3Key) {
+      try {
+        await this.s3.delete(previousS3Key);
+      } catch (error) {
+        this.logger.warn(
+          `Could not remove text analysis result ${previousS3Key}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+    this.library.broadcastTrack(updated);
+    await this.library.broadcast();
+    return updated;
   }
 
   async enqueueDownload(
