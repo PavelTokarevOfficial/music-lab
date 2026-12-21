@@ -16,6 +16,7 @@ export interface QueueStats {
 
 export type PublicFavoriteTrack = FavoriteTrack & {
   publicUrl: string | null;
+  publicTextAnalysisUrl: string | null;
 };
 
 @Injectable()
@@ -97,6 +98,9 @@ export class MusicLibraryService {
     return {
       ...track,
       publicUrl: track.s3Key ? this.s3.publicUrl(track.s3Key) : null,
+      publicTextAnalysisUrl: track.textAnalysisS3Key
+        ? this.s3.publicUrl(track.textAnalysisS3Key)
+        : null,
     };
   }
 

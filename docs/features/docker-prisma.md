@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Provide one-command local startup for the frontend, backend, Python analyzer,
-PostgreSQL database, Kafka broker, Python downloader, and S3-compatible object
+Provide one-command local startup for the frontend, backend, Python genre-analysis service,
+PostgreSQL database, Kafka broker, Python track-downloader service, and S3-compatible object
 storage via MinIO, plus a reusable Prisma setup.
 
 ## Current behavior
 
 - `docker compose up --build` builds and starts PostgreSQL, MinIO, Kafka
-  (Redpanda), a Kafka topic initializer, NestJS, the Python analyzer, the Python
+  (Redpanda), a Kafka topic initializer, NestJS, the Python genre-analysis service, the Python
   downloader, and the Vite development frontend.
 - PostgreSQL and Kafka wait for health checks before dependent services start.
 - `kafka-init` creates the download/analysis topics before the backend,
@@ -28,13 +28,13 @@ storage via MinIO, plus a reusable Prisma setup.
 - Development containers mount backend and frontend source directories.
 - The backend runs `npm run start:dev` with polling filesystem watchers and
   owns the development TypeScript build into `dist/`.
-- The Python analyzer is built from `analyzer/`, runs as an independent Kafka
+- The Python genre-analysis service is built from `genre-analysis/`, runs as an independent Kafka
   consumer, and installs system FFmpeg for audio decoding.
 - The MTG-Jamendo model directory is mounted read-only into the analyzer.
 - Local frontend development continues to use `VITE_API_URL` or
   `http://localhost:3000`.
 - The Python FastAPI `downloader` service runs yt-dlp and consumes Kafka
-  download jobs. It is built from `downloader/` (`python:3.12-slim`), exposes
+  download jobs. It is built from `track-downloader/` (`python:3.12-slim`), exposes
   port `8000` only inside the Docker network (no published ports), and waits for
   its health check before the backend starts.
 - `downloader` and `back` share the `music_lab_downloads` volume at
@@ -64,9 +64,17 @@ is documented in the music, downloads, and track-processing feature documents.
 - S3 configuration service: `back/src/infrastructure/s3/s3.service.ts`
 - S3 module: `back/src/infrastructure/s3/s3.module.ts`
 - Docker image: `back/Dockerfile`
-- Docker Compose services: `back`, `analyzer`, `kafka`, `kafka-init`
+- Docker Compose services: `back`, `genre-analysis`, `track-downloader`,
+  `text-analysis`, `kafka`, `kafka-init`, `kafka-ui`
 
 The backend uses `DATABASE_URL` and exposes PostgreSQL port `5432`.
+
+Kafka UI:
+
+- Web interface: `http://localhost:8080`
+- Cluster name: `local`
+- Bootstrap server inside Compose: `kafka:9092`
+- Kafka UI is provided by the `kafka-ui` Compose service.
 
 S3/MinIO settings:
 
@@ -96,7 +104,7 @@ Analyzer environment variables:
 - S3 settings
 
 The MTG-Jamendo ONNX graphs and Essentia metadata are bundled in the Python
-analyzer image under `analyzer/models/mtg-jamendo`.
+analyzer image under `genre-analysis/models/mtg-jamendo`.
 
 ## Validation
 

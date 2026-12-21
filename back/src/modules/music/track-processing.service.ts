@@ -20,6 +20,7 @@ import {
   type DownloadFailed,
   type DownloadJob,
   type DownloadProgress,
+  type TextAnalysisJob,
 } from '../../infrastructure/kafka/kafka.topics.js';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service.js';
 import { S3Service } from '../../infrastructure/s3/s3.service.js';
@@ -381,6 +382,67 @@ export class TrackProcessingService
       },
     });
     this.library.broadcastTrack(completed);
+    await this.library.broadcast();
+    await this.enqueueTextAnalysis(completed);
+  }
+
+  private async enqueueTextAnalysis(track: FavoriteTrack): Promise<void> {
+    if (!track?.s3Key) return;
+    await this.prisma.favoriteTrack.update({
+      where: { id: track.id },
+      data: {
+        textAnalysisStatus: 'QUEUED',
+        textAnalysisProgress: 0,
+        textAnalysisStage: 'Queued',
+        textAnalysisError: null,
+      },
+    });
+    const job: TextAnalysisJob = {
+      trackId: track.id,
+      deezerId: track.deezerId,
+      s3Key: track.s3Key,
+    };
+    await this.kafka.publish(KAFKA_TOPICS.textAnalysisJobs, track.id, job);
+  }
+
+  async updateTextAnalysisStatus(body: {
+    trackId: string;
+    status: string;
+    s3Key?: string;
+    error?: string;
+    processingTimeMs?: number;
+    progress?: number;
+    stage?: string;
+  }): Promise<void> {
+    const track = await this.prisma.favoriteTrack.findUnique({
+      where: { id: body.trackId },
+    });
+    if (!track) return;
+    const status = body.status === 'COMPLETED'
+      ? 'COMPLETED'
+      : body.status === 'FAILED'
+        ? 'FAILED'
+        : 'RUNNING';
+    const updated = await this.prisma.favoriteTrack.update({
+      where: { id: track.id },
+      data: {
+        textAnalysisStatus: status,
+        textAnalysisProgress:
+          body.status === 'COMPLETED'
+            ? 100
+            : Math.max(0, Math.min(100, body.progress ?? track.textAnalysisProgress)),
+        textAnalysisStage:
+          body.status === 'COMPLETED'
+            ? 'Completed'
+            : body.status === 'FAILED'
+              ? 'Failed'
+              : body.stage ?? track.textAnalysisStage,
+        textAnalysisS3Key: body.s3Key ?? track.textAnalysisS3Key,
+        textAnalysisError: body.error ?? null,
+        textAnalysisProcessingTimeMs: body.processingTimeMs,
+      },
+    });
+    this.library.broadcastTrack(updated);
     await this.library.broadcast();
   }
 

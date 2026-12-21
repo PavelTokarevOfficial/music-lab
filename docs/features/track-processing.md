@@ -7,7 +7,8 @@ Process favorite tracks in the background without blocking HTTP requests:
 1. Download audio through the internal yt-dlp service.
 2. Upload the downloaded MP3 to S3.
 3. Run the MTG-Jamendo Genre neural network.
-4. Report download and analysis progress to the frontend over WebSockets.
+4. Run text transcription after genre analysis.
+5. Report download and analysis progress to the frontend over WebSockets.
 
 Kafka decouples each stage and provides a durable queue when load exceeds the
 number of downloader or analyzer service instances.
@@ -16,8 +17,8 @@ number of downloader or analyzer service instances.
 
 - Adding a favorite track creates or updates a `FavoriteTrack` row with
   `status = QUEUED` and publishes a job to `music.download.jobs`.
-- The Python downloader consumes download jobs with consumer group
-  `music-lab-downloader`. Each worker searches YouTube, downloads the first
+- The Python track-downloader service consumes download jobs with consumer group
+  `music-lab-track-downloader`. Each worker searches YouTube, downloads the first
   result as MP3 with yt-dlp, and publishes:
   - `music.download.progress` with the exact yt-dlp percentage,
   - `music.download.completed` with the shared-volume filename and size,
@@ -25,14 +26,21 @@ number of downloader or analyzer service instances.
 - The NestJS API consumes download events, uploads the MP3 from the shared
   volume to S3 under `tracks/<deezerId>/<filename>`, updates `FavoriteTrack`,
   and publishes a job to `music.analysis.jobs`.
-- A separate Python analyzer service (`analyzer/app/main.py`) consumes analysis
-  jobs with consumer group `music-lab-analyzer`, downloads the audio from S3,
+- A separate Python genre-analysis service service (`genre-analysis/app/main.py`) consumes analysis
+  jobs with consumer group `music-lab-genre-analysis`, downloads the audio from S3,
   runs the bundled MTG-Jamendo ONNX runtime, and publishes
   `music.analysis.progress`, `music.analysis.completed`, or
   `music.analysis.failed`.
 - Analysis results are stored directly on `FavoriteTrack` (`genres`,
   `analysisPayload`, `processingTimeMs`). The old
   `AnalysisResult`, `AnalysisJob`, and `StoredFile` tables were removed.
+- After successful genre analysis, the API publishes `music.text-analysis.jobs`.
+  The `text-analysis` service downloads the same S3 audio, isolates vocals with
+  Demucs, transcribes with whisper.cpp's Whisper Large-v3-Turbo Q5_0 model,
+  uploads a word/timestamp JSON document to S3, and reports status and S3 key
+  to the API callback `POST /internal/lyrics/status`.
+- Public track API responses expose `lyricsStatus`, `lyricsS3Key`,
+  `lyricsError`, and `publicLyricsUrl`.
 - The API broadcasts `music-updated` (full favorites snapshot with queue stats)
   and `track-progress` (single track progress) over the Socket.IO namespace
   `/updates`.
@@ -75,10 +83,11 @@ number of downloader or analyzer service instances.
 | `music.download.progress` | Downloader | NestJS API |
 | `music.download.completed` | Downloader | NestJS API |
 | `music.download.failed` | Downloader | NestJS API |
-| `music.analysis.jobs` | NestJS API | Python analyzer |
-| `music.analysis.progress` | Python analyzer | NestJS API |
-| `music.analysis.completed` | Python analyzer | NestJS API |
-| `music.analysis.failed` | Python analyzer | NestJS API |
+| `music.analysis.jobs` | NestJS API | Python genre-analysis service |
+| `music.analysis.progress` | Python genre-analysis service | NestJS API |
+| `music.analysis.completed` | Python genre-analysis service | NestJS API |
+| `music.analysis.failed` | Python genre-analysis service | NestJS API |
+| `music.text-analysis.jobs` | NestJS API |Python text-analysis |
 
 Messages are keyed by `trackId` so events for one track stay ordered inside a
 partition. Python consumers commit manually after a handler completes.
@@ -112,12 +121,14 @@ partition. Python consumers commit manually after a handler completes.
 - Favorite API and Deezer integration:
   `back/src/modules/music/music.service.ts`,
   `back/src/modules/music/music.controller.ts`
-- Python analyzer entry point and Kafka consumer:
-  `analyzer/app/main.py`
+- Python genre-analysis service entry point and Kafka consumer:
+  `genre-analysis/app/main.py`
+- Demucs/whisper.cpp lyrics entry point and Kafka consumer:
+  `text-analysis/app/main.py`
 - Bundled neural runtime graphs and metadata:
-  `analyzer/models/mtg-jamendo`
+  `genre-analysis/models/mtg-jamendo`
 - Downloader Kafka consumer and yt-dlp progress parser:
-  `downloader/app/main.py`
+  `track-downloader/app/main.py`
 - Frontend progress UI and realtime composable:
   `front/src/shared/lib/music-realtime.ts`,
   `front/src/widgets/music/ui/TrackStatus.vue`,
@@ -158,12 +169,12 @@ Manual:
 - Consumer groups: API consumers use `API_KAFKA_GROUP_ID` plus the topic name
   (default base `music-lab-api`, for example
   `music-lab-api-music.download.completed`); separate groups keep mixed-topic
-  subscriptions out of one Kafka consumer group. Python analyzer
-  `KAFKA_GROUP_ID` defaults to `music-lab-analyzer`.
-- Python analyzer concurrency: `ANALYSIS_CONCURRENCY` (default `1`);
+  subscriptions out of one Kafka consumer group. Python genre-analysis service
+  `KAFKA_GROUP_ID` defaults to `music-lab-genre-analysis`.
+- Python genre-analysis service concurrency: `ANALYSIS_CONCURRENCY` (default `1`);
   `MODELS_DIR` defaults to `/app/models` in the analyzer image.
 - Downloader: `KAFKA_BROKERS`, `KAFKA_GROUP_ID` (default
-  `music-lab-downloader`), `MAX_CONCURRENT_DOWNLOADS`, `DOWNLOADS_DIR`,
+  `music-lab-track-downloader`), `MAX_CONCURRENT_DOWNLOADS`, `DOWNLOADS_DIR`,
   `YTDLP_TIMEOUT_SECONDS`, `TEMP_MAX_AGE_SECONDS`.
 
 ## Known limitations

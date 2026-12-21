@@ -22,14 +22,14 @@ logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO"),
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
-logger = logging.getLogger("music-lab-analyzer")
+logger = logging.getLogger("music-lab-genre-analysis")
 
 KAFKA_BROKERS = [
     broker.strip()
     for broker in os.environ.get("KAFKA_BROKERS", "localhost:9092").split(",")
     if broker.strip()
 ] or ["localhost:9092"]
-KAFKA_GROUP_ID = os.environ.get("KAFKA_GROUP_ID", "music-lab-analyzer")
+KAFKA_GROUP_ID = os.environ.get("KAFKA_GROUP_ID", "music-lab-genre-analysis")
 CONCURRENT_JOBS = max(1, int(os.environ.get("ANALYSIS_CONCURRENCY", "1")))
 
 ANALYSIS_JOBS_TOPIC = "music.analysis.jobs"
@@ -132,7 +132,7 @@ def mel_frames(samples: np.ndarray) -> list[np.ndarray]:
     return [mel[index].astype(np.float32) for index in range(frame_count)]
 
 
-class Analyzer:
+class GenreAnalyzer:
     def __init__(self) -> None:
         metadata = json.loads(CLASS_METADATA_PATH.read_text())
         self.classes = metadata.get("classes")
@@ -242,7 +242,7 @@ class KafkaRuntime:
     def __init__(self) -> None:
         self.producer: AIOKafkaProducer | None = None
         self.tasks: list[asyncio.Task] = []
-        self.analyzer = Analyzer()
+        self.genre_analyzer = GenreAnalyzer()
         self.s3 = boto3.client(
             "s3",
             endpoint_url=S3_ENDPOINT,
@@ -304,14 +304,14 @@ class KafkaRuntime:
             )
             try:
                 await consumer.start()
-                logger.info("Analyzer consumer %s listening for jobs", worker_id)
+                logger.info("Genre analysis consumer %s listening for jobs", worker_id)
                 async for message in consumer:
                     await self._handle_message(message)
                     await consumer.commit()
             except asyncio.CancelledError:
                 raise
             except Exception as error:
-                logger.error("Analyzer consumer %s failed: %s", worker_id, error)
+                logger.error("Genre analysis consumer %s failed: %s", worker_id, error)
                 await asyncio.sleep(5)
             finally:
                 await consumer.stop()
@@ -348,7 +348,7 @@ class KafkaRuntime:
                     ),
                 )
 
-            genres, payload = await asyncio.to_thread(self.analyzer.analyze, temp_path, publish_progress)
+            genres, payload = await asyncio.to_thread(self.genre_analyzer.analyze, temp_path, publish_progress)
             await self.publish(
                 ANALYSIS_COMPLETED_TOPIC,
                 track_id,

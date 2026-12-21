@@ -168,10 +168,17 @@ describe('TrackProcessingService', () => {
   });
 
   it('stores analysis results on the favorite track row', async () => {
-    const { prisma, library, handlers } = createHarness();
+    const { prisma, kafka, library, handlers } = createHarness();
     prisma.favoriteTrack.findUnique.mockResolvedValue({
       id: 'track-1',
       status: 'ANALYZING',
+      s3Key: 'tracks/deezer-1/song.mp3',
+    });
+    prisma.favoriteTrack.update.mockResolvedValue({
+      id: 'track-1',
+      deezerId: 'deezer-1',
+      status: 'COMPLETED',
+      s3Key: 'tracks/deezer-1/song.mp3',
     });
 
     await handlers.get(KAFKA_TOPICS.analysisCompleted)!({
@@ -193,5 +200,13 @@ describe('TrackProcessingService', () => {
       }),
     );
     expect(library.broadcast).toHaveBeenCalled();
+    expect(kafka.publish).toHaveBeenCalledWith(
+      KAFKA_TOPICS.textAnalysisJobs,
+      'track-1',
+      expect.objectContaining({
+        trackId: 'track-1',
+        s3Key: 'tracks/deezer-1/song.mp3',
+      }),
+    );
   });
 });

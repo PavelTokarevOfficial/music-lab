@@ -11,7 +11,7 @@ with NestJS and then uploaded to S3 by the backend.
 - The internal `downloader` service exposes search and download HTTP endpoints
   only on the Docker network.
 - The primary download path is Kafka: the downloader consumes
-  `music.download.jobs` with consumer group `music-lab-downloader`.
+  `music.download.jobs` with consumer group `music-lab-track-downloader`.
 - For each job, the downloader searches YouTube for `artist - title`, selects
   the first result, downloads the best audio stream, converts it to MP3 with
   FFmpeg, and stores it at `/data/downloads`.
@@ -35,7 +35,7 @@ with NestJS and then uploaded to S3 by the backend.
 
 ## Backend implementation
 
-- Python service: `downloader/app/main.py`, `downloader/Dockerfile`
+- Python service: `track-downloader/app/main.py`, `track-downloader/Dockerfile`
 - NestJS module: `back/src/modules/downloads`
 - Track processing consumer: `back/src/modules/music/track-processing.service.ts`
 - Downloader environment:
@@ -44,7 +44,7 @@ with NestJS and then uploaded to S3 by the backend.
   - `TEMP_MAX_AGE_SECONDS` (default `3600`)
   - `MAX_CONCURRENT_DOWNLOADS` (default `2`)
   - `KAFKA_BROKERS` (default `localhost:9092`, Docker `kafka:9092`)
-  - `KAFKA_GROUP_ID` (default `music-lab-downloader`)
+  - `KAFKA_GROUP_ID` (default `music-lab-track-downloader`)
 
 ## API contract
 

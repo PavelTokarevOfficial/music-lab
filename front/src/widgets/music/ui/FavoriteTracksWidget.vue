@@ -7,6 +7,7 @@ import {
     type MusicSnapshot,
 } from '@/shared/lib/music-realtime'
 import TrackStatus from './TrackStatus.vue'
+import TrackLyrics from './TrackLyrics.vue'
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 const tracks = ref<FavoriteTrackProgress[]>([])
@@ -157,6 +158,7 @@ onMounted(async () => {
                         preload="metadata"
                         class="h-8 w-full"
                     />
+                    <TrackLyrics :url="track.publicTextAnalysisUrl" />
                 </div>
                 <div class="flex shrink-0 flex-col gap-2">
                     <button

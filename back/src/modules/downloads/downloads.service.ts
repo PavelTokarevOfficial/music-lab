@@ -26,7 +26,10 @@ export interface SharedDownload {
 
 @Injectable()
 export class DownloadsService {
-  private readonly downloaderUrl = process.env.DOWNLOADER_URL || 'http://localhost:8000';
+  private readonly downloaderUrl =
+    process.env.TRACK_DOWNLOADER_URL ||
+    process.env.DOWNLOADER_URL ||
+    'http://localhost:8000';
   private readonly downloadsDir = process.env.DOWNLOADS_DIR || resolve(process.cwd(), '.downloads');
 
   async search(title: string, artist: string): Promise<{ results: SearchResult[] }> {

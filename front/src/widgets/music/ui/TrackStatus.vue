@@ -23,6 +23,7 @@ const props = defineProps<{
 
 const hasDownloadError = computed(() => Boolean(props.track.downloadError))
 const hasAnalysisError = computed(() => Boolean(props.track.analysisError))
+const hasTextAnalysisError = computed(() => Boolean(props.track.textAnalysisError))
 
 type StageState = 'active' | 'complete' | 'error' | 'pending'
 
@@ -59,8 +60,8 @@ const stages = computed<Array<{
         {
             title:
                 status === 'ANALYZING'
-                    ? `Анализ ${props.track.analysisProgress}%`
-                    : 'Анализ',
+                    ? `Анализ жанра ${props.track.analysisProgress}%`
+                    : 'Анализ жанра',
             state: hasAnalysisError.value
                 ? 'error'
                 : status === 'ANALYZING' && props.track.analysisProgress >= 100
@@ -74,8 +75,31 @@ const stages = computed<Array<{
             progress: props.track.analysisProgress,
         },
         {
+            title:
+                props.track.textAnalysisStatus === 'RUNNING' ||
+                props.track.textAnalysisStatus === 'QUEUED'
+                    ? `Анализ текста ${props.track.textAnalysisProgress ?? 0}%`
+                    : 'Анализ текста',
+            state: hasTextAnalysisError.value
+                ? 'error'
+                : props.track.textAnalysisStatus === 'RUNNING'
+                  ? 'active'
+                  : props.track.textAnalysisStatus === 'COMPLETED'
+                    ? 'complete'
+                    : props.track.textAnalysisStatus === 'QUEUED'
+                      ? 'active'
+                      : 'pending',
+            icon: hasTextAnalysisError.value ? CircleAlert : AudioLines,
+            progress: props.track.textAnalysisProgress ?? 0,
+        },
+        {
             title: 'Готово',
-            state: status === 'COMPLETED' ? 'complete' : 'pending',
+            state:
+                status === 'COMPLETED' &&
+                (props.track.textAnalysisStatus === 'COMPLETED' ||
+                    props.track.textAnalysisStatus === 'FAILED')
+                    ? 'complete'
+                    : 'pending',
             icon: Check,
         },
     ]
@@ -87,7 +111,12 @@ function traceStatus(state: StageState): 'running' | 'error' | 'pending' | undef
     return undefined
 }
 
-const errorMessage = computed(() => props.track.downloadError || props.track.analysisError || '')
+const errorMessage = computed(() =>
+    props.track.downloadError ||
+    props.track.analysisError ||
+    props.track.textAnalysisError ||
+    '',
+)
 const topGenres = computed(() => (props.track.genres ?? []).slice(0, 5))
 </script>
 

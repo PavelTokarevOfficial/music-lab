@@ -33,41 +33,47 @@ model FavoriteArtist {
 }
 
 model FavoriteTrack {
-  id                  String                @id @default(cuid())
-  deezerId            String                @unique
-  title               String
-  titleShort          String?
-  link                String?
-  preview             String?
-  duration            Int?
-  rank                Int?
-  explicitLyrics      Boolean               @default(false)
-  artistName          String?
-  artistDeezerId      String?
-  artistPicture       String?
-  albumTitle          String?
-  albumCover          String?
-  albumCoverSmall     String?
-  albumCoverMedium    String?
-  albumCoverBig       String?
-  albumCoverXl        String?
-  s3Key               String?
-  metadata            Json?
-  status              TrackProcessingStatus @default(QUEUED)
-  downloadProgress    Int                   @default(0)
-  downloadError       String?
-  analysisProgress    Int                   @default(0)
-  analysisStage       String                @default("Queued")
-  analysisError       String?
-  genres              Json?
-  analysisPayload     Json?
-  processingTimeMs    Int?
-  downloadedAt        DateTime?
-  analyzedAt          DateTime?
-  processingStartedAt DateTime?
-  createdAt           DateTime              @default(now())
-  updatedAt           DateTime              @updatedAt
-  artist              FavoriteArtist?       @relation(fields: [artistDeezerId], references: [deezerId], onDelete: SetNull)
+  id                           String                @id @default(cuid())
+  deezerId                     String                @unique
+  title                        String
+  titleShort                   String?
+  link                         String?
+  preview                      String?
+  duration                     Int?
+  rank                         Int?
+  explicitLyrics               Boolean               @default(false)
+  artistName                   String?
+  artistDeezerId               String?
+  artistPicture                String?
+  albumTitle                   String?
+  albumCover                   String?
+  albumCoverSmall              String?
+  albumCoverMedium             String?
+  albumCoverBig                String?
+  albumCoverXl                 String?
+  s3Key                        String?
+  metadata                     Json?
+  status                       TrackProcessingStatus @default(QUEUED)
+  downloadProgress             Int                   @default(0)
+  downloadError                String?
+  analysisProgress             Int                   @default(0)
+  analysisStage                String                @default("Queued")
+  analysisError                String?
+  genres                       Json?
+  analysisPayload              Json?
+  textAnalysisStatus           String                @default("NOT_STARTED")
+  textAnalysisProgress         Int                   @default(0)
+  textAnalysisStage            String                @default("Queued")
+  textAnalysisS3Key            String?
+  textAnalysisError            String?
+  textAnalysisProcessingTimeMs Int?
+  processingTimeMs             Int?
+  downloadedAt                 DateTime?
+  analyzedAt                   DateTime?
+  processingStartedAt          DateTime?
+  createdAt                    DateTime              @default(now())
+  updatedAt                    DateTime              @updatedAt
+  artist                       FavoriteArtist?       @relation(fields: [artistDeezerId], references: [deezerId], onDelete: SetNull)
 
   @@index([status])
 }

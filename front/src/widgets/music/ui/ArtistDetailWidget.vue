@@ -8,6 +8,7 @@ import {
     type MusicSnapshot,
 } from '@/shared/lib/music-realtime'
 import TrackStatus from './TrackStatus.vue'
+import TrackLyrics from './TrackLyrics.vue'
 
 interface FavoriteArtist {
     deezerId: string
@@ -114,6 +115,7 @@ function onFavoritesChanged(kind: 'artists' | 'tracks') {
                                     preload="metadata"
                                     class="mt-2 h-8 w-full"
                                 />
+                                <TrackLyrics :url="track.publicTextAnalysisUrl" />
                             </div>
                             <button
                                 v-if="track.status === 'FAILED'"

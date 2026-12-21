@@ -30,6 +30,11 @@ export interface FavoriteTrackProgress {
     analysisProgress: number
     analysisStage: string
     analysisError?: string | null
+    textAnalysisStatus?: 'NOT_STARTED' | 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED'
+    textAnalysisProgress?: number
+    textAnalysisStage?: string
+    textAnalysisError?: string | null
+    publicTextAnalysisUrl?: string | null
     genres?: GenreProbability[] | null
     processingTimeMs?: number | null
     downloadedAt?: string | null

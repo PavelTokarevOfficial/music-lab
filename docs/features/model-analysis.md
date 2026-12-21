@@ -8,14 +8,14 @@ page, model catalog, model selector, and standalone analysis API were removed.
 
 ## Current behavior
 
-- Favorite track audio is analyzed by a dedicated Python analyzer service
+- Favorite track audio is analyzed by a dedicated Python genre-analysis service service
   through Kafka.
 - The analyzer consumes `music.analysis.jobs`, downloads the MP3 from S3, decodes
   audio to mono 16 kHz PCM, extracts Essentia-compatible mel frames, runs the
   Discogs-EffNet feature extractor, and passes its embeddings to the 87-class
   MTG-Jamendo genre head.
 - Progress and stage updates are published to `music.analysis.progress`.
-  The Python analyzer reports download/decode, mel preparation, extractor,
+  The Python genre-analysis service reports download/decode, mel preparation, extractor,
   classification, and ranking stages in incremental percentages rather than
   only publishing start/end percentages.
   Completed results are published to `music.analysis.completed`; failures are
@@ -26,8 +26,8 @@ page, model catalog, model selector, and standalone analysis API were removed.
   and `processingTimeMs` directly on `FavoriteTrack`.
 - Progress and results are broadcast to the frontend over `/updates` as
   `track-progress` and `music-updated`.
-- ONNX graph files and official metadata are bundled in the Python analyzer
-  image under `analyzer/models/mtg-jamendo`.
+- ONNX graph files and official metadata are bundled in the Python genre-analysis service
+  image under `genre-analysis/models/mtg-jamendo`.
 
 ## API contract
 
@@ -49,10 +49,10 @@ Result fields persisted on `FavoriteTrack`:
 
 ## Implementation
 
-- Python analyzer entry point and Kafka consumer: `analyzer/app/main.py`
+- Python genre-analysis service entry point and Kafka consumer: `genre-analysis/app/main.py`
 - Python runtime: FastAPI health endpoint, aiokafka, boto3, NumPy and
   ONNX Runtime CPU.
-- Bundled graphs and metadata: `analyzer/models/mtg-jamendo/`
+- Bundled graphs and metadata: `genre-analysis/models/mtg-jamendo/`
 - API-side event handling and persistence:
   `back/src/modules/music/track-processing.service.ts`
 
@@ -75,11 +75,11 @@ appear on the track card.
 ## Known limitations
 
 - Audio input is capped at 600 seconds by the decoder.
-- ONNX inference runs in the dedicated Python analyzer process.
-- Audio decoding uses the `ffmpeg` executable installed in the Python analyzer
+- ONNX inference runs in the dedicated Python genre-analysis service process.
+- Audio decoding uses the `ffmpeg` executable installed in the Python genre-analysis service
   image.
 - The bundled Essentia model files are distributed under the license included
-  in `analyzer/models/mtg-jamendo/LICENSE`; attribution and noncommercial/no-
+  in `genre-analysis/models/mtg-jamendo/LICENSE`; attribution and noncommercial/no-
   derivatives terms apply.
 - Results average scores over overlapping 128-frame EffNet windows and show the
   15 highest-scoring tags.

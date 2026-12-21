@@ -220,6 +220,11 @@ export class MusicService {
         await this.processing.enqueueAnalysis(favorite),
       );
     }
+    if (existing.status === 'QUEUED' && !existing.s3Key) {
+      return this.library.toPublicTrack(
+        await this.processing.enqueueDownload(favorite),
+      );
+    }
     if (
       !existing.s3Key &&
       (existing.status === 'COMPLETED' || existing.status === 'DOWNLOADED')

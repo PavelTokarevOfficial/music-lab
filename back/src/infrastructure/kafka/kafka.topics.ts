@@ -7,6 +7,7 @@ export const KAFKA_TOPICS = {
   analysisProgress: 'music.analysis.progress',
   analysisCompleted: 'music.analysis.completed',
   analysisFailed: 'music.analysis.failed',
+  textAnalysisJobs: 'music.text-analysis.jobs',
 } as const;
 
 export interface DownloadJob {
@@ -72,4 +73,10 @@ export interface AnalysisFailed {
   trackId: string;
   deezerId: string;
   error: string;
+}
+
+export interface TextAnalysisJob {
+  trackId: string;
+  deezerId: string;
+  s3Key: string;
 }

@@ -23,7 +23,7 @@ logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO"),
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
-logger = logging.getLogger("music-lab-downloader")
+logger = logging.getLogger("music-lab-track-downloader")
 
 DOWNLOADS_DIR = Path(os.environ.get("DOWNLOADS_DIR", "/data/downloads"))
 TMP_DIR = DOWNLOADS_DIR / ".tmp"
@@ -35,7 +35,7 @@ KAFKA_BROKERS = [
     for broker in os.environ.get("KAFKA_BROKERS", "localhost:9092").split(",")
     if broker.strip()
 ] or ["localhost:9092"]
-KAFKA_GROUP_ID = os.environ.get("KAFKA_GROUP_ID", "music-lab-downloader")
+KAFKA_GROUP_ID = os.environ.get("KAFKA_GROUP_ID", "music-lab-track-downloader")
 DOWNLOAD_JOBS_TOPIC = "music.download.jobs"
 DOWNLOAD_PROGRESS_TOPIC = "music.download.progress"
 DOWNLOAD_COMPLETED_TOPIC = "music.download.completed"
@@ -387,14 +387,14 @@ class KafkaRuntime:
             )
             try:
                 await consumer.start()
-                logger.info("Downloader worker %s listening for jobs", worker_id)
+                logger.info("Track downloader worker %s listening for jobs", worker_id)
                 async for message in consumer:
                     await self._handle_message(message)
                     await consumer.commit()
             except asyncio.CancelledError:
                 raise
             except Exception as error:  # noqa: BLE001
-                logger.error("Downloader worker %s failed: %s", worker_id, error)
+                logger.error("Track downloader worker %s failed: %s", worker_id, error)
                 await asyncio.sleep(5)
             finally:
                 try:

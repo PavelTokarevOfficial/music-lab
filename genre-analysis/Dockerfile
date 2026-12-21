@@ -1,8 +1,10 @@
+# syntax=docker/dockerfile:1.7
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    DOWNLOADS_DIR=/data/downloads
+    MODELS_DIR=/app/models
 
 WORKDIR /app
 
@@ -11,11 +13,11 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install --cache-dir=/root/.cache/pip -r requirements.txt
 
 COPY app ./app
-
-RUN mkdir -p /data/downloads
+COPY models ./models
 
 EXPOSE 8000
 
