@@ -62,7 +62,8 @@ processing pipeline.
 - Per-track analysis controls:
   `POST /music/favorites/tracks/:deezerId/analysis/genre/start|stop`,
   `POST /music/favorites/tracks/:deezerId/analysis/text/start|stop`
-- Feature flags: `GET /feature-flags`, `PATCH /feature-flags/:key`
+- Feature flags: `GET /feature-flags`, `POST /feature-flags`,
+  `PATCH /feature-flags/:key`, `DELETE /feature-flags/:key`
 - Prisma models: `FavoriteArtist`, `FavoriteTrack` (processing and analysis fields live on `FavoriteTrack`), `FeatureFlag`
 - Background processing: `TrackProcessingService`, `MusicLibraryService`, Kafka topics, and the Python genre-analysis service (see [track-processing.md](./track-processing.md))
 

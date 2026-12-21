@@ -15,7 +15,7 @@ the behavior and contract across both sides.
 | [Downloads (yt-dlp)](./downloads.md) | Implemented | Progress shown on favorite tracks | Python yt-dlp Kafka consumer, NestJS proxy and shared Docker volume |
 | [Track processing pipeline](./track-processing.md) | Implemented | WebSocket progress, queue stats, retry action | Kafka download/analysis queues, S3 uploads, recovery, Python genre-analysis service |
 | [Analysis controls (genre and text)](./analysis-controls.md) | Implemented | Per-track stop/start icon controls, stopped states | Run IDs, stale-event guards, worker cancellation |
-| [Feature flags (application settings)](./feature-flags.md) | Implemented | `/settings` page with gear icon in header, string flag values | Prisma `FeatureFlag`, seed defaults, GET/PATCH API, auto-start flags |
+| [Feature flags (application settings)](./feature-flags.md) | Implemented | `/settings` shadcn Data Table with search/sorting and editable rows, create/edit/delete, typed value controls | Prisma `FeatureFlag` with type, seed defaults, GET/POST/PATCH/DELETE API, auto-start flags |
 
 ## Maintaining this index
 

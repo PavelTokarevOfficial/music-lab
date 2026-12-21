@@ -1,5 +1,17 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch } from '@nestjs/common';
-import { FeatureFlagsService } from './feature-flags.service.js';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import {
+  FeatureFlagsService,
+  type FeatureFlagCreateInput,
+  type FeatureFlagUpdateInput,
+} from './feature-flags.service.js';
 
 @Controller('feature-flags')
 export class FeatureFlagsController {
@@ -10,11 +22,18 @@ export class FeatureFlagsController {
     return this.flags.list();
   }
 
+  @Post()
+  create(@Body() body: FeatureFlagCreateInput) {
+    return this.flags.create(body ?? {});
+  }
+
   @Patch(':key')
-  update(@Param('key') key: string, @Body() body: { value?: unknown }) {
-    if (typeof body?.value !== 'string') {
-      throw new BadRequestException('value must be a string');
-    }
-    return this.flags.update(key, body.value);
+  update(@Param('key') key: string, @Body() body: FeatureFlagUpdateInput) {
+    return this.flags.update(key, body ?? {});
+  }
+
+  @Delete(':key')
+  remove(@Param('key') key: string) {
+    return this.flags.remove(key);
   }
 }

@@ -17,10 +17,13 @@ storage via MinIO, plus a reusable Prisma setup.
 - PostgreSQL and MinIO are declared in the root `docker-compose.yml`.
 - The `music-lab` bucket is created by the backend on startup.
 - The backend applies the Prisma schema with `prisma db push` and runs
-  `npm run prisma:seed` to insert default feature flags before listening.
+  `npm run prisma:seed` to insert default feature flags when the table is empty
+  before listening.
 - The frontend source is bind-mounted into the Vite container; edits are applied
-  with HMR without rebuilding the image. `node_modules` stays in a Docker
-  volume, and Vite polls for changes so edits are detected through Docker mounts.
+  with HMR without rebuilding the image. On startup the container runs
+  `npm install` so dependency changes are picked up, `node_modules` stays in a
+  Docker volume, and Vite polls for changes so edits are detected through Docker
+  mounts.
 - Backend source is bind-mounted and its `node_modules` stays in a shared Docker
   volume.
 - Vite proxies `/api` requests (removing the prefix) and Socket.IO websocket

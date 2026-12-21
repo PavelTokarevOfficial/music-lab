@@ -22,7 +22,7 @@ Provide the shared page layout and navigation between the main application pages
 | `/music/artists` | Favorite artists | Lists favorite artists |
 | `/music/tracks` | Favorite tracks | Lists favorite tracks with background download/analysis progress |
 | `/music/artists/:id` | Artist detail | Shows an artist and saved tracks from the media library |
-| `/settings` | Application settings | Lists database-backed feature flags and allows editing their string values |
+| `/settings` | Application settings | Lists database-backed feature flags in an editable Data Table with search, sorting, typed values, create, edit, and delete |
 
 Unknown routes use Vue Router's default behavior unless routing fallback logic
 is added later.
@@ -35,7 +35,7 @@ is added later.
 - Router: `front/src/app/providers/router/index.ts`
 - Header widget: `front/src/widgets/header/ui/Header.vue`
 - Music page: `front/src/pages/music/ui/Music.vue`
-- Settings page: `front/src/pages/settings/ui/Settings.vue`
+- Settings page and Data Table: `front/src/pages/settings/ui/Settings.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
 - Feature flag API helpers: `front/src/shared/lib/feature-flags.ts`
 
 The project follows Feature-Sliced-style directories (`app`, `pages`,
@@ -50,7 +50,7 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
 - Run `npm run build` in `front/`.
 - Verify navigation to `/` redirects to `/music`.
 - Verify that page navigation does not require a full reload.
-- Click the header gear icon and verify `/settings` shows the feature flag list.
+- Click the header gear icon and verify `/settings` shows the feature flag Data Table with editable rows.
 
 ## Out of scope
 

@@ -267,7 +267,7 @@ services:
     build:
       context: ./front
       target: development
-    command: npm run dev -- --host 0.0.0.0
+    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0"
     environment:
       VITE_API_URL: /api
       CHOKIDAR_USEPOLLING: "true"

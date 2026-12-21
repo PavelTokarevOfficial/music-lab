@@ -81,11 +81,18 @@ model FavoriteTrack {
   @@index([status])
 }
 
+enum FeatureFlagType {
+  STRING
+  NUMBER
+  BOOLEAN
+}
+
 model FeatureFlag {
-  key         String   @id
+  key         String          @id
   name        String
-  description String
-  value       String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  description String          @default("")
+  type        FeatureFlagType @default(BOOLEAN)
+  value       String          @default("")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 }
