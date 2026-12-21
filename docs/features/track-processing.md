@@ -75,7 +75,7 @@ number of downloader or analyzer service instances.
   status descriptions are omitted; active download and analysis stages include
   progress in the stage title, and only the download stage shows a progress bar.
   Genre and text analysis stages show round icon play, pause, stop (remove
-  process), and retry buttons. The active Trace stage is highlighted only through violet text and
+  process), and retry buttons. The active Trace stage is highlighted only through amber text and
   icon color. The number of processed and remaining tracks and the retry icon on
   a failed download stage are also shown.
 - On API startup, queued tracks are re-enqueued, downloaded tracks without

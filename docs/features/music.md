@@ -11,7 +11,7 @@ processing pipeline.
 - `/music` contains a unified search field for artists and tracks.
 - `/music/artists` and `/music/tracks` are nested favorite-list routes.
 - `/music/artists/:id` is the nested artist detail route.
-- `/` redirects to `/music`.
+- `/` renders the Home placeholder page (see [application-shell.md](./application-shell.md)).
 - Search requests are proxied through the backend to Deezer.
 - Shared music search is implemented in `front/src/shared/ui/music-search` as a custom full-page overlay rather than a shadcn-vue Dialog; the overlay blurs the underlying page while the search body has no modal/card background.
 - Artist results use large images with names below, without artist-card backgrounds.

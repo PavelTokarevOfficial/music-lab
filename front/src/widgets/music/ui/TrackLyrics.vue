@@ -49,11 +49,11 @@ watch(
 </script>
 
 <template>
-    <div v-if="url" class="mt-3 max-h-72 overflow-y-auto rounded-lg bg-slate-950/60 px-3 py-2 text-sm">
-        <p v-if="loading" class="text-slate-500">Загрузка текста…</p>
+    <div v-if="url" class="mt-3 max-h-72 overflow-y-auto rounded-lg bg-zinc-950/60 px-3 py-2 text-sm">
+        <p v-if="loading" class="text-zinc-500">Загрузка текста…</p>
         <p v-else-if="error" class="text-red-300">Текст недоступен: {{ error }}</p>
         <template v-else>
-            <p v-for="(line, index) in lines" :key="`${index}-${line.text}`" class="py-1 text-slate-200">
+            <p v-for="(line, index) in lines" :key="`${index}-${line.text}`" class="py-1 text-zinc-200">
                 {{ line.text }}
             </p>
         </template>

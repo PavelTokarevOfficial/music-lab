@@ -246,7 +246,7 @@ const topGenres = computed(() => (props.track.genres ?? []).slice(0, 5))
                     :class="[
                         'gap-2.5 text-base',
                         stage.state === 'active'
-                            ? 'w-full text-violet-400 [&_[data-slot=trace-icon]]:text-violet-400'
+                            ? 'w-full text-amber-400 [&_[data-slot=trace-icon]]:text-amber-400'
                             : 'w-full',
                     ]"
                 >
@@ -271,7 +271,7 @@ const topGenres = computed(() => (props.track.genres ?? []).slice(0, 5))
                         :disabled="pendingAction !== null"
                         :title="actionTitle(action, stage.state)"
                         :aria-label="actionTitle(action, stage.state)"
-                        class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-slate-700 text-slate-200 transition-colors hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+                        class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-zinc-200 transition-colors hover:bg-zinc-600 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                         <LoaderCircle
                             v-if="pendingAction === actionKey(action)"
@@ -297,10 +297,10 @@ const topGenres = computed(() => (props.track.genres ?? []).slice(0, 5))
                 </TraceLine>
                 <div
                     v-if="stage.state === 'active' && stage.progress != null"
-                    class="ml-7 mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800"
+                    class="ml-7 mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-700"
                 >
                     <div
-                        class="h-full rounded-full bg-violet-500 transition-all duration-500"
+                        class="h-full rounded-full bg-amber-500 transition-all duration-500"
                         :style="{ width: `${Math.max(0, Math.min(100, stage.progress))}%` }"
                     />
                 </div>
@@ -317,7 +317,7 @@ const topGenres = computed(() => (props.track.genres ?? []).slice(0, 5))
             <Badge
                 v-for="(item, index) in topGenres"
                 :key="item.genre"
-                :class="index < 3 ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-200'"
+                :class="index < 3 ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-700 text-zinc-200'"
             >
                 {{ item.genre }} · {{ (item.probability * 100).toFixed(1) }}%
             </Badge>

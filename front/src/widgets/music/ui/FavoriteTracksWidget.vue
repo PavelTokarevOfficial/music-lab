@@ -106,7 +106,7 @@ onMounted(async () => {
         <p v-if="error" class="mb-4 rounded-xl bg-red-950 px-4 py-3 text-red-200">{{ error }}</p>
         <div
             v-if="tracks.length"
-            class="mb-4 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-slate-900 px-4 py-3 text-sm text-slate-300"
+            class="mb-4 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-zinc-800 px-4 py-3 text-sm text-zinc-300"
         >
             <span>Всего: {{ stats.total }}</span>
             <span>Обработано: {{ stats.completed }}</span>
@@ -118,14 +118,14 @@ onMounted(async () => {
             <span v-if="stats.failed" class="text-red-300">С ошибкой: {{ stats.failed }}</span>
             <span v-if="stats.stopped">Остановлено: {{ stats.stopped }}</span>
         </div>
-        <p v-if="!tracks.length && !error" class="rounded-xl bg-slate-900 p-5 text-slate-400">
+        <p v-if="!tracks.length && !error" class="rounded-xl bg-zinc-800 p-5 text-zinc-400">
             Нет избранных треков.
         </p>
         <div v-else class="grid gap-3 sm:grid-cols-2">
             <article
                 v-for="track in tracks"
                 :key="track.deezerId"
-                class="flex items-start gap-3 rounded-xl bg-slate-900 p-3"
+                class="flex items-start gap-3 rounded-xl bg-zinc-800 p-3"
             >
                 <img
                     :src="track.albumCoverMedium || track.albumCover || ''"
@@ -134,7 +134,7 @@ onMounted(async () => {
                 />
                 <div class="min-w-0 flex-1">
                     <div class="truncate font-semibold">{{ track.title }}</div>
-                    <div class="truncate text-sm text-slate-400 mb-10">
+                    <div class="truncate text-sm text-zinc-400 mb-10">
                         {{ track.artistName }}<span v-if="track.albumTitle"> · {{ track.albumTitle }}</span>
                     </div>
                     <TrackStatus :track="track" />
@@ -148,7 +148,7 @@ onMounted(async () => {
                     <TrackLyrics :url="track.publicTextAnalysisUrl" />
                 </div>
                 <div class="flex shrink-0 flex-col gap-2">
-                    <button @click="remove(track)" class="rounded-lg bg-slate-700 px-3 py-2 text-sm">
+                    <button @click="remove(track)" class="rounded-lg bg-zinc-700 px-3 py-2 text-sm">
                         Удалить
                     </button>
                 </div>

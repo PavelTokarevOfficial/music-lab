@@ -14,7 +14,7 @@ const { toasts } = useToastManager()
             v-for="item in toasts"
             :key="item.id"
             :toast="item"
-            class="relative grid gap-1 rounded-lg border border-white/15 bg-slate-950 p-4 pr-10 text-white shadow-lg outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-80"
+            class="relative grid gap-1 rounded-lg border border-white/15 bg-zinc-950 p-4 pr-10 text-white outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-80"
             :class="item.status === 'error' ? 'border-red-400/50' : item.status === 'success' ? 'border-emerald-400/50' : ''"
         >
             <ToastTitle class="text-sm font-semibold" />

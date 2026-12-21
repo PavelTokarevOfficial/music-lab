@@ -41,12 +41,12 @@ onMounted(async () => {
             <MusicSearch mode="general" @favorites-changed="(kind) => kind === 'artists' && load()" />
         </div>
         <p v-if="error" class="mb-4 rounded-xl bg-red-950 px-4 py-3 text-red-200">{{ error }}</p>
-        <p v-if="!artists.length && !error" class="rounded-xl bg-slate-900 p-5 text-slate-400">Нет избранных артистов.</p>
+        <p v-if="!artists.length && !error" class="rounded-xl bg-zinc-800 p-5 text-zinc-400">Нет избранных артистов.</p>
         <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <article v-for="artist in artists" :key="artist.deezerId" class="flex items-center gap-3 rounded-xl bg-slate-900 p-3">
+            <article v-for="artist in artists" :key="artist.deezerId" class="flex items-center gap-3 rounded-xl bg-zinc-800 p-3">
                 <img :src="artist.pictureMedium || artist.pictureBig || artist.picture || ''" :alt="artist.name" class="h-16 w-16 rounded-full object-cover" />
                 <RouterLink :to="`/music/artists/${artist.deezerId}`" class="min-w-0 flex-1 truncate font-semibold hover:underline">{{ artist.name }}</RouterLink>
-                <button @click="remove(artist)" class="rounded-lg bg-slate-700 px-3 py-2 text-sm">Удалить</button>
+                <button @click="remove(artist)" class="rounded-lg bg-zinc-700 px-3 py-2 text-sm">Удалить</button>
             </article>
         </div>
     </section>

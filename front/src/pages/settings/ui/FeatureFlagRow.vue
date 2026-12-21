@@ -40,13 +40,13 @@ function onToggleBoolean(event: Event) {
 </script>
 
 <template>
-    <TableRow class="border-slate-800 hover:bg-slate-800/30">
+    <TableRow class="border-zinc-700 hover:bg-zinc-700/40">
         <TableCell class="min-w-44 align-top">
             <Input
                 :model-value="draft.name"
                 @update:model-value="(value) => (draft.name = String(value))"
                 placeholder="Название"
-                class="border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500"
+                class="border-zinc-700 bg-zinc-950 text-zinc-100 placeholder:text-zinc-500"
             />
         </TableCell>
         <TableCell class="min-w-64 align-top">
@@ -54,7 +54,7 @@ function onToggleBoolean(event: Event) {
                 :model-value="draft.description"
                 @update:model-value="(value) => (draft.description = String(value))"
                 placeholder="Описание"
-                class="border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500"
+                class="border-zinc-700 bg-zinc-950 text-zinc-100 placeholder:text-zinc-500"
             />
         </TableCell>
         <TableCell class="min-w-52 align-top">
@@ -62,7 +62,7 @@ function onToggleBoolean(event: Event) {
                 :model-value="draft.key"
                 @update:model-value="(value) => (draft.key = String(value))"
                 placeholder="ключ_поля"
-                class="border-slate-700 bg-slate-950 font-mono text-xs text-slate-100 placeholder:text-slate-500"
+                class="border-zinc-700 bg-zinc-950 font-mono text-xs text-zinc-100 placeholder:text-zinc-500"
             />
         </TableCell>
         <TableCell class="min-w-32 align-top">
@@ -70,7 +70,7 @@ function onToggleBoolean(event: Event) {
                 <select
                     :value="draft.type"
                     @change="onTypeChange"
-                    class="h-9 w-full appearance-none rounded-md border border-slate-700 bg-slate-950 pl-3 pr-9 py-1 text-sm text-slate-100 outline-none focus:border-violet-500"
+                    class="h-9 w-full appearance-none rounded-md border border-zinc-700 bg-zinc-950 pl-3 pr-9 py-1 text-sm text-zinc-100 outline-none focus:border-amber-500"
                     aria-label="Тип поля"
                 >
                     <option value="string">Строка</option>
@@ -79,7 +79,7 @@ function onToggleBoolean(event: Event) {
                 </select>
                 <ChevronDown
                     :size="16"
-                    class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400"
                 />
             </div>
         </TableCell>
@@ -92,10 +92,10 @@ function onToggleBoolean(event: Event) {
                     type="checkbox"
                     :checked="draft.value === 'true'"
                     @change="onToggleBoolean"
-                    class="size-4 accent-violet-500"
+                    class="size-4 accent-amber-500"
                     aria-label="Значение чекбокса"
                 />
-                <span class="text-xs text-slate-400">
+                <span class="text-xs text-zinc-400">
                     {{ draft.value === 'true' ? 'Включено' : 'Выключено' }}
                 </span>
             </div>
@@ -106,7 +106,7 @@ function onToggleBoolean(event: Event) {
                 :model-value="draft.value"
                 @update:model-value="(value) => (draft.value = String(value))"
                 placeholder="0"
-                class="border-slate-700 bg-slate-950 font-mono text-xs text-slate-100 placeholder:text-slate-500"
+                class="border-zinc-700 bg-zinc-950 font-mono text-xs text-zinc-100 placeholder:text-zinc-500"
             />
             <Input
                 v-else
@@ -114,7 +114,7 @@ function onToggleBoolean(event: Event) {
                 :model-value="draft.value"
                 @update:model-value="(value) => (draft.value = String(value))"
                 placeholder="Значение"
-                class="border-slate-700 bg-slate-950 font-mono text-xs text-slate-100 placeholder:text-slate-500"
+                class="border-zinc-700 bg-zinc-950 font-mono text-xs text-zinc-100 placeholder:text-zinc-500"
             />
         </TableCell>
         <TableCell class="w-24 align-top">
@@ -137,7 +137,7 @@ function onToggleBoolean(event: Event) {
                     :disabled="saving"
                     title="Отмена"
                     aria-label="Отмена"
-                    class="inline-flex size-8 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-700/60 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    class="inline-flex size-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-700/60 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                     <X :size="16" />
                 </button>

@@ -248,10 +248,10 @@ onMounted(load)
 </script>
 
 <template>
-    <main class="min-h-screen bg-slate-950 px-4 py-8 text-slate-100">
+    <main class="min-h-screen bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100">
         <div class="mx-auto max-w-6xl">
             <h1 class="text-3xl font-bold">Настройки приложения</h1>
-            <p class="mt-2 text-sm text-slate-400">
+            <p class="mt-2 text-sm text-zinc-400">
                 Глобальные параметры хранятся в базе данных и применяются к новым
                 трекам.
             </p>
@@ -268,7 +268,7 @@ onMounted(load)
             >
                 {{ notice }}
             </p>
-            <p v-if="loading" class="mt-6 flex items-center gap-2 text-slate-400">
+            <p v-if="loading" class="mt-6 flex items-center gap-2 text-zinc-400">
                 <LoaderCircle :size="16" class="animate-spin" />
                 Загрузка…
             </p>
@@ -279,7 +279,7 @@ onMounted(load)
                     <div class="relative w-full max-w-sm">
                         <Search
                             :size="16"
-                            class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                            class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
                         />
                         <Input
                             :model-value="search"
@@ -287,28 +287,28 @@ onMounted(load)
                                 (value) => (search = String(value))
                             "
                             placeholder="Поиск по полям"
-                            class="border-slate-700 bg-slate-950 pl-9 text-slate-100 placeholder:text-slate-500"
+                            class="border-zinc-700 bg-zinc-950 pl-9 text-zinc-100 placeholder:text-zinc-500"
                         />
                     </div>
                 </div>
 
                 <div
-                    class="mt-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-900"
+                    class="mt-4 overflow-hidden rounded-xl border border-zinc-700/70 bg-zinc-800"
                 >
-                    <Table class="min-w-[1080px] text-slate-100">
+                    <Table class="min-w-[1080px] text-zinc-100">
                         <TableHeader>
                             <TableRow
                                 v-for="headerGroup in table.getHeaderGroups()"
                                 :key="headerGroup.id"
-                                class="border-slate-800 hover:bg-transparent"
+                                class="border-zinc-700 hover:bg-transparent"
                             >
                                 <TableHead
                                     v-for="header in headerGroup.headers"
                                     :key="header.id"
-                                    class="px-3 text-slate-400"
+                                    class="px-3 text-zinc-400"
                                     :class="
                                         header.column.getCanSort()
-                                            ? 'cursor-pointer select-none hover:text-slate-200'
+                                            ? 'cursor-pointer select-none hover:text-zinc-200'
                                             : ''
                                     "
                                     @click="
@@ -339,7 +339,7 @@ onMounted(load)
                                             <ArrowUpDown
                                                 v-else
                                                 :size="14"
-                                                class="text-slate-600"
+                                                class="text-zinc-600"
                                             />
                                         </template>
                                     </div>
@@ -352,11 +352,11 @@ onMounted(load)
                                     table.getRowModel().rows.length === 0 &&
                                     !adding
                                 "
-                                class="border-slate-800 hover:bg-transparent"
+                                class="border-zinc-700 hover:bg-transparent"
                             >
                                 <td
                                     :colspan="columns.length"
-                                    class="px-4 py-8 text-center text-sm text-slate-400"
+                                    class="px-4 py-8 text-center text-sm text-zinc-400"
                                 >
                                     Поля не найдены
                                 </td>
@@ -385,7 +385,7 @@ onMounted(load)
                     <button
                         type="button"
                         @click="openAdd"
-                        class="inline-flex items-center gap-2 rounded-lg border border-dashed border-slate-700 px-4 py-2 text-sm text-slate-300 transition-colors hover:border-violet-500 hover:text-white"
+                        class="inline-flex items-center gap-2 rounded-lg border border-dashed border-zinc-700 px-4 py-2 text-sm text-zinc-300 transition-colors hover:border-amber-500 hover:text-white"
                     >
                         <Plus :size="16" />
                         Добавить поле

@@ -150,7 +150,7 @@ async function toggleFavoriteTrack(track: SearchTrack | FavoriteTrack) {
 }
 
 function heartClass(isFavorite: boolean) {
-    return isFavorite ? 'fill-violet-500 text-violet-500' : 'text-slate-300'
+    return isFavorite ? 'fill-amber-500 text-amber-500' : 'text-zinc-300'
 }
 
 watch(open, (isOpen) => {
@@ -185,13 +185,13 @@ onBeforeUnmount(() => {
         <button
             type="button"
             @click="open = true"
-            class="flex h-12 w-full items-center rounded-xl border border-slate-700 bg-slate-900 px-4 text-left text-slate-400 transition hover:border-violet-500"
+            class="flex h-12 w-full items-center rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-left text-zinc-400 transition hover:border-amber-500"
         >
             Поиск исполнителей и треков
         </button>
 
         <Teleport to="body">
-            <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto bg-slate-950/10 backdrop-blur-md" @mousedown.self="open = false">
+            <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto bg-zinc-950/70 backdrop-blur-xl" @mousedown.self="open = false">
                 <div class="mx-auto min-h-full w-full max-w-6xl px-4 py-8 sm:px-6">
                     <div class="sticky top-0 z-10 -mx-4 px-4 py-3 sm:-mx-6 sm:px-6">
                         <div class="relative">
@@ -202,41 +202,41 @@ onBeforeUnmount(() => {
                                 data-music-search-input
                                 autofocus
                                 placeholder="Поиск исполнителей и треков"
-                                class="h-14 border-slate-600/80 bg-slate-950/70 pr-12 text-lg backdrop-blur-md [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+                                class="h-14 border-zinc-600/80 bg-zinc-950/70 pr-12 text-lg backdrop-blur-md [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
                             />
-                            <button type="button" @click="open = false" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-2 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Закрыть поиск">×</button>
+                            <button type="button" @click="open = false" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-2 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="Закрыть поиск">×</button>
                         </div>
                     </div>
 
                     <div class="space-y-8 py-6">
-                <p v-if="loading" class="text-slate-400">Поиск…</p>
+                <p v-if="loading" class="text-zinc-400">Поиск…</p>
                 <p v-if="error" class="rounded-xl bg-red-950 px-4 py-3 text-red-200">{{ error }}</p>
 
                 <template v-if="mode !== 'artist'">
                     <template v-if="normalizedQuery">
                         <section v-if="localArtists.length">
-                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Артисты в нашей базе</h2>
+                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Артисты в нашей базе</h2>
                             <div class="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
                                 <article v-for="artist in localArtists" :key="artist.deezerId" class="relative min-w-0 text-center">
                                     <RouterLink :to="`/music/artists/${artist.deezerId}`" @click="open = false" class="block">
                                         <img :src="artist.pictureBig || artist.pictureMedium || artist.picture || ''" :alt="artist.name" class="aspect-square w-full rounded-full object-cover" />
                                         <div class="mt-3 truncate font-semibold">{{ artist.name }}</div>
                                     </RouterLink>
-                                    <button type="button" @click="toggleFavoriteArtist(artist)" class="absolute right-1 top-1 rounded-full bg-slate-950/80 p-2" :aria-label="favoriteArtistIds.has(artist.deezerId) ? 'Удалить из избранного' : 'Добавить в избранное'">
+                                    <button type="button" @click="toggleFavoriteArtist(artist)" class="absolute right-1 top-1 rounded-full bg-zinc-950/80 p-2" :aria-label="favoriteArtistIds.has(artist.deezerId) ? 'Удалить из избранного' : 'Добавить в избранное'">
                                         <Heart :class="heartClass(favoriteArtistIds.has(artist.deezerId))" class="size-5" />
                                     </button>
                                 </article>
                             </div>
                         </section>
                         <section v-if="searchArtists.length">
-                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Исполнители из Deezer</h2>
+                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Исполнители из Deezer</h2>
                             <div class="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
                                 <article v-for="artist in searchArtists" :key="artist.id" class="relative min-w-0 text-center">
                                     <RouterLink :to="`/music/artists/${artist.id}`" @click="open = false" class="block">
                                         <img :src="artist.picture_big || artist.picture_medium || artist.picture" :alt="artist.name" class="aspect-square w-full rounded-full object-cover" />
                                         <div class="mt-3 truncate font-semibold">{{ artist.name }}</div>
                                     </RouterLink>
-                                    <button type="button" @click="toggleFavoriteArtist(artist)" class="absolute right-1 top-1 rounded-full bg-slate-950/80 p-2" :aria-label="favoriteArtistIds.has(String(artist.id)) ? 'Удалить из избранного' : 'Добавить в избранное'">
+                                    <button type="button" @click="toggleFavoriteArtist(artist)" class="absolute right-1 top-1 rounded-full bg-zinc-950/80 p-2" :aria-label="favoriteArtistIds.has(String(artist.id)) ? 'Удалить из избранного' : 'Добавить в избранное'">
                                         <Heart :class="heartClass(favoriteArtistIds.has(String(artist.id)))" class="size-5" />
                                     </button>
                                 </article>
@@ -244,14 +244,14 @@ onBeforeUnmount(() => {
                         </section>
 
                         <section>
-                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Треки в нашей базе</h2>
-                            <p v-if="!localTracks.length" class="text-sm text-slate-500">Совпадений нет</p>
+                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Треки в нашей базе</h2>
+                            <p v-if="!localTracks.length" class="text-sm text-zinc-500">Совпадений нет</p>
                             <div v-else class="grid gap-3 sm:grid-cols-2">
-                                <article v-for="track in localTracks" :key="track.deezerId" class="flex items-center gap-3 rounded-xl bg-slate-900 p-3">
+                                <article v-for="track in localTracks" :key="track.deezerId" class="flex items-center gap-3 rounded-xl bg-zinc-800 p-3">
                                     <img :src="track.albumCoverMedium || track.albumCover || ''" :alt="track.title" class="h-14 w-14 rounded-lg object-cover" />
                                     <div class="min-w-0">
                                         <div class="truncate font-semibold">{{ track.title }}</div>
-                                        <div class="truncate text-sm text-slate-400">{{ track.artistName }}</div>
+                                        <div class="truncate text-sm text-zinc-400">{{ track.artistName }}</div>
                                     </div>
                                     <button type="button" @click="toggleFavoriteTrack(track)" class="ml-auto p-2" :aria-label="'Удалить из избранного'">
                                         <Heart :class="heartClass(true)" class="size-5" />
@@ -261,12 +261,12 @@ onBeforeUnmount(() => {
                         </section>
 
                         <section v-if="searchTracks.length">
-                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Треки из Deezer</h2>
+                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Треки из Deezer</h2>
                             <div class="grid gap-3 sm:grid-cols-2">
-                                <article v-for="track in searchTracks" :key="track.id" class="flex items-center gap-3 rounded-xl bg-slate-900 p-3">
+                                <article v-for="track in searchTracks" :key="track.id" class="flex items-center gap-3 rounded-xl bg-zinc-800 p-3">
                                     <img :src="track.album?.cover_medium || track.album?.cover" :alt="track.title" class="h-14 w-14 rounded-lg object-cover" />
                                     <div class="min-w-0">
-                                        <RouterLink v-if="track.artist?.id" :to="`/music/artists/${track.artist.id}`" @click="open = false" class="block truncate text-sm text-slate-400 hover:underline">{{ track.artist.name }}</RouterLink>
+                                        <RouterLink v-if="track.artist?.id" :to="`/music/artists/${track.artist.id}`" @click="open = false" class="block truncate text-sm text-zinc-400 hover:underline">{{ track.artist.name }}</RouterLink>
                                         <div class="truncate font-semibold">{{ track.title }}</div>
                                     </div>
                                     <button type="button" @click="toggleFavoriteTrack(track)" class="ml-auto p-2" :aria-label="favoriteTrackIds.has(String(track.id)) ? 'Удалить из избранного' : 'Добавить в избранное'">
@@ -278,14 +278,14 @@ onBeforeUnmount(() => {
                     </template>
                     <template v-else>
                         <section v-if="favoriteArtists.length">
-                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Избранные артисты</h2>
+                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Избранные артисты</h2>
                             <div class="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
                                 <article v-for="artist in localArtists" :key="artist.deezerId" class="relative min-w-0 text-center">
                                     <RouterLink :to="`/music/artists/${artist.deezerId}`" @click="open = false" class="block">
                                         <img :src="artist.pictureBig || artist.pictureMedium || artist.picture || ''" :alt="artist.name" class="aspect-square w-full rounded-full object-cover" />
                                         <div class="mt-3 truncate font-semibold">{{ artist.name }}</div>
                                     </RouterLink>
-                                    <button type="button" @click="toggleFavoriteArtist(artist)" class="absolute right-1 top-1 rounded-full bg-slate-950/80 p-2" aria-label="Удалить из избранного">
+                                    <button type="button" @click="toggleFavoriteArtist(artist)" class="absolute right-1 top-1 rounded-full bg-zinc-950/80 p-2" aria-label="Удалить из избранного">
                                         <Heart :class="heartClass(true)" class="size-5" />
                                     </button>
                                 </article>
@@ -296,15 +296,15 @@ onBeforeUnmount(() => {
 
                 <template v-else>
                     <section>
-                        <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+                        <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">
                             {{ normalizedQuery ? 'Результаты поиска' : 'Популярные треки' }}
                         </h2>
                         <div class="grid gap-3 sm:grid-cols-2">
-                            <article v-for="track in (normalizedQuery ? searchTracks : topTracks)" :key="track.id" class="flex items-center gap-3 rounded-xl bg-slate-900 p-3">
+                            <article v-for="track in (normalizedQuery ? searchTracks : topTracks)" :key="track.id" class="flex items-center gap-3 rounded-xl bg-zinc-800 p-3">
                                 <img :src="track.album?.cover_medium || track.album?.cover" :alt="track.title" class="h-14 w-14 rounded-lg object-cover" />
                                 <div class="min-w-0">
                                     <div class="truncate font-semibold">{{ track.title }}</div>
-                                    <div class="truncate text-sm text-slate-400">{{ track.artist?.name }}</div>
+                                    <div class="truncate text-sm text-zinc-400">{{ track.artist?.name }}</div>
                                 </div>
                                 <button type="button" @click="toggleFavoriteTrack(track)" class="ml-auto p-2" :aria-label="favoriteTrackIds.has(String(track.id)) ? 'Удалить из избранного' : 'Добавить в избранное'">
                                     <Heart :class="heartClass(favoriteTrackIds.has(String(track.id)))" class="size-5" />

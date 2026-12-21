@@ -7,8 +7,15 @@ Provide the shared page layout and navigation between the main application pages
 ## Current behavior
 
 - The application mounts one shared root component.
-- A persistent header links to Music on the left and shows a settings gear icon on the right that opens `/settings`.
-- `/` redirects to `/music`.
+- A fixed, centered, translucent header floats at the top of the viewport with
+  backdrop blur and rounded pill shape. It contains icon-and-text links:
+  Главная, Медиатека, and Настройки.
+- The header only spans its content width rather than the full viewport. Active
+  links use a solid amber background; inactive links hover with a soft amber
+  tint.
+- The application uses a zinc dark-gray background without shadows, with amber
+  as the accent color.
+- `/` renders the empty Home page.
 - Vue Router changes the page displayed below the header.
 - Routes are lazy-loaded.
 - The old Music Lab testing page and its header tab were removed.
@@ -17,7 +24,7 @@ Provide the shared page layout and navigation between the main application pages
 
 | URL | Page | UI behavior |
 | --- | --- | --- |
-| `/` | Redirect | Redirects to `/music` |
+| `/` | Home | Empty placeholder page |
 | `/music` | Music | Searches Deezer and manages artist/track favorites |
 | `/music/artists` | Favorite artists | Lists favorite artists |
 | `/music/tracks` | Favorite tracks | Lists favorite tracks with background download/analysis progress |
@@ -34,6 +41,8 @@ is added later.
 - Root component: `front/src/app/ui/App.vue`
 - Router: `front/src/app/providers/router/index.ts`
 - Header widget: `front/src/widgets/header/ui/Header.vue`
+- Home page: `front/src/pages/home/ui/Home.vue`
+- Global theme (zinc dark gray + amber): `front/src/app/styles/style.css`
 - Music page: `front/src/pages/music/ui/Music.vue`
 - Settings page and Data Table: `front/src/pages/settings/ui/Settings.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
 - Feature flag API helpers: `front/src/shared/lib/feature-flags.ts`
@@ -48,8 +57,11 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
 ## Validation
 
 - Run `npm run build` in `front/`.
-- Verify navigation to `/` redirects to `/music`.
+- Verify `/` renders the Home page.
+- Verify the header stays fixed, centered, content-width, and blurs content
+  scrolling underneath it.
 - Verify that page navigation does not require a full reload.
+- Verify the zinc gray background and amber accents across pages.
 - Click the header gear icon and verify `/settings` shows the feature flag Data Table with editable rows.
 
 ## Out of scope
