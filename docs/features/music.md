@@ -56,7 +56,7 @@ processing pipeline.
 - Add/remove tracks: `POST /music/favorites/tracks`, `DELETE /music/favorites/tracks/:deezerId`
 - Retry track processing: `POST /music/favorites/tracks/:deezerId/retry`
 - Prisma models: `FavoriteArtist`, `FavoriteTrack` (processing and analysis fields live on `FavoriteTrack`)
-- Background processing: `TrackProcessingService`, `MusicLibraryService`, Kafka topics, and the analyzer worker (see [track-processing.md](./track-processing.md))
+- Background processing: `TrackProcessingService`, `MusicLibraryService`, Kafka topics, and the Python analyzer (see [track-processing.md](./track-processing.md))
 
 ## API contract
 

@@ -10,7 +10,7 @@ Process favorite tracks in the background without blocking HTTP requests:
 4. Report download and analysis progress to the frontend over WebSockets.
 
 Kafka decouples each stage and provides a durable queue when load exceeds the
-number of downloader or analyzer workers.
+number of downloader or analyzer service instances.
 
 ## Current behavior
 
@@ -25,9 +25,9 @@ number of downloader or analyzer workers.
 - The NestJS API consumes download events, uploads the MP3 from the shared
   volume to S3 under `tracks/<deezerId>/<filename>`, updates `FavoriteTrack`,
   and publishes a job to `music.analysis.jobs`.
-- A separate analyzer worker process (`back/src/worker.ts`) consumes analysis
+- A separate Python analyzer service (`analyzer/app/main.py`) consumes analysis
   jobs with consumer group `music-lab-analyzer`, downloads the audio from S3,
-  runs the bundled MTG-Jamendo runtime, and publishes
+  runs the bundled MTG-Jamendo ONNX runtime, and publishes
   `music.analysis.progress`, `music.analysis.completed`, or
   `music.analysis.failed`.
 - Analysis results are stored directly on `FavoriteTrack` (`genres`,
@@ -49,7 +49,8 @@ number of downloader or analyzer workers.
 - The frontend shows per-track processing using the shadcn-vue `Trace` component:
   queue, download, analysis, and ready stages. Supplemental status descriptions
   are omitted; active download and analysis stages include progress in the stage
-  title. The number of processed and remaining tracks and retry action for failed
+  title. The active Trace stage is highlighted only through violet text and icon
+  color. The number of processed and remaining tracks and retry action for failed
   tracks are also shown.
 - On API startup, queued tracks are re-enqueued, downloaded tracks without
   analysis are sent to the analyzer, and stale `DOWNLOADING`/`ANALYZING` rows
@@ -74,14 +75,13 @@ number of downloader or analyzer workers.
 | `music.download.progress` | Downloader | NestJS API |
 | `music.download.completed` | Downloader | NestJS API |
 | `music.download.failed` | Downloader | NestJS API |
-| `music.analysis.jobs` | NestJS API | Analyzer worker |
-| `music.analysis.progress` | Analyzer worker | NestJS API |
-| `music.analysis.completed` | Analyzer worker | NestJS API |
-| `music.analysis.failed` | Analyzer worker | NestJS API |
+| `music.analysis.jobs` | NestJS API | Python analyzer |
+| `music.analysis.progress` | Python analyzer | NestJS API |
+| `music.analysis.completed` | Python analyzer | NestJS API |
+| `music.analysis.failed` | Python analyzer | NestJS API |
 
 Messages are keyed by `trackId` so events for one track stay ordered inside a
-partition. Downloader consumers commit manually after a job completes. The
-analyzer uses KafkaJS consumer groups, which commit after the handler resolves.
+partition. Python consumers commit manually after a handler completes.
 
 ## API contract
 
@@ -112,12 +112,10 @@ analyzer uses KafkaJS consumer groups, which commit after the handler resolves.
 - Favorite API and Deezer integration:
   `back/src/modules/music/music.service.ts`,
   `back/src/modules/music/music.controller.ts`
-- Analyzer worker entry point and consumer:
-  `back/src/worker.ts`,
-  `back/src/worker.module.ts`,
-  `back/src/modules/analysis/analysis-worker.service.ts`
-- Neural runtime:
-  `back/src/modules/analysis/runtimes/mtg-jamendo/mtg-jamendo-runtime.service.ts`
+- Python analyzer entry point and Kafka consumer:
+  `analyzer/app/main.py`
+- Bundled neural runtime graphs and metadata:
+  `analyzer/models/mtg-jamendo`
 - Downloader Kafka consumer and yt-dlp progress parser:
   `downloader/app/main.py`
 - Frontend progress UI and realtime composable:
@@ -154,15 +152,16 @@ Manual:
 
 ## Configuration
 
-- API and analyzer: `KAFKA_BROKERS` (default `localhost:9092`),
+- API: `KAFKA_BROKERS` (default `localhost:9092`),
   `KAFKA_ENABLED` (`false` disables Kafka, also disabled when `NODE_ENV=test`),
-  `MODELS_DIR` (default `./models`), `STALE_JOB_MS` (default `900000`).
+  `STALE_JOB_MS` (default `900000`).
 - Consumer groups: API consumers use `API_KAFKA_GROUP_ID` plus the topic name
   (default base `music-lab-api`, for example
   `music-lab-api-music.download.completed`); separate groups keep mixed-topic
-  subscriptions out of one Kafka consumer group. `ANALYZER_GROUP_ID` defaults to
-  `music-lab-analyzer`.
-- Analyzer concurrency per process: `ANALYSIS_CONCURRENCY` (default `1`).
+  subscriptions out of one Kafka consumer group. Python analyzer
+  `KAFKA_GROUP_ID` defaults to `music-lab-analyzer`.
+- Python analyzer concurrency: `ANALYSIS_CONCURRENCY` (default `1`);
+  `MODELS_DIR` defaults to `/app/models` in the analyzer image.
 - Downloader: `KAFKA_BROKERS`, `KAFKA_GROUP_ID` (default
   `music-lab-downloader`), `MAX_CONCURRENT_DOWNLOADS`, `DOWNLOADS_DIR`,
   `YTDLP_TIMEOUT_SECONDS`, `TEMP_MAX_AGE_SECONDS`.

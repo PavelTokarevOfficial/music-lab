@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Provide one-command local startup for the frontend, backend, analyzer worker,
+Provide one-command local startup for the frontend, backend, Python analyzer,
 PostgreSQL database, Kafka broker, Python downloader, and S3-compatible object
 storage via MinIO, plus a reusable Prisma setup.
 
 ## Current behavior
 
 - `docker compose up --build` builds and starts PostgreSQL, MinIO, Kafka
-  (Redpanda), a Kafka topic initializer, NestJS, the analyzer worker, the Python
+  (Redpanda), a Kafka topic initializer, NestJS, the Python analyzer, the Python
   downloader, and the Vite development frontend.
 - PostgreSQL and Kafka wait for health checks before dependent services start.
 - `kafka-init` creates the download/analysis topics before the backend,
@@ -20,20 +20,17 @@ storage via MinIO, plus a reusable Prisma setup.
 - The frontend source is bind-mounted into the Vite container; edits are applied
   with HMR without rebuilding the image. `node_modules` stays in a Docker
   volume, and Vite polls for changes so edits are detected through Docker mounts.
-- Backend and analyzer source directories are bind-mounted; their
-  `node_modules` also stays in a shared Docker volume.
+- Backend source is bind-mounted and its `node_modules` stays in a shared Docker
+  volume.
 - Vite proxies `/api` requests (removing the prefix) and Socket.IO websocket
   traffic to the backend container.
 - The frontend calls the backend through `/api` in Docker.
 - Development containers mount backend and frontend source directories.
 - The backend runs `npm run start:dev` with polling filesystem watchers and
   owns the development TypeScript build into `dist/`.
-- The analyzer runs `npm run start:worker:dev`, which watches `src/`, compiles
-  the worker into its own `dist-worker/` output with polling, and restarts
-  `dist-worker/worker.js`. It does not depend on the backend rebuild or touch
-  the shared `dist/` directory.
-- Backend Docker stages install system FFmpeg for audio decoding. The analysis
-  runtime prefers `ffmpeg-static` when present and falls back to `ffmpeg`.
+- The Python analyzer is built from `analyzer/`, runs as an independent Kafka
+  consumer, and installs system FFmpeg for audio decoding.
+- The MTG-Jamendo model directory is mounted read-only into the analyzer.
 - Local frontend development continues to use `VITE_API_URL` or
   `http://localhost:3000`.
 - The Python FastAPI `downloader` service runs yt-dlp and consumes Kafka
@@ -88,7 +85,6 @@ Backend environment variables:
 - `S3_SECRET_KEY`
 - `S3_BUCKET`
 - `KAFKA_BROKERS`
-- `MODELS_DIR`
 - `DOWNLOADS_DIR`
 - `DOWNLOADER_URL`
 
@@ -99,9 +95,8 @@ Analyzer environment variables:
 - `ANALYSIS_CONCURRENCY`
 - S3 settings
 
-The single MTG-Jamendo ONNX model and its Essentia metadata are bundled into the
-backend image from `back/models/mtg-jamendo`; they are not stored in a separate
-Docker volume.
+The MTG-Jamendo ONNX graphs and Essentia metadata are bundled in the Python
+analyzer image under `analyzer/models/mtg-jamendo`.
 
 ## Validation
 

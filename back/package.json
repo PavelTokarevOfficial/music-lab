@@ -18,8 +18,6 @@
     "prisma:studio": "prisma studio",
     "start": "nest start",
     "start:dev": "nodemon --legacy-watch --signal SIGTERM --watch src --ext ts --exec \"npm run build && node dist/main.js\"",
-    "start:worker": "node dist/worker.js",
-    "start:worker:dev": "nodemon --legacy-watch --signal SIGTERM --watch src --ext ts --exec \"tsc -p tsconfig.worker.json && node dist-worker/worker.js\"",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "lint": "oxlint --type-aware src/ test/",
@@ -37,9 +35,7 @@
     "@nestjs/platform-socket.io": "^12.6.3",
     "@nestjs/websockets": "^12.6.3",
     "@prisma/client": "^6.19.2",
-    "ffmpeg-static": "^5.3.0",
     "kafkajs": "^2.2.4",
-    "onnxruntime-node": "^1.31.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.4",
@@ -51,7 +47,6 @@
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
     "@types/express": "^5.0.0",
-    "@types/ffmpeg-static": "^3.0.3",
     "@types/node": "^24.0.0",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",
@@ -72,8 +67,6 @@
     "@prisma/engines": true,
     "prisma": true,
     "esbuild": true,
-    "fsevents@2.3.3": true,
-    "ffmpeg-static@5.3.0": true,
-    "onnxruntime-node@1.31.1": true
+    "fsevents@2.3.3": true
   }
 }

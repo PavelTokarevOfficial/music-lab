@@ -95,7 +95,10 @@ const topGenres = computed(() => (props.track.genres ?? []).slice(0, 5))
     <div class="mb-10">
         <Trace class="gap-1">
             <div v-for="stage in stages" :key="stage.title" class="min-w-0">
-                <TraceLine :status="traceStatus(stage.state)" class="w-full">
+                <TraceLine
+                    :status="traceStatus(stage.state)"
+                    :class="stage.state === 'active' ? 'w-full text-violet-400 [&_[data-slot=trace-icon]]:text-violet-400' : 'w-full'"
+                >
                     <TraceIcon>
                         <LoaderCircle v-if="stage.state === 'active'" :size="16" class="animate-spin" />
                         <component v-else :is="stage.icon" :size="16" />
