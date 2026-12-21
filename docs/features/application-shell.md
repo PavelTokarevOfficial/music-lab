@@ -24,7 +24,7 @@ Provide the shared page layout and navigation between the main application pages
 
 | URL | Page | UI behavior |
 | --- | --- | --- |
-| `/` | Home | Empty placeholder page |
+| `/` | Home | Global Deezer search button |
 | `/music` | Music | Searches Deezer and manages artist/track favorites |
 | `/music/artists` | Favorite artists | Lists favorite artists |
 | `/music/tracks` | Favorite tracks | Lists favorite tracks with background download/analysis progress |

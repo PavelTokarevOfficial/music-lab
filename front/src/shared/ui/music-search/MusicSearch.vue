@@ -1,25 +1,28 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Heart } from '@lucide/vue'
+import { Heart, Search, X } from '@lucide/vue'
 import { Input } from '@/shared/ui/input'
+
+const props = defineProps<{
+    scope: 'deezer' | 'library'
+}>()
 
 const emit = defineEmits<{
     (event: 'favoritesChanged', kind: 'artists' | 'tracks'): void
 }>()
 
-interface SearchArtist {
+interface DeezerArtist {
     id: number
     name: string
     picture_medium?: string
     picture_big?: string
     picture?: string
-    nb_fan?: number
 }
 
-interface SearchTrack {
+interface DeezerTrack {
     id: number
     title: string
-    artist?: { id?: number; name?: string; picture_medium?: string }
+    artist?: { id?: number; name?: string }
     album?: { title?: string; cover_medium?: string; cover?: string }
 }
 
@@ -35,147 +38,276 @@ interface FavoriteTrack {
     deezerId: string
     title: string
     artistName?: string | null
+    artistDeezerId?: string | null
     albumTitle?: string | null
     albumCoverMedium?: string | null
     albumCover?: string | null
 }
 
-const props = defineProps<{
-    mode?: 'general' | 'artist'
+interface ArtistItem {
+    id: string
+    name: string
+    image: string
+    favorite: boolean
+    raw: DeezerArtist | FavoriteArtist
+}
+
+interface TrackItem {
+    id: string
+    title: string
+    artistName: string
     artistId?: string
-}>()
+    image: string
+    favorite: boolean
+    raw: DeezerTrack | FavoriteTrack
+}
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 const open = ref(false)
 const query = ref('')
-const loading = ref(false)
+const searching = ref(false)
+const loadingFavorites = ref(false)
 const error = ref('')
-const searchArtists = ref<SearchArtist[]>([])
-const searchTracks = ref<SearchTrack[]>([])
+const deezerArtists = ref<DeezerArtist[]>([])
+const deezerTracks = ref<DeezerTrack[]>([])
 const favoriteArtists = ref<FavoriteArtist[]>([])
 const favoriteTracks = ref<FavoriteTrack[]>([])
-const topTracks = ref<SearchTrack[]>([])
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+let searchRequest = 0
 
-const favoriteArtistIds = computed(() => new Set(favoriteArtists.value.map((artist) => artist.deezerId)))
-const favoriteTrackIds = computed(() => new Set(favoriteTracks.value.map((track) => track.deezerId)))
+const title = computed(() =>
+    props.scope === 'deezer' ? 'Глобальный поиск' : 'Поиск по медиатеке',
+)
 
+const placeholder = computed(() =>
+    props.scope === 'deezer'
+        ? 'Исполнители и треки Deezer'
+        : 'Поиск в медиатеке',
+)
+
+const loading = computed(() => searching.value || loadingFavorites.value)
 const normalizedQuery = computed(() => query.value.trim().toLowerCase())
+const hasQuery = computed(() => normalizedQuery.value.length > 0)
 
-const localArtists = computed(() => {
+const favoriteArtistIds = computed(
+    () => new Set(favoriteArtists.value.map((artist) => artist.deezerId)),
+)
+const favoriteTrackIds = computed(
+    () => new Set(favoriteTracks.value.map((track) => track.deezerId)),
+)
+
+const libraryArtists = computed(() => {
     if (!normalizedQuery.value) return favoriteArtists.value
-    return favoriteArtists.value.filter((artist) => artist.name.toLowerCase().includes(normalizedQuery.value))
-})
-
-const localTracks = computed(() => {
-    if (!normalizedQuery.value) return favoriteTracks.value
-    return favoriteTracks.value.filter((track) =>
-        [track.title, track.artistName, track.albumTitle].some((value) => value?.toLowerCase().includes(normalizedQuery.value)),
+    return favoriteArtists.value.filter((artist) =>
+        artist.name.toLowerCase().includes(normalizedQuery.value),
     )
 })
 
-async function loadFavorites() {
-    const response = await fetch(`${apiUrl}/music/favorites`)
-    if (!response.ok) return
-    const result = (await response.json()) as { artists: FavoriteArtist[]; tracks: FavoriteTrack[] }
-    favoriteArtists.value = result.artists
-    favoriteTracks.value = result.tracks
+const libraryTracks = computed(() => {
+    if (!normalizedQuery.value) return favoriteTracks.value
+    return favoriteTracks.value.filter((track) =>
+        [track.title, track.artistName, track.albumTitle].some((value) =>
+            value?.toLowerCase().includes(normalizedQuery.value),
+        ),
+    )
+})
+
+const artists = computed<ArtistItem[]>(() => {
+    if (props.scope === 'deezer') {
+        return deezerArtists.value.map((artist) => ({
+            id: String(artist.id),
+            name: artist.name,
+            image:
+                artist.picture_big ||
+                artist.picture_medium ||
+                artist.picture ||
+                '',
+            favorite: favoriteArtistIds.value.has(String(artist.id)),
+            raw: artist,
+        }))
+    }
+    return libraryArtists.value.map((artist) => ({
+        id: artist.deezerId,
+        name: artist.name,
+        image:
+            artist.pictureBig ||
+            artist.pictureMedium ||
+            artist.picture ||
+            '',
+        favorite: true,
+        raw: artist,
+    }))
+})
+
+const tracks = computed<TrackItem[]>(() => {
+    if (props.scope === 'deezer') {
+        return deezerTracks.value.map((track) => ({
+            id: String(track.id),
+            title: track.title,
+            artistName: track.artist?.name ?? '',
+            artistId:
+                track.artist?.id != null
+                    ? String(track.artist.id)
+                    : undefined,
+            image:
+                track.album?.cover_medium ||
+                track.album?.cover ||
+                '',
+            favorite: favoriteTrackIds.value.has(String(track.id)),
+            raw: track,
+        }))
+    }
+    return libraryTracks.value.map((track) => ({
+        id: track.deezerId,
+        title: track.title,
+        artistName: track.artistName ?? '',
+        artistId: track.artistDeezerId
+            ? String(track.artistDeezerId)
+            : undefined,
+        image:
+            track.albumCoverMedium ||
+            track.albumCover ||
+            '',
+        favorite: true,
+        raw: track,
+    }))
+})
+
+function heartClass(isFavorite: boolean): string {
+    return isFavorite
+        ? 'fill-amber-500 text-amber-500'
+        : 'text-zinc-300'
 }
 
-async function loadTopTracks() {
-    if (!props.artistId) return
-    const response = await fetch(`${apiUrl}/music/artists/${encodeURIComponent(props.artistId)}`)
-    if (!response.ok) return
-    const result = (await response.json()) as { topTracks?: SearchTrack[] }
-    topTracks.value = result.topTracks ?? []
+async function loadFavorites() {
+    loadingFavorites.value = true
+    try {
+        const response = await fetch(`${apiUrl}/music/favorites`)
+        if (!response.ok) throw new Error('Не удалось загрузить медиатеку')
+        const result = (await response.json()) as {
+            artists?: FavoriteArtist[]
+            tracks?: FavoriteTrack[]
+        }
+        favoriteArtists.value = result.artists ?? []
+        favoriteTracks.value = result.tracks ?? []
+    } catch (reason) {
+        error.value =
+            reason instanceof Error ? reason.message : 'Ошибка загрузки'
+    } finally {
+        loadingFavorites.value = false
+    }
 }
 
 async function runSearch() {
+    if (props.scope !== 'deezer') return
     const value = query.value.trim()
+    const request = ++searchRequest
     if (!value) {
-        searchArtists.value = []
-        searchTracks.value = []
+        deezerArtists.value = []
+        deezerTracks.value = []
+        searching.value = false
         return
     }
-    loading.value = true
+    searching.value = true
     error.value = ''
     try {
-        const response = await fetch(`${apiUrl}/music/search?q=${encodeURIComponent(value)}`)
+        const response = await fetch(
+            `${apiUrl}/music/search?q=${encodeURIComponent(value)}`,
+        )
         if (!response.ok) throw new Error('Не удалось выполнить поиск')
-        const result = (await response.json()) as { artists: SearchArtist[]; tracks: SearchTrack[] }
-        searchArtists.value = result.artists
-        searchTracks.value = result.tracks
+        const result = (await response.json()) as {
+            artists?: DeezerArtist[]
+            tracks?: DeezerTrack[]
+        }
+        if (request !== searchRequest) return
+        deezerArtists.value = result.artists ?? []
+        deezerTracks.value = result.tracks ?? []
     } catch (reason) {
+        if (request !== searchRequest) return
         error.value = reason instanceof Error ? reason.message : 'Ошибка поиска'
     } finally {
-        loading.value = false
+        if (request === searchRequest) searching.value = false
     }
 }
 
 function scheduleSearch() {
     if (searchTimer) clearTimeout(searchTimer)
+    if (props.scope !== 'deezer') return
     searchTimer = setTimeout(runSearch, 300)
 }
 
-async function toggleFavoriteArtist(artist: SearchArtist | FavoriteArtist) {
+function onQueryInput(value: string | number) {
+    query.value = String(value)
+    if (props.scope === 'deezer') scheduleSearch()
+}
+
+async function toggleFavoriteArtist(artist: DeezerArtist | FavoriteArtist) {
     const isFavoriteArtist = 'deezerId' in artist
     const id = isFavoriteArtist ? artist.deezerId : String(artist.id)
     if (isFavoriteArtist && !favoriteArtistIds.value.has(id)) return
     const isFavorite = favoriteArtistIds.value.has(id)
-    const response = await fetch(`${apiUrl}/music/favorites/artists${isFavorite ? `/${id}` : ''}`, {
-        method: isFavorite ? 'DELETE' : 'POST',
-        headers: isFavorite ? undefined : { 'Content-Type': 'application/json' },
-        body: isFavorite ? undefined : JSON.stringify(artist),
-    })
-    if (response.ok) {
-        await loadFavorites()
-        emit('favoritesChanged', 'artists')
-    }
+    const response = await fetch(
+        `${apiUrl}/music/favorites/artists${isFavorite ? `/${id}` : ''}`,
+        {
+            method: isFavorite ? 'DELETE' : 'POST',
+            headers: isFavorite
+                ? undefined
+                : { 'Content-Type': 'application/json' },
+            body: isFavorite ? undefined : JSON.stringify(artist),
+        },
+    )
+    if (!response.ok) return
+    error.value = ''
+    await loadFavorites()
+    emit('favoritesChanged', 'artists')
 }
 
-async function toggleFavoriteTrack(track: SearchTrack | FavoriteTrack) {
+async function toggleFavoriteTrack(track: DeezerTrack | FavoriteTrack) {
     const isFavoriteTrack = 'deezerId' in track
     const id = isFavoriteTrack ? track.deezerId : String(track.id)
     if (isFavoriteTrack && !favoriteTrackIds.value.has(id)) return
     const isFavorite = favoriteTrackIds.value.has(id)
-    const response = await fetch(`${apiUrl}/music/favorites/tracks${isFavorite ? `/${id}` : ''}`, {
-        method: isFavorite ? 'DELETE' : 'POST',
-        headers: isFavorite ? undefined : { 'Content-Type': 'application/json' },
-        body: isFavorite ? undefined : JSON.stringify(track),
-    })
-    if (response.ok) {
-        await loadFavorites()
-        emit('favoritesChanged', 'tracks')
-    }
+    const response = await fetch(
+        `${apiUrl}/music/favorites/tracks${isFavorite ? `/${id}` : ''}`,
+        {
+            method: isFavorite ? 'DELETE' : 'POST',
+            headers: isFavorite
+                ? undefined
+                : { 'Content-Type': 'application/json' },
+            body: isFavorite ? undefined : JSON.stringify(track),
+        },
+    )
+    if (!response.ok) return
+    error.value = ''
+    await loadFavorites()
+    emit('favoritesChanged', 'tracks')
 }
-
-function heartClass(isFavorite: boolean) {
-    return isFavorite ? 'fill-amber-500 text-amber-500' : 'text-zinc-300'
-}
-
-watch(open, (isOpen) => {
-    document.body.style.overflow = isOpen ? 'hidden' : ''
-    if (isOpen) {
-        void loadFavorites()
-        if (props.mode === 'artist') void loadTopTracks()
-        void nextTick(() => {
-            document.querySelector<HTMLInputElement>('input[data-music-search-input]')?.focus()
-        })
-    }
-})
 
 function closeOnEscape(event: KeyboardEvent) {
     if (event.key === 'Escape') open.value = false
 }
 
+watch(open, (isOpen) => {
+    document.body.style.overflow = isOpen ? 'hidden' : ''
+    if (!isOpen) return
+    error.value = ''
+    void loadFavorites()
+    if (props.scope === 'deezer' && query.value.trim()) void runSearch()
+    void nextTick(() => {
+        document
+            .querySelector<HTMLInputElement>('input[data-music-search-input]')
+            ?.focus()
+    })
+})
+
 onMounted(() => {
     window.addEventListener('keydown', closeOnEscape)
     void loadFavorites()
-    if (props.mode === 'artist') void loadTopTracks()
 })
 
 onBeforeUnmount(() => {
     window.removeEventListener('keydown', closeOnEscape)
+    if (searchTimer) clearTimeout(searchTimer)
     document.body.style.overflow = ''
 })
 </script>
@@ -185,134 +317,217 @@ onBeforeUnmount(() => {
         <button
             type="button"
             @click="open = true"
-            class="flex h-12 w-full items-center rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-left text-zinc-400 transition hover:border-amber-500"
+            class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-300 transition-colors duration-300 ease-out hover:bg-amber-400/15 hover:text-amber-300"
         >
-            Поиск исполнителей и треков
+            <Search :size="18" />
+            <span>Поиск</span>
         </button>
 
         <Teleport to="body">
-            <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto bg-zinc-950/70 backdrop-blur-xl" @mousedown.self="open = false">
-                <div class="mx-auto min-h-full w-full max-w-6xl px-4 py-8 sm:px-6">
-                    <div class="sticky top-0 z-10 -mx-4 px-4 py-3 sm:-mx-6 sm:px-6">
+            <div
+                v-if="open"
+                class="fixed inset-0 z-50 overflow-y-auto bg-zinc-950/70 backdrop-blur-xl"
+                @mousedown.self="open = false"
+            >
+                <div class="mx-auto min-h-full w-full max-w-4xl px-4 py-8 sm:px-6">
+                    <div class="sticky top-0 z-10 -mx-4 px-4 pb-3 pt-2 sm:-mx-6 sm:px-6">
+                        <h2
+                            class="mb-10 text-3xl font-bold leading-none text-zinc-100"
+                        >
+                            {{ title }}
+                        </h2>
                         <div class="relative">
+                            <Search
+                                :size="18"
+                                class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+                            />
                             <Input
                                 :model-value="query"
-                                @update:model-value="(value) => { query = String(value); scheduleSearch() }"
+                                @update:model-value="onQueryInput"
                                 type="search"
                                 data-music-search-input
                                 autofocus
-                                placeholder="Поиск исполнителей и треков"
-                                class="h-14 border-zinc-600/80 bg-zinc-950/70 pr-12 text-lg backdrop-blur-md [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+                                :placeholder="placeholder"
+                                class="h-12 border-zinc-700 bg-zinc-900/60 pl-10 pr-12 text-base text-zinc-100 backdrop-blur-md placeholder:text-zinc-500 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
                             />
-                            <button type="button" @click="open = false" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-2 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="Закрыть поиск">×</button>
+                            <button
+                                type="button"
+                                @click="open = false"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
+                                aria-label="Закрыть поиск"
+                            >
+                                <X :size="18" />
+                            </button>
                         </div>
                     </div>
 
                     <div class="space-y-8 py-6">
-                <p v-if="loading" class="text-zinc-400">Поиск…</p>
-                <p v-if="error" class="rounded-xl bg-red-950 px-4 py-3 text-red-200">{{ error }}</p>
+                        <p v-if="loading" class="text-zinc-400">
+                            {{ searching ? 'Поиск…' : 'Загрузка…' }}
+                        </p>
+                        <p
+                            v-if="error"
+                            class="rounded-xl bg-red-950 px-4 py-3 text-red-200"
+                        >
+                            {{ error }}
+                        </p>
+                        <p
+                            v-if="
+                                !loading &&
+                                !error &&
+                                scope === 'deezer' &&
+                                !hasQuery
+                            "
+                            class="text-zinc-400"
+                        >
+                            Введите запрос, чтобы найти исполнителей и треки.
+                        </p>
+                        <p
+                            v-if="
+                                !loading &&
+                                !error &&
+                                scope === 'library' &&
+                                !artists.length &&
+                                !tracks.length
+                            "
+                            class="text-zinc-400"
+                        >
+                            {{
+                                hasQuery
+                                    ? 'Ничего не найдено.'
+                                    : 'В медиатеке пока ничего нет.'
+                            }}
+                        </p>
 
-                <template v-if="mode !== 'artist'">
-                    <template v-if="normalizedQuery">
-                        <section v-if="localArtists.length">
-                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Артисты в нашей базе</h2>
-                            <div class="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
-                                <article v-for="artist in localArtists" :key="artist.deezerId" class="relative min-w-0 text-center">
-                                    <RouterLink :to="`/music/artists/${artist.deezerId}`" @click="open = false" class="block">
-                                        <img :src="artist.pictureBig || artist.pictureMedium || artist.picture || ''" :alt="artist.name" class="aspect-square w-full rounded-full object-cover" />
-                                        <div class="mt-3 truncate font-semibold">{{ artist.name }}</div>
-                                    </RouterLink>
-                                    <button type="button" @click="toggleFavoriteArtist(artist)" class="absolute right-1 top-1 rounded-full bg-zinc-950/80 p-2" :aria-label="favoriteArtistIds.has(artist.deezerId) ? 'Удалить из избранного' : 'Добавить в избранное'">
-                                        <Heart :class="heartClass(favoriteArtistIds.has(artist.deezerId))" class="size-5" />
-                                    </button>
-                                </article>
-                            </div>
-                        </section>
-                        <section v-if="searchArtists.length">
-                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Исполнители из Deezer</h2>
-                            <div class="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
-                                <article v-for="artist in searchArtists" :key="artist.id" class="relative min-w-0 text-center">
-                                    <RouterLink :to="`/music/artists/${artist.id}`" @click="open = false" class="block">
-                                        <img :src="artist.picture_big || artist.picture_medium || artist.picture" :alt="artist.name" class="aspect-square w-full rounded-full object-cover" />
-                                        <div class="mt-3 truncate font-semibold">{{ artist.name }}</div>
-                                    </RouterLink>
-                                    <button type="button" @click="toggleFavoriteArtist(artist)" class="absolute right-1 top-1 rounded-full bg-zinc-950/80 p-2" :aria-label="favoriteArtistIds.has(String(artist.id)) ? 'Удалить из избранного' : 'Добавить в избранное'">
-                                        <Heart :class="heartClass(favoriteArtistIds.has(String(artist.id)))" class="size-5" />
-                                    </button>
-                                </article>
-                            </div>
-                        </section>
-
-                        <section>
-                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Треки в нашей базе</h2>
-                            <p v-if="!localTracks.length" class="text-sm text-zinc-500">Совпадений нет</p>
-                            <div v-else class="grid gap-3 sm:grid-cols-2">
-                                <article v-for="track in localTracks" :key="track.deezerId" class="flex items-center gap-3 rounded-xl bg-zinc-800 p-3">
-                                    <img :src="track.albumCoverMedium || track.albumCover || ''" :alt="track.title" class="h-14 w-14 rounded-lg object-cover" />
-                                    <div class="min-w-0">
-                                        <div class="truncate font-semibold">{{ track.title }}</div>
-                                        <div class="truncate text-sm text-zinc-400">{{ track.artistName }}</div>
-                                    </div>
-                                    <button type="button" @click="toggleFavoriteTrack(track)" class="ml-auto p-2" :aria-label="'Удалить из избранного'">
-                                        <Heart :class="heartClass(true)" class="size-5" />
-                                    </button>
-                                </article>
-                            </div>
-                        </section>
-
-                        <section v-if="searchTracks.length">
-                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Треки из Deezer</h2>
-                            <div class="grid gap-3 sm:grid-cols-2">
-                                <article v-for="track in searchTracks" :key="track.id" class="flex items-center gap-3 rounded-xl bg-zinc-800 p-3">
-                                    <img :src="track.album?.cover_medium || track.album?.cover" :alt="track.title" class="h-14 w-14 rounded-lg object-cover" />
-                                    <div class="min-w-0">
-                                        <RouterLink v-if="track.artist?.id" :to="`/music/artists/${track.artist.id}`" @click="open = false" class="block truncate text-sm text-zinc-400 hover:underline">{{ track.artist.name }}</RouterLink>
-                                        <div class="truncate font-semibold">{{ track.title }}</div>
-                                    </div>
-                                    <button type="button" @click="toggleFavoriteTrack(track)" class="ml-auto p-2" :aria-label="favoriteTrackIds.has(String(track.id)) ? 'Удалить из избранного' : 'Добавить в избранное'">
-                                        <Heart :class="heartClass(favoriteTrackIds.has(String(track.id)))" class="size-5" />
-                                    </button>
-                                </article>
-                            </div>
-                        </section>
-                    </template>
-                    <template v-else>
-                        <section v-if="favoriteArtists.length">
-                            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Избранные артисты</h2>
-                            <div class="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
-                                <article v-for="artist in localArtists" :key="artist.deezerId" class="relative min-w-0 text-center">
-                                    <RouterLink :to="`/music/artists/${artist.deezerId}`" @click="open = false" class="block">
-                                        <img :src="artist.pictureBig || artist.pictureMedium || artist.picture || ''" :alt="artist.name" class="aspect-square w-full rounded-full object-cover" />
-                                        <div class="mt-3 truncate font-semibold">{{ artist.name }}</div>
-                                    </RouterLink>
-                                    <button type="button" @click="toggleFavoriteArtist(artist)" class="absolute right-1 top-1 rounded-full bg-zinc-950/80 p-2" aria-label="Удалить из избранного">
-                                        <Heart :class="heartClass(true)" class="size-5" />
-                                    </button>
-                                </article>
-                            </div>
-                        </section>
-                    </template>
-                </template>
-
-                <template v-else>
-                    <section>
-                        <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">
-                            {{ normalizedQuery ? 'Результаты поиска' : 'Популярные треки' }}
-                        </h2>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <article v-for="track in (normalizedQuery ? searchTracks : topTracks)" :key="track.id" class="flex items-center gap-3 rounded-xl bg-zinc-800 p-3">
-                                <img :src="track.album?.cover_medium || track.album?.cover" :alt="track.title" class="h-14 w-14 rounded-lg object-cover" />
-                                <div class="min-w-0">
-                                    <div class="truncate font-semibold">{{ track.title }}</div>
-                                    <div class="truncate text-sm text-zinc-400">{{ track.artist?.name }}</div>
+                        <template
+                            v-if="
+                                !loading &&
+                                !(scope === 'deezer' && !hasQuery)
+                            "
+                        >
+                            <section v-if="artists.length">
+                                <h2
+                                    class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400"
+                                >
+                                    Артисты
+                                </h2>
+                                <div
+                                    class="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5"
+                                >
+                                    <article
+                                        v-for="artist in artists"
+                                        :key="artist.id"
+                                        class="relative min-w-0 text-center"
+                                    >
+                                        <RouterLink
+                                            :to="`/music/artists/${artist.id}`"
+                                            @click="open = false"
+                                            class="block"
+                                        >
+                                            <img
+                                                :src="artist.image"
+                                                :alt="artist.name"
+                                                class="aspect-square w-full rounded-full object-cover"
+                                            />
+                                            <div class="mt-3 truncate font-semibold">
+                                                {{ artist.name }}
+                                            </div>
+                                        </RouterLink>
+                                        <button
+                                            type="button"
+                                            @click="
+                                                toggleFavoriteArtist(artist.raw)
+                                            "
+                                            class="absolute right-1 top-1 rounded-full bg-zinc-950/80 p-2 transition-colors hover:bg-zinc-950"
+                                            :aria-label="
+                                                artist.favorite
+                                                    ? 'Удалить из избранного'
+                                                    : 'Добавить в избранное'
+                                            "
+                                        >
+                                            <Heart
+                                                :class="
+                                                    heartClass(artist.favorite)
+                                                "
+                                                class="size-5"
+                                            />
+                                        </button>
+                                    </article>
                                 </div>
-                                <button type="button" @click="toggleFavoriteTrack(track)" class="ml-auto p-2" :aria-label="favoriteTrackIds.has(String(track.id)) ? 'Удалить из избранного' : 'Добавить в избранное'">
-                                    <Heart :class="heartClass(favoriteTrackIds.has(String(track.id)))" class="size-5" />
-                                </button>
-                            </article>
-                        </div>
-                    </section>
-                </template>
+                            </section>
+
+                            <section v-if="tracks.length">
+                                <h2
+                                    class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400"
+                                >
+                                    Треки
+                                </h2>
+                                <div class="flex flex-col gap-2">
+                                    <article
+                                        v-for="track in tracks"
+                                        :key="track.id"
+                                        class="flex items-center gap-3 rounded-xl bg-zinc-800 p-3"
+                                    >
+                                        <img
+                                            :src="track.image"
+                                            :alt="track.title"
+                                            class="h-14 w-14 shrink-0 rounded-lg object-cover"
+                                        />
+                                        <div class="min-w-0 flex-1">
+                                            <div class="truncate font-semibold">
+                                                {{ track.title }}
+                                            </div>
+                                            <RouterLink
+                                                v-if="track.artistId"
+                                                :to="`/music/artists/${track.artistId}`"
+                                                @click="open = false"
+                                                class="block truncate text-sm text-zinc-400 hover:underline"
+                                            >
+                                                {{ track.artistName }}
+                                            </RouterLink>
+                                            <div
+                                                v-else
+                                                class="truncate text-sm text-zinc-400"
+                                            >
+                                                {{ track.artistName }}
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            @click="
+                                                toggleFavoriteTrack(track.raw)
+                                            "
+                                            class="shrink-0 rounded-full p-2 transition-colors hover:bg-zinc-700"
+                                            :aria-label="
+                                                track.favorite
+                                                    ? 'Удалить из избранного'
+                                                    : 'Добавить в избранное'
+                                            "
+                                        >
+                                            <Heart
+                                                :class="
+                                                    heartClass(track.favorite)
+                                                "
+                                                class="size-5"
+                                            />
+                                        </button>
+                                    </article>
+                                </div>
+                            </section>
+
+                            <p
+                                v-if="
+                                    scope === 'deezer' &&
+                                    hasQuery &&
+                                    !searching &&
+                                    !artists.length &&
+                                    !tracks.length
+                                "
+                                class="text-zinc-400"
+                            >
+                                Ничего не найдено.
+                            </p>
+                        </template>
                     </div>
                 </div>
             </div>

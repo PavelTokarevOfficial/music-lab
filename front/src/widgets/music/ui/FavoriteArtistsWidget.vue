@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { MusicSearch } from '@/shared/ui/music-search'
 
 interface FavoriteArtist {
     deezerId: string
@@ -37,9 +36,6 @@ onMounted(async () => {
 
 <template>
     <section>
-        <div class="mb-6">
-            <MusicSearch mode="general" @favorites-changed="(kind) => kind === 'artists' && load()" />
-        </div>
         <p v-if="error" class="mb-4 rounded-xl bg-red-950 px-4 py-3 text-red-200">{{ error }}</p>
         <p v-if="!artists.length && !error" class="rounded-xl bg-zinc-800 p-5 text-zinc-400">Нет избранных артистов.</p>
         <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -8,7 +8,7 @@ the behavior and contract across both sides.
 
 | Feature | Status | Frontend | Backend |
 | --- | --- | --- | --- |
-| [Application shell and navigation](./application-shell.md) | Implemented | Vue Router, fixed floating glass header with icon links, empty `/` Home page, zinc gray + amber theme | N/A |
+| [Application shell and navigation](./application-shell.md) | Implemented | Vue Router, fixed floating glass header with icon links, `/` Home page, zinc gray + amber theme | N/A |
 | [Docker Compose and Prisma](./docker-prisma.md) | Implemented | Nginx and Docker service | Prisma, PostgreSQL, Kafka, S3/MinIO, Python genre-analysis service |
 | [MTG-Jamendo Genre audio analysis](./model-analysis.md) | Implemented | Analysis progress/results shown on favorite tracks | Bundled Essentia ONNX models, Python Kafka analyzer |
 | [Music search and favorites](./music.md) | Implemented | `/music` unified Deezer search and favorites | Deezer proxy, PostgreSQL favorites, background processing |

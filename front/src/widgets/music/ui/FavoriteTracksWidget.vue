@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { MusicSearch } from '@/shared/ui/music-search'
 import {
     useMusicRealtime,
     type FavoriteTrackProgress,
@@ -100,9 +99,6 @@ onMounted(async () => {
 
 <template>
     <section>
-        <div class="mb-6">
-            <MusicSearch mode="general" @favorites-changed="(kind) => kind === 'tracks' && load()" />
-        </div>
         <p v-if="error" class="mb-4 rounded-xl bg-red-950 px-4 py-3 text-red-200">{{ error }}</p>
         <div
             v-if="tracks.length"

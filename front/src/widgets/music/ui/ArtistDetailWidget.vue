@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { MusicSearch } from '@/shared/ui/music-search'
 import {
     useMusicRealtime,
     type FavoriteTrackProgress,
@@ -60,19 +59,12 @@ async function load() {
 
 onMounted(load)
 watch(() => route.params.id, load)
-
-function onFavoritesChanged(kind: 'artists' | 'tracks') {
-    if (kind === 'tracks') void load()
-}
 </script>
 
 <template>
     <main class="min-h-screen bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100">
         <div class="mx-auto max-w-5xl">
             <RouterLink to="/music" class="text-sm text-amber-400 hover:underline">← Назад к музыке</RouterLink>
-            <div v-if="artist" class="mt-5">
-                <MusicSearch mode="artist" :artist-id="String(route.params.id)" @favorites-changed="onFavoritesChanged" />
-            </div>
             <p v-if="loading" class="mt-8 text-zinc-400">Загрузка…</p>
             <p v-if="error" class="mt-8 rounded-xl bg-red-950 px-4 py-3 text-red-200">{{ error }}</p>
             <template v-if="artist">

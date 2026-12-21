@@ -8,19 +8,20 @@ processing pipeline.
 
 ## Current behavior
 
-- `/music` contains a unified search field for artists and tracks.
+- `/music` (Медиатека) contains a search button that opens a local media-library search overlay; the same button opens global Deezer search on `/`.
 - `/music/artists` and `/music/tracks` are nested favorite-list routes.
 - `/music/artists/:id` is the nested artist detail route.
-- `/` renders the Home placeholder page (see [application-shell.md](./application-shell.md)).
+- `/` renders the Home page with the global search button (see [application-shell.md](./application-shell.md)).
 - Search requests are proxied through the backend to Deezer.
 - Shared music search is implemented in `front/src/shared/ui/music-search` as a custom full-page overlay rather than a shadcn-vue Dialog; the overlay blurs the underlying page while the search body has no modal/card background.
-- Artist results use large images with names below, without artist-card backgrounds.
-- The overlay search input is translucent and blurred for readable sticky scrolling; native search cancel controls are hidden and only the close control is shown.
+- The closed search control is a compact button with a search icon and label, not an input.
+- The open overlay shows a title above the input: `Глобальный поиск` on Home or `Поиск по медиатеке` in Медиатека. The title and input stay sticky while scrolling.
+- `scope="deezer"` (Home) searches only Deezer through `GET /music/search?q=` and shows Deezer artists and tracks.
+- `scope="library"` (Медиатека) searches only local favorite artists and tracks from `GET /music/favorites`; with an empty query it lists the whole media library.
+- Artist-mode search for a single artist was removed; artist detail pages only display saved tracks.
+- Results render artists first as a grid of large round avatars with names below, then tracks below in a single-column list.
 - Search artist and track results include heart controls for adding/removing favorites.
-- Opening search focuses its input. Favorite changes emit `favoritesChanged`, and favorite list pages reload their data in response.
-- Artist detail pages subscribe to `favoritesChanged('tracks')` and reload their saved track list.
-- On `/music/artists`, results distinguish favorite/database artists and tracks from Deezer search results.
-- On `/music/artists/:id`, the search surface initially shows Deezer popular tracks for that artist and replaces them with track search results while typing.
+- Opening search focuses its input. Favorite changes emit `favoritesChanged`; the Медиатека page remounts the active tab content to reload its data.
 - Search results show available cover or artist images and primary metadata.
 - Users can add/remove artists and tracks from favorites.
 - Favorites are loaded from PostgreSQL when the page opens.
