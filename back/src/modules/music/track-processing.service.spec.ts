@@ -9,6 +9,7 @@ function createHarness() {
       findUnique: vi.fn(),
       findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const s3 = { upload: vi.fn(), delete: vi.fn(), publicUrl: vi.fn() };
@@ -135,6 +136,8 @@ describe('TrackProcessingService', () => {
       status: 'ANALYZING',
       analysisProgress: 10,
       analysisStage: 'Decoding audio',
+      genres: null,
+      analysisPayload: null,
     });
     prisma.favoriteTrack.update.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
       Promise.resolve({
@@ -151,9 +154,9 @@ describe('TrackProcessingService', () => {
       stage: 'Running inference',
     });
 
-    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+    expect(prisma.favoriteTrack.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'track-1' },
+        where: expect.objectContaining({ id: 'track-1' }),
         data: expect.objectContaining({
           status: 'ANALYZING',
           analysisProgress: 50,
@@ -177,8 +180,6 @@ describe('TrackProcessingService', () => {
       genres: [{ genre: 'Rock', probability: 0.9 }],
       payload: { genres: [{ genre: 'Rock', probability: 0.9 }] },
       processingTimeMs: 1234,
-      modelName: 'MTG-Jamendo Genre',
-      modelVersion: '1',
     });
 
     expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
@@ -188,7 +189,6 @@ describe('TrackProcessingService', () => {
           status: 'COMPLETED',
           analysisProgress: 100,
           processingTimeMs: 1234,
-          modelName: 'MTG-Jamendo Genre',
         }),
       }),
     );

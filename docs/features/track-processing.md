@@ -31,7 +31,7 @@ number of downloader or analyzer service instances.
   `music.analysis.progress`, `music.analysis.completed`, or
   `music.analysis.failed`.
 - Analysis results are stored directly on `FavoriteTrack` (`genres`,
-  `analysisPayload`, `processingTimeMs`, `modelName`, `modelVersion`). The old
+  `analysisPayload`, `processingTimeMs`). The old
   `AnalysisResult`, `AnalysisJob`, and `StoredFile` tables were removed.
 - The API broadcasts `music-updated` (full favorites snapshot with queue stats)
   and `track-progress` (single track progress) over the Socket.IO namespace

@@ -66,8 +66,6 @@ export interface AnalysisCompleted {
   genres: GenreProbability[];
   payload: unknown;
   processingTimeMs: number;
-  modelName: string;
-  modelVersion: string;
 }
 
 export interface AnalysisFailed {

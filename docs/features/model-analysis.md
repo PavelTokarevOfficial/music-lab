@@ -22,9 +22,8 @@ page, model catalog, model selector, and standalone analysis API were removed.
   published to `music.analysis.failed`.
 - Results contain the top 15 official class labels and their independent
   sigmoid scores. Scores are not normalized with softmax.
-- The NestJS API consumes analysis events and stores `genres`, `analysisPayload`,
-  `processingTimeMs`, `modelName`, and `modelVersion` directly on
-  `FavoriteTrack`.
+- The NestJS API consumes analysis events and stores `genres`, `analysisPayload`
+  and `processingTimeMs` directly on `FavoriteTrack`.
 - Progress and results are broadcast to the frontend over `/updates` as
   `track-progress` and `music-updated`.
 - ONNX graph files and official metadata are bundled in the Python analyzer
@@ -38,7 +37,7 @@ Kafka event contract described in
 
 - `music.analysis.jobs`: `{ trackId, deezerId, s3Key, duration }`.
 - `music.analysis.progress`: `{ trackId, deezerId, percent, stage }`.
-- `music.analysis.completed`: `{ trackId, deezerId, genres, payload, processingTimeMs, modelName, modelVersion }`.
+- `music.analysis.completed`: `{ trackId, deezerId, genres, payload, processingTimeMs }`.
 - `music.analysis.failed`: `{ trackId, deezerId, error }`.
 
 Result fields persisted on `FavoriteTrack`:
@@ -46,7 +45,6 @@ Result fields persisted on `FavoriteTrack`:
 - `genres` — ranked `{genre, probability}` entries.
 - `analysisPayload` — generic model payload JSON.
 - `processingTimeMs` — elapsed inference time in milliseconds.
-- `modelName` and `modelVersion`.
 - `analysisProgress`, `analysisStage`, and `analysisError` for progress/error UI.
 
 ## Implementation

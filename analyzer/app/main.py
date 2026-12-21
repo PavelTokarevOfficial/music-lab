@@ -358,8 +358,6 @@ class KafkaRuntime:
                     "genres": genres,
                     "payload": payload,
                     "processingTimeMs": int((time.monotonic() - started_at) * 1000),
-                    "modelName": "MTG-Jamendo Genre",
-                    "modelVersion": "1",
                 },
             )
         except Exception as error:

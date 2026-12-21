@@ -79,7 +79,7 @@ remove the favorite record.
 
 Each public track includes `status`, `downloadProgress`, `downloadError`,
 `analysisProgress`, `analysisStage`, `analysisError`, `genres`,
-`processingTimeMs`, `modelName`, `modelVersion`, `downloadedAt`, and
+`processingTimeMs`, `downloadedAt`, and
 `analyzedAt`. `queue` contains counts for `total`, `queued`, `downloading`,
 `downloaded`, `analyzing`, `completed`, and `failed`.
 

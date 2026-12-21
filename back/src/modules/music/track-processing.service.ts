@@ -377,8 +377,6 @@ export class TrackProcessingService
         genres: jsonValue(event.genres),
         analysisPayload: jsonValue(event.payload),
         processingTimeMs: event.processingTimeMs,
-        modelName: event.modelName,
-        modelVersion: event.modelVersion,
         analyzedAt: new Date(),
       },
     });

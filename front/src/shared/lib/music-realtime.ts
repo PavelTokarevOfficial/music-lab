@@ -32,8 +32,6 @@ export interface FavoriteTrackProgress {
     analysisError?: string | null
     genres?: GenreProbability[] | null
     processingTimeMs?: number | null
-    modelName?: string | null
-    modelVersion?: string | null
     downloadedAt?: string | null
     analyzedAt?: string | null
 }
