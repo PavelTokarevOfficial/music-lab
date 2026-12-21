@@ -15,7 +15,7 @@ Provide the shared page layout and navigation between the main application pages
   tint.
 - The application uses a zinc dark-gray background without shadows, with amber
   as the accent color.
-- `/` renders the empty Home page.
+- `/` renders the Home page with the global search button.
 - Vue Router changes the page displayed below the header.
 - Routes are lazy-loaded.
 - The old Music Lab testing page and its header tab were removed.
@@ -25,11 +25,12 @@ Provide the shared page layout and navigation between the main application pages
 | URL | Page | UI behavior |
 | --- | --- | --- |
 | `/` | Home | Global Deezer search button |
-| `/music` | Music | Searches Deezer and manages artist/track favorites |
-| `/music/artists` | Favorite artists | Lists favorite artists |
-| `/music/tracks` | Favorite tracks | Lists favorite tracks with background download/analysis progress |
+| `/music` | Медиатека | Stats pill + search button, favorites track list and artists grid |
 | `/music/artists/:id` | Artist detail | Shows an artist and saved tracks from the media library |
+| `/music/tracks/:deezerId` | Track detail | Shows track status, analysis results, and audio player (minimal styling) |
 | `/settings` | Application settings | Lists database-backed feature flags in an editable Data Table with search, sorting, typed values, create, edit, and delete |
+
+Old `/music/artists` and `/music/tracks` URLs redirect to `/music`.
 
 Unknown routes use Vue Router's default behavior unless routing fallback logic
 is added later.
@@ -44,6 +45,7 @@ is added later.
 - Home page: `front/src/pages/home/ui/Home.vue`
 - Global theme (zinc dark gray + amber): `front/src/app/styles/style.css`
 - Music page: `front/src/pages/music/ui/Music.vue`
+- Track detail page: `front/src/pages/music/ui/MusicTrack.vue`
 - Settings page and Data Table: `front/src/pages/settings/ui/Settings.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
 - Feature flag API helpers: `front/src/shared/lib/feature-flags.ts`
 

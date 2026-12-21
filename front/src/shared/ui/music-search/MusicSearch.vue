@@ -67,6 +67,7 @@ const open = ref(false)
 const query = ref('')
 const searching = ref(false)
 const loadingFavorites = ref(false)
+const favoritesLoaded = ref(false)
 const error = ref('')
 const deezerArtists = ref<DeezerArtist[]>([])
 const deezerTracks = ref<DeezerTrack[]>([])
@@ -179,8 +180,9 @@ function heartClass(isFavorite: boolean): string {
         : 'text-zinc-300'
 }
 
-async function loadFavorites() {
-    loadingFavorites.value = true
+async function loadFavorites(silent = false) {
+    const showLoader = !silent && !favoritesLoaded.value
+    if (showLoader) loadingFavorites.value = true
     try {
         const response = await fetch(`${apiUrl}/music/favorites`)
         if (!response.ok) throw new Error('Не удалось загрузить медиатеку')
@@ -190,11 +192,12 @@ async function loadFavorites() {
         }
         favoriteArtists.value = result.artists ?? []
         favoriteTracks.value = result.tracks ?? []
+        favoritesLoaded.value = true
     } catch (reason) {
         error.value =
             reason instanceof Error ? reason.message : 'Ошибка загрузки'
     } finally {
-        loadingFavorites.value = false
+        if (showLoader) loadingFavorites.value = false
     }
 }
 
@@ -258,7 +261,7 @@ async function toggleFavoriteArtist(artist: DeezerArtist | FavoriteArtist) {
     )
     if (!response.ok) return
     error.value = ''
-    await loadFavorites()
+    await loadFavorites(true)
     emit('favoritesChanged', 'artists')
 }
 
@@ -279,7 +282,7 @@ async function toggleFavoriteTrack(track: DeezerTrack | FavoriteTrack) {
     )
     if (!response.ok) return
     error.value = ''
-    await loadFavorites()
+    await loadFavorites(true)
     emit('favoritesChanged', 'tracks')
 }
 
@@ -438,7 +441,7 @@ onBeforeUnmount(() => {
                                             @click="
                                                 toggleFavoriteArtist(artist.raw)
                                             "
-                                            class="absolute right-1 top-1 rounded-full bg-zinc-950/80 p-2 transition-colors hover:bg-zinc-950"
+                                            class="absolute right-0 top-0 cursor-pointer rounded-full border border-amber-400/30 bg-zinc-950/80 p-3 transition-colors hover:border-amber-400/60 hover:bg-zinc-950"
                                             :aria-label="
                                                 artist.favorite
                                                     ? 'Удалить из избранного'
@@ -449,7 +452,7 @@ onBeforeUnmount(() => {
                                                 :class="
                                                     heartClass(artist.favorite)
                                                 "
-                                                class="size-5"
+                                                class="size-6"
                                             />
                                         </button>
                                     </article>

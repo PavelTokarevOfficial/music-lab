@@ -162,7 +162,9 @@ partition. Python consumers commit manually after a handler completes.
   `front/src/shared/lib/music-realtime.ts`,
   `front/src/shared/lib/music-analysis.ts`,
   `front/src/widgets/music/ui/TrackStatus.vue`,
-  `front/src/widgets/music/ui/FavoriteTracksWidget.vue`,
+  `front/src/widgets/music/ui/TrackStatusIcons.vue`,
+  `front/src/widgets/music/ui/MediaLibraryWidget.vue`,
+  `front/src/widgets/music/ui/TrackDetailWidget.vue`,
   `front/src/widgets/music/ui/ArtistDetailWidget.vue`
 - Prisma models:
   `back/prisma/schema.prisma` (`FavoriteTrack`, `TrackProcessingStatus`,
@@ -186,7 +188,7 @@ docker compose up --build
 
 Manual:
 
-1. Add a favorite track on `/music/tracks`.
+1. Add a favorite track via search on `/` or `/music`.
 2. Verify `DOWNLOADING` progress updates through the WebSocket.
 3. Verify the MP3 appears in S3 and the track moves to `ANALYZING`.
 4. Verify analysis progress and genre badges appear.

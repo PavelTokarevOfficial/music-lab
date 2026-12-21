@@ -2,9 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 const Home = () => import('@/pages/home/ui/Home.vue')
 const Music = () => import('@/pages/music/ui/Music.vue')
-const MusicArtists = () => import('@/pages/music/ui/MusicArtists.vue')
-const MusicTracks = () => import('@/pages/music/ui/MusicTracks.vue')
 const MusicArtist = () => import('@/pages/music/ui/MusicArtist.vue')
+const MusicTrack = () => import('@/pages/music/ui/MusicTrack.vue')
 const Settings = () => import('@/pages/settings/ui/Settings.vue')
 
 export const router = createRouter({
@@ -21,25 +20,22 @@ export const router = createRouter({
         {
             path: '/music',
             component: Music,
-            children: [
-                {
-                    path: '',
-                    redirect: '/music/artists',
-                },
-                {
-                    path: 'artists',
-                    component: MusicArtists,
-                },
-                {
-                    path: 'tracks',
-                    component: MusicTracks,
-                },
-                {
-                    path: 'artists/:id',
-                    component: MusicArtist,
-                    meta: { fullPage: true },
-                },
-            ],
+        },
+        {
+            path: '/music/artists',
+            redirect: '/music',
+        },
+        {
+            path: '/music/tracks',
+            redirect: '/music',
+        },
+        {
+            path: '/music/artists/:id',
+            component: MusicArtist,
+        },
+        {
+            path: '/music/tracks/:deezerId',
+            component: MusicTrack,
         },
     ],
 })

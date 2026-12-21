@@ -6,8 +6,6 @@ import {
     type FavoriteTrackProgress,
     type MusicSnapshot,
 } from '@/shared/lib/music-realtime'
-import TrackStatus from './TrackStatus.vue'
-import TrackLyrics from './TrackLyrics.vue'
 
 interface FavoriteArtist {
     deezerId: string
@@ -76,20 +74,11 @@ watch(() => route.params.id, load)
                     <h2 class="mb-4 text-xl font-semibold">Треки</h2>
                     <p v-if="!tracks.length" class="rounded-xl bg-zinc-800 p-5 text-zinc-400">У этого артиста пока нет сохранённых треков.</p>
                     <div v-else class="grid gap-3">
-                        <article v-for="track in tracks" :key="track.deezerId" class="flex items-start gap-4 rounded-xl bg-zinc-800 p-3">
-                            <img :src="track.albumCoverMedium || track.albumCover || ''" :alt="track.title" class="h-16 w-16 rounded-lg object-cover" />
+                        <article v-for="track in tracks" :key="track.deezerId" class="flex items-center gap-4 rounded-xl bg-zinc-800 p-3">
+                            <img :src="track.albumCoverMedium || track.albumCover || ''" :alt="track.title" class="h-16 w-16 shrink-0 rounded-lg object-cover" />
                             <div class="min-w-0 flex-1">
-                                <div class="truncate font-semibold">{{ track.title }}</div>
+                                <RouterLink :to="`/music/tracks/${track.deezerId}`" class="block truncate font-semibold hover:underline">{{ track.title }}</RouterLink>
                                 <div class="truncate text-sm text-zinc-400">{{ track.albumTitle || 'Без альбома' }}</div>
-                                <TrackStatus :track="track" />
-                                <audio
-                                    v-if="track.publicUrl"
-                                    :src="track.publicUrl"
-                                    controls
-                                    preload="metadata"
-                                    class="mt-2 h-8 w-full"
-                                />
-                                <TrackLyrics :url="track.publicTextAnalysisUrl" />
                             </div>
                         </article>
                     </div>

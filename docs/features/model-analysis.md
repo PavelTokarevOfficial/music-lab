@@ -75,9 +75,9 @@ cd ../front
 npm run build
 ```
 
-Manual: add a favorite track on `/music/tracks`, wait for download completion,
-and verify that analysis progress, genre labels, scores, and processing time
-appear on the track card.
+Manual: add a favorite track via search, wait for download completion, open its
+detail page `/music/tracks/:deezerId`, and verify that analysis progress, genre
+labels, scores, and processing time appear there.
 
 ## Known limitations
 
