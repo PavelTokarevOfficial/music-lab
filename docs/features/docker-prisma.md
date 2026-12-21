@@ -16,7 +16,8 @@ storage via MinIO, plus a reusable Prisma setup.
   analyzer, and downloader start.
 - PostgreSQL and MinIO are declared in the root `docker-compose.yml`.
 - The `music-lab` bucket is created by the backend on startup.
-- The backend applies the Prisma schema with `prisma db push` before listening.
+- The backend applies the Prisma schema with `prisma db push` and runs
+  `npm run prisma:seed` to insert default feature flags before listening.
 - The frontend source is bind-mounted into the Vite container; edits are applied
   with HMR without rebuilding the image. `node_modules` stays in a Docker
   volume, and Vite polls for changes so edits are detected through Docker mounts.
@@ -29,7 +30,9 @@ storage via MinIO, plus a reusable Prisma setup.
 - The backend runs `npm run start:dev` with polling filesystem watchers and
   owns the development TypeScript build into `dist/`.
 - The Python genre-analysis service is built from `genre-analysis/`, runs as an independent Kafka
-  consumer, and installs system FFmpeg for audio decoding.
+  consumer, installs system FFmpeg for audio decoding, and exposes internal
+  control endpoints used by the backend for cancellation; the backend exposes
+  the job-state check endpoint used by workers.
 - The MTG-Jamendo model directory is mounted read-only into the analyzer.
 - Local frontend development continues to use `VITE_API_URL` or
   `http://localhost:3000`.
@@ -66,6 +69,9 @@ is documented in the music, downloads, and track-processing feature documents.
 - Docker image: `back/Dockerfile`
 - Docker Compose services: `back`, `genre-analysis`, `track-downloader`,
   `text-analysis`, `kafka`, `kafka-init`, `kafka-ui`
+- Prisma schema: `back/prisma/schema.prisma` (`FavoriteTrack`,
+  `TrackProcessingStatus` including `STOPPED`, and `FeatureFlag` defaults).
+- Feature flag seed: `back/prisma/seed.mjs` (`npm run prisma:seed`).
 
 The backend uses `DATABASE_URL` and exposes PostgreSQL port `5432`.
 
@@ -94,7 +100,10 @@ Backend environment variables:
 - `S3_BUCKET`
 - `KAFKA_BROKERS`
 - `DOWNLOADS_DIR`
-- `DOWNLOADER_URL`
+- `TRACK_DOWNLOADER_URL` / `DOWNLOADER_URL`
+- `GENRE_ANALYSIS_URL` (Compose: `http://genre-analysis:8000`)
+- `TEXT_ANALYSIS_URL` (Compose: `http://text-analysis:8000`)
+- `INTERNAL_SERVICE_TOKEN`
 
 Analyzer environment variables:
 
@@ -102,6 +111,10 @@ Analyzer environment variables:
 - `MODELS_DIR`
 - `ANALYSIS_CONCURRENCY`
 - S3 settings
+- `BACKEND_URL` (Compose: `http://back:3000`) for analysis-state checks
+- `INTERNAL_SERVICE_TOKEN` for backend/worker control calls
+- Text analysis also uses `BACKEND_CALLBACK_URL`, `INTERNAL_SERVICE_TOKEN`,
+  `WHISPER_MODEL`, and `WHISPER_THREADS`.
 
 The MTG-Jamendo ONNX graphs and Essentia metadata are bundled in the Python
 analyzer image under `genre-analysis/models/mtg-jamendo`.
@@ -123,6 +136,7 @@ Prisma CLI commands:
 cd back
 npm run prisma:generate
 npm run prisma:push
+npm run prisma:seed
 npm run prisma:migrate -- --name init
 npm run prisma:migrate:deploy
 npm run prisma:studio
@@ -132,9 +146,9 @@ npm run prisma:reset
 ## Known limitations
 
 - Docker startup uses `prisma db push`; use migrations for evolving production schemas.
-- Prisma stores favorite artists and favorite tracks, including download and
-  analysis state/results on `FavoriteTrack`. The ML model weights are bundled
-  files, not database records.
+- Prisma stores favorite artists, favorite tracks (including download and
+  analysis state/results on `FavoriteTrack`), and global feature flags. The ML
+  model weights are bundled files, not database records.
 - PostgreSQL and Kafka credentials are development-only defaults.
 - Kafka runs as a single Redpanda node in Compose; production deployments should
   use a replicated broker cluster.

@@ -12,6 +12,7 @@ export interface QueueStats {
   analyzing: number;
   completed: number;
   failed: number;
+  stopped: number;
 }
 
 export type PublicFavoriteTrack = FavoriteTrack & {
@@ -33,14 +34,15 @@ export class MusicLibraryService {
   }
 
   private async listFavorites() {
-    const [artists, tracks] = await Promise.all([
+    const [artists, tracks, queue] = await Promise.all([
       this.prisma.favoriteArtist.findMany({ orderBy: { createdAt: 'desc' } }),
       this.prisma.favoriteTrack.findMany({ orderBy: { createdAt: 'desc' } }),
+      this.getQueueStats(),
     ]);
     return {
       artists,
       tracks: tracks.map((track) => this.toPublicTrack(track)),
-      queue: await this.getQueueStats(),
+      queue,
     };
   }
 
@@ -66,6 +68,7 @@ export class MusicLibraryService {
       analyzing: 0,
       completed: 0,
       failed: 0,
+      stopped: 0,
     };
     for (const group of groups) {
       const count = group._count._all;
@@ -88,6 +91,9 @@ export class MusicLibraryService {
           break;
         case 'FAILED':
           stats.failed = count;
+          break;
+        case 'STOPPED':
+          stats.stopped = count;
           break;
       }
     }

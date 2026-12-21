@@ -4,6 +4,7 @@ const Music = () => import('@/pages/music/ui/Music.vue')
 const MusicArtists = () => import('@/pages/music/ui/MusicArtists.vue')
 const MusicTracks = () => import('@/pages/music/ui/MusicTracks.vue')
 const MusicArtist = () => import('@/pages/music/ui/MusicArtist.vue')
+const Settings = () => import('@/pages/settings/ui/Settings.vue')
 
 export const router = createRouter({
     history: createWebHistory(),
@@ -11,6 +12,10 @@ export const router = createRouter({
         {
             path: '/',
             redirect: '/music',
+        },
+        {
+            path: '/settings',
+            component: Settings,
         },
         {
             path: '/music',

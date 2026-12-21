@@ -65,6 +65,8 @@ services:
       start_period: 5s
 
   kafka-ui:
+    profiles:
+      - manual
     image: provectuslabs/kafka-ui:latest
     environment:
       KAFKA_CLUSTERS_0_NAME: local
@@ -96,7 +98,7 @@ services:
     build:
       context: ./back
       target: development
-    command: sh -c "npm install --no-audit --no-fund && npx prisma generate && npx prisma db push --accept-data-loss && npm run start:dev"
+    command: sh -c "npm install --no-audit --no-fund && npx prisma generate && npx prisma db push --accept-data-loss && npm run prisma:seed && npm run start:dev"
     environment:
       DATABASE_URL: postgresql://music_lab:music_lab@db:5432/music_lab?schema=public
       S3_ENDPOINT: http://minio:9000
@@ -107,6 +109,8 @@ services:
       S3_BUCKET: music-lab
       INTERNAL_SERVICE_TOKEN: text-analysis-internal-token
       TRACK_DOWNLOADER_URL: http://track-downloader:8000
+      GENRE_ANALYSIS_URL: http://genre-analysis:8000
+      TEXT_ANALYSIS_URL: http://text-analysis:8000
       DOWNLOADS_DIR: /data/downloads
       KAFKA_BROKERS: kafka:9092
       PORT: 3000
@@ -165,6 +169,8 @@ services:
       KAFKA_GROUP_ID: music-lab-genre-analysis
       ANALYSIS_CONCURRENCY: "1"
       MODELS_DIR: /app/models
+      BACKEND_URL: http://back:3000
+      INTERNAL_SERVICE_TOKEN: text-analysis-internal-token
     expose:
       - "8000"
     cpus: "1.0"
@@ -184,6 +190,8 @@ services:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+      back:
+        condition: service_healthy
 
   track-downloader:
     build:
@@ -226,6 +234,7 @@ services:
       S3_BUCKET: music-lab
       KAFKA_BROKERS: kafka:9092
       KAFKA_GROUP_ID: music-lab-text-analysis
+      BACKEND_URL: http://back:3000
       BACKEND_CALLBACK_URL: http://back:3000/internal/text-analysis/status
       INTERNAL_SERVICE_TOKEN: text-analysis-internal-token
       WHISPER_MODEL: /models/ggml-large-v3-turbo-q5_0.bin

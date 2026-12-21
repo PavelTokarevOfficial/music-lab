@@ -14,6 +14,7 @@ enum TrackProcessingStatus {
   ANALYZING
   COMPLETED
   FAILED
+  STOPPED
 }
 
 model FavoriteArtist {
@@ -59,6 +60,7 @@ model FavoriteTrack {
   analysisProgress             Int                   @default(0)
   analysisStage                String                @default("Queued")
   analysisError                String?
+  analysisRunId                String?
   genres                       Json?
   analysisPayload              Json?
   textAnalysisStatus           String                @default("NOT_STARTED")
@@ -66,6 +68,7 @@ model FavoriteTrack {
   textAnalysisStage            String                @default("Queued")
   textAnalysisS3Key            String?
   textAnalysisError            String?
+  textAnalysisRunId            String?
   textAnalysisProcessingTimeMs Int?
   processingTimeMs             Int?
   downloadedAt                 DateTime?
@@ -76,4 +79,13 @@ model FavoriteTrack {
   artist                       FavoriteArtist?       @relation(fields: [artistDeezerId], references: [deezerId], onDelete: SetNull)
 
   @@index([status])
+}
+
+model FeatureFlag {
+  key         String   @id
+  name        String
+  description String
+  value       String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

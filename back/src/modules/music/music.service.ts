@@ -210,15 +210,15 @@ export class MusicService {
     if (existing.status === 'FAILED') {
       return this.library.toPublicTrack(await this.processing.retry(favorite));
     }
-    if (existing.status === 'DOWNLOADED' && existing.s3Key) {
-      return this.library.toPublicTrack(
-        await this.processing.enqueueAnalysis(favorite),
-      );
-    }
-    if (existing.status === 'QUEUED' && existing.s3Key) {
-      return this.library.toPublicTrack(
-        await this.processing.enqueueAnalysis(favorite),
-      );
+    if (
+      existing.s3Key &&
+      (existing.status === 'DOWNLOADED' || existing.status === 'QUEUED')
+    ) {
+      await this.processing.startAutoAnalyses(favorite, false);
+      const refreshed = await this.prisma.favoriteTrack.findUnique({
+        where: { id: favorite.id },
+      });
+      return this.library.toPublicTrack(refreshed ?? favorite);
     }
     if (existing.status === 'QUEUED' && !existing.s3Key) {
       return this.library.toPublicTrack(
@@ -258,6 +258,32 @@ export class MusicService {
     const track = await this.prisma.favoriteTrack.findUnique({ where: { deezerId } });
     if (!track) throw new NotFoundException('Track not found');
     return this.library.toPublicTrack(await this.processing.retry(track));
+  }
+
+  async stopTrackGenre(deezerId: string) {
+    const track = await this.requireTrack(deezerId);
+    return this.library.toPublicTrack(await this.processing.stopTrackGenre(track));
+  }
+
+  async startTrackGenre(deezerId: string) {
+    const track = await this.requireTrack(deezerId);
+    return this.library.toPublicTrack(await this.processing.startTrackGenre(track));
+  }
+
+  async stopTrackText(deezerId: string) {
+    const track = await this.requireTrack(deezerId);
+    return this.library.toPublicTrack(await this.processing.stopTrackText(track));
+  }
+
+  async startTrackText(deezerId: string) {
+    const track = await this.requireTrack(deezerId);
+    return this.library.toPublicTrack(await this.processing.startTrackText(track));
+  }
+
+  private async requireTrack(deezerId: string) {
+    const track = await this.prisma.favoriteTrack.findUnique({ where: { deezerId } });
+    if (!track) throw new NotFoundException('Track not found');
+    return track;
   }
 
   private requireDeezerId(item: Record<string, unknown>): string {

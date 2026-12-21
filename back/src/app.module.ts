@@ -6,6 +6,7 @@ import { KafkaModule } from './infrastructure/kafka/kafka.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { MusicModule } from './modules/music/music.module.js';
 import { DownloadsModule } from './modules/downloads/downloads.module.js';
+import { FeatureFlagsModule } from './modules/feature-flags/feature-flags.module.js';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { DownloadsModule } from './modules/downloads/downloads.module.js';
     RealtimeModule,
     MusicModule,
     DownloadsModule,
+    FeatureFlagsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

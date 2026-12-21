@@ -8,6 +8,7 @@ export type TrackProcessingStatus =
     | 'ANALYZING'
     | 'COMPLETED'
     | 'FAILED'
+    | 'STOPPED'
 
 export interface GenreProbability {
     genre: string
@@ -30,7 +31,7 @@ export interface FavoriteTrackProgress {
     analysisProgress: number
     analysisStage: string
     analysisError?: string | null
-    textAnalysisStatus?: 'NOT_STARTED' | 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED'
+    textAnalysisStatus?: 'NOT_STARTED' | 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'STOPPED'
     textAnalysisProgress?: number
     textAnalysisStage?: string
     textAnalysisError?: string | null
@@ -49,6 +50,7 @@ export interface QueueStats {
     analyzing: number
     completed: number
     failed: number
+    stopped?: number
 }
 
 export interface MusicSnapshot {

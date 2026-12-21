@@ -27,8 +27,10 @@ processing pipeline.
 - Artist detail route `/music/artists/:id` shows the artist and saved tracks from the media library.
 - Saved tracks store the Deezer artist ID and are linked to a favorite artist in PostgreSQL when that artist exists.
 - Adding a track favorite saves the favorite immediately and responds without waiting for audio.
-- In the background, the track is queued for download through Kafka, then uploaded to S3 under `tracks/<deezerId>/<filename>`, and then analyzed by the MTG-Jamendo neural runtime through a second Kafka queue.
+- In the background, the track is queued for download through Kafka, then uploaded to S3 under `tracks/<deezerId>/<filename>`. Genre and text analyses are then enqueued independently according to the feature flags on the settings page.
 - The favorite track pages subscribe to the `/updates` WebSocket namespace and show download progress, analysis progress/stage, genre results, processed/remaining counts, and a retry button for failed tracks.
+- Each track stage card has per-track round icon stop/start buttons for its genre and text analyses, with stopped states shown in the trace. Analysis progress bars are not shown for analysis stages; progress appears in the stage title.
+- Automatic starting of genre and text analyses after adding a track is controlled by feature flags on the `/settings` page (see [feature-flags.md](./feature-flags.md)). Disabling automatic start does not prevent starting that analysis manually for a specific track.
 - Removing a track favorite attempts to remove its S3 object and its PostgreSQL record.
 - Favorite track cards with `s3Key` show a native `<audio controls>` player using the direct public S3 URL returned as `publicUrl`.
 
@@ -39,7 +41,9 @@ processing pipeline.
 - Favorite track page: `front/src/pages/music/ui/MusicTracks.vue`
 - Artist detail page: `front/src/pages/music/ui/MusicArtist.vue`
 - Music route pages only compose widgets; API/loading/removal logic lives in `front/src/widgets/music/ui`.
-- Track progress display: `front/src/widgets/music/ui/TrackStatus.vue`
+- Track progress display and per-track stop/start controls: `front/src/widgets/music/ui/TrackStatus.vue`
+- Analysis API helpers: `front/src/shared/lib/music-analysis.ts`
+- Settings page and feature flag helpers: `front/src/pages/settings/ui/Settings.vue`, `front/src/shared/lib/feature-flags.ts`
 - Realtime composable: `front/src/shared/lib/music-realtime.ts`
 - Routes: `/music/artists`, `/music/tracks`
 - Artist detail route: `/music/artists/:deezerId`
@@ -55,7 +59,11 @@ processing pipeline.
 - Add/remove artists: `POST /music/favorites/artists`, `DELETE /music/favorites/artists/:deezerId`
 - Add/remove tracks: `POST /music/favorites/tracks`, `DELETE /music/favorites/tracks/:deezerId`
 - Retry track processing: `POST /music/favorites/tracks/:deezerId/retry`
-- Prisma models: `FavoriteArtist`, `FavoriteTrack` (processing and analysis fields live on `FavoriteTrack`)
+- Per-track analysis controls:
+  `POST /music/favorites/tracks/:deezerId/analysis/genre/start|stop`,
+  `POST /music/favorites/tracks/:deezerId/analysis/text/start|stop`
+- Feature flags: `GET /feature-flags`, `PATCH /feature-flags/:key`
+- Prisma models: `FavoriteArtist`, `FavoriteTrack` (processing and analysis fields live on `FavoriteTrack`), `FeatureFlag`
 - Background processing: `TrackProcessingService`, `MusicLibraryService`, Kafka topics, and the Python genre-analysis service (see [track-processing.md](./track-processing.md))
 
 ## API contract
@@ -78,10 +86,15 @@ failures update the track status to `FAILED` with an error message and do not
 remove the favorite record.
 
 Each public track includes `status`, `downloadProgress`, `downloadError`,
-`analysisProgress`, `analysisStage`, `analysisError`, `genres`,
-`processingTimeMs`, `downloadedAt`, and
-`analyzedAt`. `queue` contains counts for `total`, `queued`, `downloading`,
-`downloaded`, `analyzing`, `completed`, and `failed`.
+`analysisProgress`, `analysisStage`, `analysisError`, `analysisRunId`, `genres`,
+`processingTimeMs`, `downloadedAt`, `analyzedAt`, `textAnalysisStatus`,
+`textAnalysisProgress`, `textAnalysisStage`, `textAnalysisError`,
+`textAnalysisS3Key`, `textAnalysisRunId`, `textAnalysisProcessingTimeMs`, and
+`publicTextAnalysisUrl`. `queue` contains counts for `total`, `queued`,
+`downloading`, `downloaded`, `analyzing`, `completed`, `failed`, and `stopped`.
+Analysis stop/start behavior and automatic-start settings are documented in
+[analysis-controls.md](./analysis-controls.md) and
+[feature-flags.md](./feature-flags.md).
 
 WebSocket events are documented in
 [track-processing.md](./track-processing.md).
@@ -102,3 +115,5 @@ WebSocket events are documented in
 - Deletions are best-effort and return success if no matching record exists.
 - Track download, S3 upload, and analysis run asynchronously after the favorite is created.
 - Failed downloads/analysis require manual retry; there is no automatic retry policy.
+- Automatic-start flags only apply to future download/recovery transitions and do
+  not retroactively enqueue existing stopped tracks.

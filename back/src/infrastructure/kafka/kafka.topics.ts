@@ -47,11 +47,13 @@ export interface AnalysisJob {
   deezerId: string;
   s3Key: string;
   duration: number;
+  runId: string;
 }
 
 export interface AnalysisProgress {
   trackId: string;
   deezerId: string;
+  runId: string;
   percent: number;
   stage: string;
 }
@@ -64,6 +66,7 @@ export interface GenreProbability {
 export interface AnalysisCompleted {
   trackId: string;
   deezerId: string;
+  runId: string;
   genres: GenreProbability[];
   payload: unknown;
   processingTimeMs: number;
@@ -72,6 +75,7 @@ export interface AnalysisCompleted {
 export interface AnalysisFailed {
   trackId: string;
   deezerId: string;
+  runId: string;
   error: string;
 }
 
@@ -79,4 +83,5 @@ export interface TextAnalysisJob {
   trackId: string;
   deezerId: string;
   s3Key: string;
+  runId: string;
 }

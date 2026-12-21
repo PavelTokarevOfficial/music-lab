@@ -41,6 +41,26 @@ export class MusicController {
     return this.musicService.retryTrack(deezerId);
   }
 
+  @Post('favorites/tracks/:deezerId/analysis/genre/stop')
+  stopTrackGenreAnalysis(@Param('deezerId') deezerId: string) {
+    return this.musicService.stopTrackGenre(deezerId);
+  }
+
+  @Post('favorites/tracks/:deezerId/analysis/genre/start')
+  startTrackGenreAnalysis(@Param('deezerId') deezerId: string) {
+    return this.musicService.startTrackGenre(deezerId);
+  }
+
+  @Post('favorites/tracks/:deezerId/analysis/text/stop')
+  stopTrackTextAnalysis(@Param('deezerId') deezerId: string) {
+    return this.musicService.stopTrackText(deezerId);
+  }
+
+  @Post('favorites/tracks/:deezerId/analysis/text/start')
+  startTrackTextAnalysis(@Param('deezerId') deezerId: string) {
+    return this.musicService.startTrackText(deezerId);
+  }
+
   @Delete('favorites/tracks/:deezerId')
   removeTrack(@Param('deezerId') deezerId: string) {
     return this.musicService.removeTrack(deezerId);

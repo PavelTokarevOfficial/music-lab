@@ -28,6 +28,13 @@ page, model catalog, model selector, and standalone analysis API were removed.
   `track-progress` and `music-updated`.
 - ONNX graph files and official metadata are bundled in the Python genre-analysis service
   image under `genre-analysis/models/mtg-jamendo`.
+- Genre analysis can be stopped and started per track; see
+  [analysis-controls.md](./analysis-controls.md). Stopping updates the track to
+  `STOPPED`, clears its run ID, and asks the Python worker to cancel active work.
+  Automatic genre starting after download is controlled by the
+  `auto_start_genre_analysis` feature flag (see
+  [feature-flags.md](./feature-flags.md)). Job/progress/completion/failure events
+  carry a `runId`; events with a stale run ID are ignored.
 
 ## API contract
 
@@ -35,25 +42,25 @@ There is no HTTP upload or standalone analysis endpoint. The contract is the
 Kafka event contract described in
 [track-processing.md](./track-processing.md):
 
-- `music.analysis.jobs`: `{ trackId, deezerId, s3Key, duration }`.
-- `music.analysis.progress`: `{ trackId, deezerId, percent, stage }`.
-- `music.analysis.completed`: `{ trackId, deezerId, genres, payload, processingTimeMs }`.
-- `music.analysis.failed`: `{ trackId, deezerId, error }`.
+- `music.analysis.jobs`: `{ trackId, deezerId, s3Key, duration, runId }`.
+- `music.analysis.progress`: `{ trackId, deezerId, runId, percent, stage }`.
+- `music.analysis.completed`: `{ trackId, deezerId, runId, genres, payload, processingTimeMs }`.
+- `music.analysis.failed`: `{ trackId, deezerId, runId, error }`.
 
 Result fields persisted on `FavoriteTrack`:
 
 - `genres` — ranked `{genre, probability}` entries.
 - `analysisPayload` — generic model payload JSON.
 - `processingTimeMs` — elapsed inference time in milliseconds.
-- `analysisProgress`, `analysisStage`, and `analysisError` for progress/error UI.
+- `analysisProgress`, `analysisStage`, `analysisError`, and `analysisRunId` for progress/error and stale-event guards.
 
 ## Implementation
 
-- Python genre-analysis service entry point and Kafka consumer: `genre-analysis/app/main.py`
+- Python genre-analysis service entry point, Kafka consumer, and internal control endpoints: `genre-analysis/app/main.py`
 - Python runtime: FastAPI health endpoint, aiokafka, boto3, NumPy and
   ONNX Runtime CPU.
 - Bundled graphs and metadata: `genre-analysis/models/mtg-jamendo/`
-- API-side event handling and persistence:
+- API-side event handling, persistence, and worker control:
   `back/src/modules/music/track-processing.service.ts`
 
 ## Validation
@@ -86,4 +93,6 @@ appear on the track card.
 - Analysis concurrency is controlled by `ANALYSIS_CONCURRENCY` per analyzer
   process and by Kafka partition count; scale analyzer replicas for more
   throughput.
+- Worker cancellation is an internal HTTP call (`GENRE_ANALYSIS_URL`). If that
+  call fails, stale run IDs still prevent cancelled results from being stored.
 - Authentication and user ownership are not configured.

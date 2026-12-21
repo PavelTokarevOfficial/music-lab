@@ -22,6 +22,7 @@ const stats = computed(() => {
         analyzing: 0,
         completed: 0,
         failed: 0,
+        stopped: 0,
     }
     for (const track of tracks.value) {
         switch (track.status) {
@@ -42,6 +43,9 @@ const stats = computed(() => {
                 break
             case 'FAILED':
                 counts.failed += 1
+                break
+            case 'STOPPED':
+                counts.stopped += 1
                 break
         }
     }
@@ -130,6 +134,7 @@ onMounted(async () => {
             <span v-if="stats.downloaded">Ждёт анализ: {{ stats.downloaded }}</span>
             <span v-if="stats.analyzing">Анализируется: {{ stats.analyzing }}</span>
             <span v-if="stats.failed" class="text-red-300">С ошибкой: {{ stats.failed }}</span>
+            <span v-if="stats.stopped">Остановлено: {{ stats.stopped }}</span>
         </div>
         <p v-if="!tracks.length && !error" class="rounded-xl bg-slate-900 p-5 text-slate-400">
             Нет избранных треков.

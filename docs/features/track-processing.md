@@ -6,9 +6,9 @@ Process favorite tracks in the background without blocking HTTP requests:
 
 1. Download audio through the internal yt-dlp service.
 2. Upload the downloaded MP3 to S3.
-3. Run the MTG-Jamendo Genre neural network.
-4. Run text transcription after genre analysis.
-5. Report download and analysis progress to the frontend over WebSockets.
+3. Run the MTG-Jamendo Genre neural network and text transcription as independent
+   analyses controlled by feature flags and per-track stop/start controls.
+4. Report download and analysis progress to the frontend over WebSockets.
 
 Kafka decouples each stage and provides a durable queue when load exceeds the
 number of downloader or analyzer service instances.
@@ -25,7 +25,10 @@ number of downloader or analyzer service instances.
   - `music.download.failed` with the error message.
 - The NestJS API consumes download events, uploads the MP3 from the shared
   volume to S3 under `tracks/<deezerId>/<filename>`, updates `FavoriteTrack`,
-  and publishes a job to `music.analysis.jobs`.
+  and evaluates the automatic-start feature flags. Genre and text analysis are
+  enqueued independently: when auto genre is disabled, auto text can still
+  start after download; when auto text is disabled, the text stage is marked
+  `STOPPED` until started manually.
 - A separate Python genre-analysis service service (`genre-analysis/app/main.py`) consumes analysis
   jobs with consumer group `music-lab-genre-analysis`, downloads the audio from S3,
   runs the bundled MTG-Jamendo ONNX runtime, and publishes
@@ -34,13 +37,26 @@ number of downloader or analyzer service instances.
 - Analysis results are stored directly on `FavoriteTrack` (`genres`,
   `analysisPayload`, `processingTimeMs`). The old
   `AnalysisResult`, `AnalysisJob`, and `StoredFile` tables were removed.
-- After successful genre analysis, the API publishes `music.text-analysis.jobs`.
-  The `text-analysis` service downloads the same S3 audio, isolates vocals with
+- Text analysis jobs use the S3 audio directly and do not depend on genre
+  analysis completion. The API also keeps a fallback that publishes
+  `music.text-analysis.jobs` after successful genre analysis when text analysis
+  has not started and its auto-start flag is enabled.
+- The `text-analysis` service downloads the same S3 audio, isolates vocals with
   Demucs, transcribes with whisper.cpp's Whisper Large-v3-Turbo Q5_0 model,
   uploads a word/timestamp JSON document to S3, and reports status and S3 key
-  to the API callback `POST /internal/lyrics/status`.
-- Public track API responses expose `lyricsStatus`, `lyricsS3Key`,
-  `lyricsError`, and `publicLyricsUrl`.
+  to the API callback `POST /internal/text-analysis/status`.
+- Public track API responses expose `textAnalysisStatus`, `textAnalysisProgress`,
+  `textAnalysisStage`, `textAnalysisError`, `textAnalysisS3Key`,
+  `textAnalysisProcessingTimeMs`, and `publicTextAnalysisUrl`.
+- Genre and text analyses can be stopped and started per track; see
+  [analysis-controls.md](./analysis-controls.md). Stops set the corresponding
+  stage to `STOPPED`/`Остановлено`, clear run IDs, and send internal cancel
+  requests to the Python workers. Automatic starting for new downloads is
+  controlled by feature flags documented in [feature-flags.md](./feature-flags.md).
+- Each analysis job and event carries a `runId`; the API ignores stale progress,
+  completion, failure, and text callback events whose `runId` does not match the
+  track's current run ID. Python workers check `GET /internal/analysis-state`
+  before starting a job so superseded jobs left in Kafka are skipped.
 - The API broadcasts `music-updated` (full favorites snapshot with queue stats)
   and `track-progress` (single track progress) over the Socket.IO namespace
   `/updates`.
@@ -55,14 +71,17 @@ number of downloader or analyzer service instances.
   reconciled to `COMPLETED` even if progress and completion events arrive out of
   order.
 - The frontend shows per-track processing using the shadcn-vue `Trace` component:
-  queue, download, analysis, and ready stages. Supplemental status descriptions
-  are omitted; active download and analysis stages include progress in the stage
-  title. The active Trace stage is highlighted only through violet text and icon
-  color. The number of processed and remaining tracks and retry action for failed
-  tracks are also shown.
+  queue, download, genre analysis, text analysis, and ready stages. Supplemental
+  status descriptions are omitted; active download and analysis stages include
+  progress in the stage title, and only the download stage shows a progress bar.
+  Genre and text analysis stages show round icon stop/start buttons. The active
+  Trace stage is highlighted only through violet text and icon color. The number
+  of processed and remaining tracks and retry action for failed tracks are also
+  shown.
 - On API startup, queued tracks are re-enqueued, downloaded tracks without
-  analysis are sent to the analyzer, and stale `DOWNLOADING`/`ANALYZING` rows
-  (older than `STALE_JOB_MS`, default 15 minutes) are re-queued.
+  analysis go through the automatic-start feature flags, and stale
+  `DOWNLOADING`/`ANALYZING` rows (older than `STALE_JOB_MS`, default 15
+  minutes) are re-queued.
 
 ## Track statuses
 
@@ -74,6 +93,7 @@ number of downloader or analyzer service instances.
 | `ANALYZING` | Neural analysis is running; `analysisProgress` and `analysisStage` are updated |
 | `COMPLETED` | Analysis result is stored on the track |
 | `FAILED` | Download or analysis failed; error is stored and retry is available |
+| `STOPPED` | Audio is downloaded; genre analysis is stopped per track or was not auto-started |
 
 ## Kafka topics
 
@@ -87,7 +107,7 @@ number of downloader or analyzer service instances.
 | `music.analysis.progress` | Python genre-analysis service | NestJS API |
 | `music.analysis.completed` | Python genre-analysis service | NestJS API |
 | `music.analysis.failed` | Python genre-analysis service | NestJS API |
-| `music.text-analysis.jobs` | NestJS API |Python text-analysis |
+| `music.text-analysis.jobs` | NestJS API | Python text-analysis |
 
 Messages are keyed by `trackId` so events for one track stay ordered inside a
 partition. Python consumers commit manually after a handler completes.
@@ -96,12 +116,15 @@ partition. Python consumers commit manually after a handler completes.
 
 - `POST /music/favorites/tracks` saves the favorite immediately and enqueues
   background processing. Re-adding an in-progress or completed track does not
-  restart it; re-adding a failed track retries it.
+  restart it; re-adding a failed track retries it. Re-adding a stored
+  `DOWNLOADED`/`QUEUED` track applies the current automatic-start flags.
 - `POST /music/favorites/tracks/:deezerId/retry` re-enqueues a failed or
   incomplete track. Tracks that already have `s3Key` go directly to analysis.
+- Analysis control routes are documented in
+  [analysis-controls.md](./analysis-controls.md).
 - `GET /music/favorites` returns `{ artists, tracks, queue }`, where every track
   includes processing status and progress fields and `queue` contains counts by
-  status.
+  status (including `stopped`).
 - `GET /music/artists/:deezerId` returns `{ artist, tracks, topTracks, queue }`.
 - WebSocket `/updates`:
   - client emits `subscribe-music` to receive the latest `music-updated` snapshot;
@@ -114,8 +137,14 @@ partition. Python consumers commit manually after a handler completes.
   `back/src/infrastructure/kafka/kafka.service.ts`,
   `back/src/infrastructure/kafka/kafka.topics.ts`,
   `back/src/infrastructure/kafka/kafka.module.ts`
-- Download/analysis event handling and recovery:
+- Download/analysis event handling, recovery, and worker control:
   `back/src/modules/music/track-processing.service.ts`
+- Feature flag storage and API:
+  `back/src/modules/feature-flags/`,
+  `back/prisma/schema.prisma` (`FeatureFlag`), `back/prisma/seed.mjs`
+- Internal analysis state and text status callbacks:
+  `back/src/modules/music/internal-analysis.controller.ts`,
+  `back/src/modules/music/internal-text-analysis.controller.ts`
 - Favorite library, queue stats, and WebSocket publishing:
   `back/src/modules/music/music-library.service.ts`
 - Favorite API and Deezer integration:
@@ -129,19 +158,22 @@ partition. Python consumers commit manually after a handler completes.
   `genre-analysis/models/mtg-jamendo`
 - Downloader Kafka consumer and yt-dlp progress parser:
   `track-downloader/app/main.py`
-- Frontend progress UI and realtime composable:
+- Frontend progress UI, analysis controls, and realtime composable:
   `front/src/shared/lib/music-realtime.ts`,
+  `front/src/shared/lib/music-analysis.ts`,
   `front/src/widgets/music/ui/TrackStatus.vue`,
   `front/src/widgets/music/ui/FavoriteTracksWidget.vue`,
   `front/src/widgets/music/ui/ArtistDetailWidget.vue`
-- Prisma model:
-  `back/prisma/schema.prisma` (`FavoriteTrack`, `TrackProcessingStatus`)
+- Prisma models:
+  `back/prisma/schema.prisma` (`FavoriteTrack`, `TrackProcessingStatus`,
+  `FeatureFlag`)
 
 ## Validation
 
 ```bash
 cd back
 npm run prisma:generate
+npm run prisma:seed
 npm test
 npm run build
 
@@ -176,6 +208,10 @@ Manual:
 - Downloader: `KAFKA_BROKERS`, `KAFKA_GROUP_ID` (default
   `music-lab-track-downloader`), `MAX_CONCURRENT_DOWNLOADS`, `DOWNLOADS_DIR`,
   `YTDLP_TIMEOUT_SECONDS`, `TEMP_MAX_AGE_SECONDS`.
+- Worker control: API `GENRE_ANALYSIS_URL` (default `http://localhost:8001`),
+  `TEXT_ANALYSIS_URL` (default `http://localhost:8002`), and
+  `INTERNAL_SERVICE_TOKEN`; Python workers `BACKEND_URL` (default
+  `http://localhost:3000`) and `INTERNAL_SERVICE_TOKEN`.
 
 ## Known limitations
 

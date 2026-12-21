@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import {
     AudioLines,
     Check,
@@ -7,6 +7,8 @@ import {
     Clock3,
     Download,
     LoaderCircle,
+    Play,
+    Square,
 } from '@lucide/vue'
 import { Badge } from '@/shared/ui/badge'
 import {
@@ -15,6 +17,11 @@ import {
     TraceLine,
     TraceTitle,
 } from '@/shared/ui/trace'
+import {
+    setTrackAnalysis,
+    type AnalysisAction,
+    type AnalysisKind,
+} from '@/shared/lib/music-analysis'
 import type { FavoriteTrackProgress } from '@/shared/lib/music-realtime'
 
 const props = defineProps<{
@@ -24,17 +31,26 @@ const props = defineProps<{
 const hasDownloadError = computed(() => Boolean(props.track.downloadError))
 const hasAnalysisError = computed(() => Boolean(props.track.analysisError))
 const hasTextAnalysisError = computed(() => Boolean(props.track.textAnalysisError))
+const pendingAction = ref<string | null>(null)
+const actionError = ref('')
 
 type StageState = 'active' | 'complete' | 'error' | 'pending'
+
+interface StageAction {
+    kind: AnalysisKind
+    mode: AnalysisAction
+}
 
 const stages = computed<Array<{
     title: string
     state: StageState
     icon: unknown
     progress?: number
+    action?: StageAction
 }>>(() => {
     const status = props.track.status
-    const downloadComplete = ['DOWNLOADED', 'ANALYZING', 'COMPLETED'].includes(status)
+    const textStatus = props.track.textAnalysisStatus ?? 'NOT_STARTED'
+    const downloadComplete = ['DOWNLOADED', 'ANALYZING', 'COMPLETED', 'STOPPED'].includes(status)
 
     return [
         {
@@ -61,7 +77,9 @@ const stages = computed<Array<{
             title:
                 status === 'ANALYZING'
                     ? `Анализ жанра ${props.track.analysisProgress}%`
-                    : 'Анализ жанра',
+                    : status === 'STOPPED'
+                      ? 'Анализ жанра остановлен'
+                      : 'Анализ жанра',
             state: hasAnalysisError.value
                 ? 'error'
                 : status === 'ANALYZING' && props.track.analysisProgress >= 100
@@ -72,32 +90,42 @@ const stages = computed<Array<{
                     ? 'complete'
                     : 'pending',
             icon: hasAnalysisError.value ? CircleAlert : AudioLines,
-            progress: props.track.analysisProgress,
+            action:
+                status === 'ANALYZING'
+                    ? { kind: 'genre', mode: 'stop' }
+                    : status === 'STOPPED'
+                      ? { kind: 'genre', mode: 'start' }
+                      : undefined,
         },
         {
             title:
-                props.track.textAnalysisStatus === 'RUNNING' ||
-                props.track.textAnalysisStatus === 'QUEUED'
+                textStatus === 'RUNNING' || textStatus === 'QUEUED'
                     ? `Анализ текста ${props.track.textAnalysisProgress ?? 0}%`
-                    : 'Анализ текста',
+                    : textStatus === 'STOPPED'
+                      ? 'Анализ текста остановлен'
+                      : 'Анализ текста',
             state: hasTextAnalysisError.value
                 ? 'error'
-                : props.track.textAnalysisStatus === 'RUNNING'
+                : textStatus === 'RUNNING'
                   ? 'active'
-                  : props.track.textAnalysisStatus === 'COMPLETED'
+                  : textStatus === 'COMPLETED'
                     ? 'complete'
-                    : props.track.textAnalysisStatus === 'QUEUED'
+                    : textStatus === 'QUEUED'
                       ? 'active'
                       : 'pending',
             icon: hasTextAnalysisError.value ? CircleAlert : AudioLines,
-            progress: props.track.textAnalysisProgress ?? 0,
+            action:
+                textStatus === 'RUNNING' || textStatus === 'QUEUED'
+                    ? { kind: 'text', mode: 'stop' }
+                    : ['STOPPED', 'FAILED', 'NOT_STARTED'].includes(textStatus)
+                      ? { kind: 'text', mode: 'start' }
+                      : undefined,
         },
         {
             title: 'Готово',
             state:
                 status === 'COMPLETED' &&
-                (props.track.textAnalysisStatus === 'COMPLETED' ||
-                    props.track.textAnalysisStatus === 'FAILED')
+                ['COMPLETED', 'FAILED', 'STOPPED', 'NOT_STARTED'].includes(textStatus)
                     ? 'complete'
                     : 'pending',
             icon: Check,
@@ -109,6 +137,31 @@ function traceStatus(state: StageState): 'running' | 'error' | 'pending' | undef
     if (state === 'active') return 'running'
     if (state === 'error' || state === 'pending') return state
     return undefined
+}
+
+function actionKey(action: StageAction): string {
+    return `${action.kind}-${action.mode}`
+}
+
+function actionTitle(action: StageAction): string {
+    if (pendingAction.value === actionKey(action)) return 'Выполняется…'
+    return action.mode === 'stop' ? 'Остановить' : 'Запустить'
+}
+
+async function runAction(action: StageAction) {
+    if (pendingAction.value) return
+    const key = actionKey(action)
+    pendingAction.value = key
+    actionError.value = ''
+    try {
+        await setTrackAnalysis(props.track.deezerId, action.kind, action.mode)
+    } catch (reason) {
+        actionError.value = reason instanceof Error
+            ? reason.message
+            : 'Не удалось изменить состояние анализа'
+    } finally {
+        pendingAction.value = null
+    }
 }
 
 const errorMessage = computed(() =>
@@ -133,6 +186,26 @@ const topGenres = computed(() => (props.track.genres ?? []).slice(0, 5))
                         <component v-else :is="stage.icon" :size="16" />
                     </TraceIcon>
                     <TraceTitle>{{ stage.title }}</TraceTitle>
+                    <button
+                        v-if="stage.action"
+                        @click="runAction(stage.action)"
+                        :disabled="pendingAction !== null"
+                        :title="actionTitle(stage.action)"
+                        :aria-label="actionTitle(stage.action)"
+                        class="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-slate-700 text-slate-200 transition-colors hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                        <LoaderCircle
+                            v-if="pendingAction === actionKey(stage.action)"
+                            :size="10"
+                            class="animate-spin"
+                        />
+                        <Play
+                            v-else-if="stage.action.mode === 'start'"
+                            :size="9"
+                            fill="currentColor"
+                        />
+                        <Square v-else :size="8" fill="currentColor" />
+                    </button>
                 </TraceLine>
                 <div
                     v-if="stage.state === 'active' && stage.progress != null"
@@ -148,6 +221,9 @@ const topGenres = computed(() => (props.track.genres ?? []).slice(0, 5))
 
         <p v-if="errorMessage" class="mt-3 rounded-lg bg-red-950/60 px-2.5 py-2 text-xs text-red-300">
             {{ errorMessage }}
+        </p>
+        <p v-if="actionError" class="mt-2 rounded-lg bg-red-950/60 px-2.5 py-2 text-xs text-red-300">
+            {{ actionError }}
         </p>
         <div v-if="topGenres.length" class="mt-3 flex flex-wrap gap-1.5">
             <Badge

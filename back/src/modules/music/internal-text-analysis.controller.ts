@@ -18,6 +18,7 @@ export class InternalTextAnalysisController {
     @Body() body: {
       trackId?: string;
       status?: string;
+      runId?: string;
       s3Key?: string;
       error?: string;
       processingTimeMs?: number;
@@ -25,7 +26,7 @@ export class InternalTextAnalysisController {
       stage?: string;
     },
   ): Promise<{ status: 'ok' }> {
-    if (token !== process.env.INTERNAL_SERVICE_TOKEN) {
+    if ((token ?? '') !== (process.env.INTERNAL_SERVICE_TOKEN ?? '')) {
       throw new UnauthorizedException();
     }
     if (!body.trackId || !body.status) {
@@ -34,6 +35,7 @@ export class InternalTextAnalysisController {
     await this.processing.updateTextAnalysisStatus({
       trackId: body.trackId,
       status: body.status,
+      runId: body.runId,
       s3Key: body.s3Key,
       error: body.error,
       processingTimeMs: body.processingTimeMs,
