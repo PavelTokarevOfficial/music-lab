@@ -44,6 +44,24 @@ in `src/app/providers/router/index.ts`.
 - Keep business behavior in composables/services or scoped feature modules rather
   than expanding monolithic page components.
 
+## Reference documentation and skills
+
+Local official documentation is vendored read-only under `../docs/references/`:
+
+- Vue 3: [../docs/references/vue/README.md](../docs/references/vue/README.md)
+- Feature-Sliced Design 2.1:
+  [../docs/references/fsd/README.md](../docs/references/fsd/README.md)
+
+Consult the relevant sections before implementing or reviewing frontend code.
+Never edit files inside `docs/references/`.
+
+Skills are centralized in the repository root at `../.agents/skills/`. For
+frontend tasks load the matching skill(s): `vue-development`,
+`fsd-architecture`, `component-design`, `state-management`,
+`api-integration`, or `code-review`. See
+[../AGENTS.md](../AGENTS.md#agent-skills) for the full routing table, including
+the NestJS skills used for `../back/`.
+
 ## Documentation requirement
 
 Before and after changing a frontend feature:

@@ -13,7 +13,18 @@ feature documents before changing API behavior.
 
 This app's version of NestJS is likely newer than what you know. https://docs.nestjs.com/llms.txt indexes its documentation, with a markdown page per chapter.
 
-The official NestJS agent skills are installed with `npx @nestjs/skills add --agent all`, which also updates them: the mistakes agents make in Nest apps, with recipes checked on the released packages. An agent loads a skill when a task matches it.
+The official NestJS agent skills are installed in the repository-level
+`../.agents/skills/` directory (see [../AGENTS.md](../AGENTS.md#agent-skills))
+and are updated in place from `back/` with:
+
+```bash
+npx @nestjs/skills add --dir ../.agents/skills
+```
+
+That refreshes the mistakes agents make in Nest apps, with recipes checked on
+the released packages, without creating a second copy under `back/`. Load the
+matching `nestjs*` skill when a task matches it; do not reinstall them into
+`back/.agents` or `back/.claude`.
 
 Nest has first-party packages for these, so check them before adding another library or writing your own:
 
