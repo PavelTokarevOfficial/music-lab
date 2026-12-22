@@ -46,11 +46,17 @@ is added later.
 - Global theme (zinc dark gray + amber): `front/src/app/styles/style.css`
 - Music page: `front/src/pages/music/ui/Music.vue`
 - Track detail page: `front/src/pages/music/ui/MusicTrack.vue`
-- Settings page and Data Table: `front/src/pages/settings/ui/Settings.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
-- Feature flag API helpers: `front/src/shared/lib/feature-flags.ts`
+- Presentational media components: `front/src/entities/track/`,
+  `front/src/entities/artist/`, `front/src/shared/ui/media-grid/`
+- Settings page and Data Table: `front/src/pages/settings/ui/Settings.vue`, `front/src/pages/settings/ui/FeatureFlagsPanel.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
+- Feature flag API helpers: `front/src/pages/settings/api/feature-flags.ts`
+- Shared music search feature: `front/src/features/music-search/ui/MusicSearch.vue`
 
-The project follows Feature-Sliced-style directories (`app`, `pages`,
-`widgets`) and public barrel exports where those exports already exist.
+The project follows Feature-Sliced Design 2.1 with `app`, `pages`,
+`entities`, `features`, `widgets`, and `shared` layers, split into `ui`,
+`model`, and `api` segments, and public barrel exports for cross-slice imports.
+Pages only compose and position components; presentational entity/shared
+components receive data and callbacks through props and emits.
 
 ## Backend implementation
 

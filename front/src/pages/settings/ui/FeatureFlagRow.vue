@@ -2,7 +2,7 @@
 import { Check, ChevronDown, LoaderCircle, Trash, X } from '@lucide/vue'
 import { Input } from '@/shared/ui/input'
 import { TableCell, TableRow } from '@/shared/ui/table'
-import type { FeatureFlag, FeatureFlagType } from '@/shared/lib/feature-flags'
+import type { FeatureFlag, FeatureFlagType } from '../api/feature-flags'
 
 const props = withDefaults(
     defineProps<{
@@ -10,7 +10,7 @@ const props = withDefaults(
         saving?: boolean
         mode?: 'edit' | 'create'
     }>(),
-    { saving: false, mode: 'edit' },
+    { saving: false, mode: 'edit' }
 )
 
 const emit = defineEmits<{
@@ -27,15 +27,12 @@ function onTypeChange(event: Event) {
         props.draft.value = current === 'true' || current === '1' ? 'true' : 'false'
     } else if (type === 'number') {
         const trimmed = props.draft.value.trim()
-        props.draft.value =
-            trimmed !== '' && Number.isFinite(Number(trimmed)) ? trimmed : '0'
+        props.draft.value = trimmed !== '' && Number.isFinite(Number(trimmed)) ? trimmed : '0'
     }
 }
 
 function onToggleBoolean(event: Event) {
-    props.draft.value = (event.target as HTMLInputElement).checked
-        ? 'true'
-        : 'false'
+    props.draft.value = (event.target as HTMLInputElement).checked ? 'true' : 'false'
 }
 </script>
 
@@ -127,8 +124,15 @@ function onToggleBoolean(event: Event) {
                     :aria-label="mode === 'create' ? 'Добавить' : 'Сохранить'"
                     class="inline-flex size-8 items-center justify-center rounded-md text-emerald-400 transition-colors hover:bg-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                    <LoaderCircle v-if="saving" :size="16" class="animate-spin" />
-                    <Check v-else :size="16" />
+                    <LoaderCircle
+                        v-if="saving"
+                        :size="16"
+                        class="animate-spin"
+                    />
+                    <Check
+                        v-else
+                        :size="16"
+                    />
                 </button>
                 <button
                     v-if="mode === 'create'"

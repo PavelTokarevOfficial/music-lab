@@ -14,7 +14,7 @@ processing pipeline.
 - Old `/music/artists` and `/music/tracks` URLs redirect to `/music`.
 - `/` renders the Home page with the global search button (see [application-shell.md](./application-shell.md)).
 - Search requests are proxied through the backend to Deezer.
-- Shared music search is implemented in `front/src/shared/ui/music-search` as a custom full-page overlay rather than a shadcn-vue Dialog; the overlay blurs the underlying page while the search body has no modal/card background.
+- Shared music search is implemented in `front/src/features/music-search` as a custom full-page overlay rather than a shadcn-vue Dialog; the overlay blurs the underlying page while the search body has no modal/card background.
 - The closed search control is a compact button with a search icon and label, not an input.
 - The open overlay shows a title above the input: `Глобальный поиск` on Home or `Поиск по медиатеке` in Медиатека. The title and input stay sticky while scrolling.
 - `scope="deezer"` (Home) searches only Deezer through `GET /music/search?q=` and shows Deezer artists and tracks.
@@ -41,16 +41,38 @@ processing pipeline.
 
 ## Frontend implementation
 
-- Music page: `front/src/pages/music/ui/Music.vue`
-- Media library UI: `front/src/pages/music/ui/MediaLibraryWidget.vue`
-- Artist detail page: `front/src/pages/music/ui/MusicArtist.vue`
-- Track detail page: `front/src/pages/music/ui/MusicTrack.vue`
-- Track detail UI: `front/src/pages/music/ui/TrackDetailWidget.vue`
-- Music route pages and their UI blocks live together in the `pages/music` slice; API/loading/removal logic lives in `front/src/pages/music/ui`.
-- Track progress display and per-track stop/start controls: `front/src/pages/music/ui/TrackStatus.vue`
-- Analysis API helpers: `front/src/shared/lib/music-analysis.ts`
-- Settings page and feature flag helpers: `front/src/pages/settings/ui/Settings.vue`, `front/src/shared/lib/feature-flags.ts`
-- Realtime composable: `front/src/shared/lib/music-realtime.ts`
+- Music pages live in the `pages/music` slice and compose components without
+  rendering lists or data states inline:
+  - pages: `front/src/pages/music/ui/Music.vue` (media library),
+    `front/src/pages/music/ui/MusicArtist.vue`,
+    `front/src/pages/music/ui/MusicTrack.vue`
+  - page model composables: `front/src/pages/music/model/use-media-library.ts`,
+    `front/src/pages/music/model/use-artist-detail.ts`,
+    `front/src/pages/music/model/use-track-detail.ts`,
+    `front/src/pages/music/model/use-track-status.ts`,
+    `front/src/pages/music/model/use-track-lyrics.ts`
+  - slice-specific API helpers: `front/src/pages/music/api/track-actions.ts`,
+    `front/src/pages/music/api/lyrics.ts`
+- Presentational entity components:
+  - track: `front/src/entities/track/ui/TrackList.vue`,
+    `TrackQueueStats.vue`, `TrackStatus.vue`, `TrackStatusIcons.vue`,
+    `TrackLyrics.vue`, `TrackDetailHeader.vue`, `TrackAudioPlayer.vue`
+  - track model helpers: `front/src/entities/track/model/track-stages.ts`,
+    `track-stats.ts`, `lyrics.ts`
+  - artist: `front/src/entities/artist/ui/ArtistGrid.vue`,
+    `ArtistProfile.vue`
+- Shared generic media grid for albums and playlists:
+  `front/src/shared/ui/media-grid/`
+- Shared music search feature: `front/src/features/music-search/`
+  (`ui/MusicSearch.vue`, `model/use-music-search.ts`)
+- Shared HTTP client, music API endpoints/DTOs, and realtime composable:
+  `front/src/shared/api/client.ts`, `front/src/shared/api/music.ts`,
+  `front/src/shared/api/music-realtime.ts`
+- Settings page and feature flag helpers: `front/src/pages/settings/ui/Settings.vue`,
+  `front/src/pages/settings/ui/FeatureFlagsPanel.vue`,
+  `front/src/pages/settings/ui/FeatureFlagRow.vue`,
+  `front/src/pages/settings/model/use-feature-flags.ts`,
+  `front/src/pages/settings/api/feature-flags.ts`
 - Routes: `/music`, `/music/artists/:deezerId`, `/music/tracks/:deezerId`
 - Header link: `front/src/widgets/header/ui/Header.vue`
 - API base: `VITE_API_URL`, with `http://localhost:3000` as fallback.

@@ -111,11 +111,16 @@ not pause active jobs.
 
 ## Frontend implementation
 
-- API helpers: `front/src/shared/lib/music-analysis.ts`
-- Stage rendering and per-track actions: `front/src/pages/music/ui/TrackStatus.vue`
+- API helpers: `front/src/pages/music/api/track-actions.ts`
+- Stage model and per-track actions: `front/src/pages/music/model/use-track-status.ts`,
+  `front/src/entities/track/model/track-stages.ts`
+- Stage rendering: `front/src/entities/track/ui/TrackStatus.vue`
 - Automatic-start settings: `front/src/pages/settings/ui/Settings.vue`,
-  `front/src/shared/lib/feature-flags.ts`
-- Realtime types: `front/src/shared/lib/music-realtime.ts`
+  `front/src/pages/settings/ui/FeatureFlagsPanel.vue`,
+  `front/src/pages/settings/model/use-feature-flags.ts`,
+  `front/src/pages/settings/api/feature-flags.ts`
+- Realtime composable and types: `front/src/shared/api/music-realtime.ts`,
+  `front/src/shared/api/music.ts`
 
 ## Backend implementation
 

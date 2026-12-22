@@ -84,5 +84,8 @@ Base path: `docs/references/fsd/`.
 - `front/src/shared/ui/<component>/` already has shadcn-style primitives
   (`button`, `input`, `dialog`, `table`, etc.) with per-component `index.ts`.
   Extend/reuse these before adding new primitives.
-- `front/src/widgets/` holds reusable page sections; `front/src/pages/` holds
-  route-level screens.
+- `front/src/entities/<name>/ui/` holds reusable dumb presentational components
+  (lists, cards, grids, status blocks) that receive data, loading/error state,
+  and callbacks via props/emits; `front/src/features/` holds cross-page
+  interactions; `front/src/pages/` route-level screens compose and position
+  these components without inline lists or async-state markup.

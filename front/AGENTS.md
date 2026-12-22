@@ -23,15 +23,28 @@ Use `npm run build` as the default verification command for frontend changes.
 
 ## Architecture
 
-The source uses a Feature-Sliced-style split:
+The source follows Feature-Sliced Design 2.1:
 
-- `src/app/` - app creation, providers, root UI, and global styles
-- `src/pages/` - route-level pages
-- `src/widgets/` - reusable page sections
+- `src/app/` - app creation, routes, root UI, and global styles
+- `src/pages/` - route-level pages with slice-local `ui`, `model`, and `api`
+  segments
+- `src/entities/` - reusable domain entities with dumb presentational `ui`
+  components and entity-level `model` helpers (for example `track`, `artist`)
+- `src/features/` - user interactions reused across pages (for example
+  `music-search`)
+- `src/widgets/` - reusable page sections (for example `header`)
+- `src/shared/` - shared HTTP client and endpoints (`api`), UI primitives
+  (`ui`), and helpers (`lib`)
 - `src/main.ts` - application entry point
 
-Prefer existing public barrels for imports across slices. Keep route definitions
-in `src/app/routes/index.ts`.
+Pages stay compositional: `pages/<slice>/ui` only connects components, passes
+props/emits, and positions them; page logic lives in `model`, and slice-specific
+requests in `api`. Presentational components in `entities`, `shared/ui`, and
+feature `ui` receive data, loading/error state, and callbacks via props and
+emits instead of fetching data or rendering page-level async states outside
+themselves. Reuse across pages moves into `features`, `entities`, or `shared`;
+do not create empty or speculative slices. Prefer existing public barrels for
+imports across slices. Keep route definitions in `src/app/routes/index.ts`.
 
 ## Implementation rules
 
@@ -40,9 +53,10 @@ in `src/app/routes/index.ts`.
 - Use lazy route imports for pages unless there is a documented reason not to.
 - Use environment-based API configuration instead of new hard-coded hosts when
   API integration grows.
-- Add loading and error states for asynchronous user-facing operations.
-- Keep business behavior in composables/services or scoped feature modules rather
-  than expanding monolithic page components.
+- Add loading and error states for asynchronous user-facing operations; render
+  error/loading state inside the component that owns the related data display.
+- Keep business behavior in composables/services or page/feature/entity `model`
+  modules rather than expanding page views or presentational components.
 
 ## Reference documentation and skills
 

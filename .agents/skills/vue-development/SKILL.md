@@ -72,10 +72,11 @@ Base path: `docs/references/vue/`. Upstream snapshot details and license:
 
 ## Project specifics
 
-- Routes live in `front/src/app/providers/router/index.ts`; keep pages lazy-loaded
+- Routes live in `front/src/app/routes/index.ts`; keep pages lazy-loaded
   unless a documented reason says otherwise.
 - UI primitives live in `front/src/shared/ui/<component>/` with a per-component
   `index.ts` public API.
-- Shared composables/helpers live in `front/src/shared/lib/`.
+- Shared API client/endpoints live in `front/src/shared/api/`; business-agnostic
+  helpers live in `front/src/shared/lib/`.
 - Keep the backend contract in sync with `docs/features/` when a UI change relies
   on API behavior.

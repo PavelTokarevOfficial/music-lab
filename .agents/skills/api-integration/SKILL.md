@@ -77,10 +77,11 @@ Base path: `docs/references/vue/`.
 
 ## Project specifics
 
-- Existing realtime helpers: `front/src/shared/lib/music-realtime.ts`,
-  `music-analysis.ts`; feature flags in `shared/lib/feature-flags.ts`.
-- Router and route-level data providers are in
-  `front/src/app/providers/router/index.ts`.
+- Shared HTTP client, music API endpoints/DTOs, and realtime composable:
+  `front/src/shared/api/client.ts`, `music.ts`, `music-realtime.ts`.
+- Slice-local API segments: `front/src/pages/music/api/` (track actions,
+  lyrics) and `front/src/pages/settings/api/feature-flags.ts`.
+- Router and route definitions are in `front/src/app/routes/index.ts`.
 - Feature contracts and implemented behavior are described in
   `docs/features/` — update the affected document in the same change.
 

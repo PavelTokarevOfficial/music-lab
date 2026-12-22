@@ -35,11 +35,15 @@ logic, or reviewing imports and public APIs in `front/`.
 
 ## Current project layout
 
-`front/src` currently has `app/`, `pages/`, `widgets/`, `shared/`, plus empty
-`entities/` and `features/` placeholders. Routes are in
-`app/providers/router/index.ts`; UI primitives are in `shared/ui/<component>/`
-with per-component `index.ts` barrels; shared composables/helpers are in
-`shared/lib/`.
+`front/src` has `app/`, `pages/`, `entities/`, `features/`, `widgets/`, and
+`shared/`. Routes are in `app/routes/index.ts`; UI primitives are in
+`shared/ui/<component>/` with per-component `index.ts` barrels; shared HTTP
+client, endpoints, and DTOs are in `shared/api/`; business-agnostic helpers are
+in `shared/lib/`. Page slices split into `ui`, `model`, and `api` segments:
+`ui` only composes and positions components, while `model`/`api` own page logic
+and requests. Reusable dumb presentational components live in `entities/<name>/ui`
+(for example tracks and artists) or `shared/ui`; cross-page interactions such as
+music search live in `features/`.
 
 ## Workflow
 

@@ -158,14 +158,24 @@ partition. Python consumers commit manually after a handler completes.
   `genre-analysis/models/mtg-jamendo`
 - Downloader Kafka consumer and yt-dlp progress parser:
   `track-downloader/app/main.py`
-- Frontend progress UI, analysis controls, and realtime composable:
-  `front/src/shared/lib/music-realtime.ts`,
-  `front/src/shared/lib/music-analysis.ts`,
-  `front/src/pages/music/ui/TrackStatus.vue`,
-  `front/src/pages/music/ui/TrackStatusIcons.vue`,
-  `front/src/pages/music/ui/MediaLibraryWidget.vue`,
-  `front/src/pages/music/ui/TrackDetailWidget.vue`,
-  `front/src/pages/music/ui/ArtistDetailWidget.vue`
+- Frontend API client, realtime, progress UI, and analysis controls:
+  `front/src/shared/api/client.ts`,
+  `front/src/shared/api/music.ts`,
+  `front/src/shared/api/music-realtime.ts`,
+  `front/src/pages/music/api/track-actions.ts`,
+  `front/src/pages/music/model/use-media-library.ts`,
+  `front/src/pages/music/model/use-artist-detail.ts`,
+  `front/src/pages/music/model/use-track-detail.ts`,
+  `front/src/pages/music/model/use-track-status.ts`,
+  `front/src/entities/track/model/track-stages.ts`,
+  `front/src/entities/track/model/track-stats.ts`,
+  `front/src/entities/track/ui/TrackStatus.vue`,
+  `front/src/entities/track/ui/TrackStatusIcons.vue`,
+  `front/src/entities/track/ui/TrackList.vue`,
+  `front/src/entities/track/ui/TrackQueueStats.vue`,
+  `front/src/pages/music/ui/Music.vue`,
+  `front/src/pages/music/ui/MusicTrack.vue`,
+  `front/src/pages/music/ui/MusicArtist.vue`
 - Prisma models:
   `back/prisma/schema.prisma` (`FavoriteTrack`, `TrackProcessingStatus`,
   `FeatureFlag`)

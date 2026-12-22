@@ -18,8 +18,9 @@ or deciding where shared state/business logic should live in `front/`.
 - Use `computed` for derived state; do not mirror derived values into refs or
   use `watch` where `computed` is enough.
 - Use `watch`/`watchEffect` for side effects only, with proper cleanup.
-- Extract reusable stateful logic into `use*` composables; see
-  `front/src/shared/lib/` for existing examples.
+- Extract reusable stateful logic into `use*` composables; see slice `model`
+  segments (for example `front/src/pages/music/model/` and
+  `front/src/pages/settings/model/`) and `front/src/features/` for examples.
 - Do not add a global store library (e.g. Pinia) or new abstraction without a
   concrete need; prefer composables and scoped state first.
 - Segment responsibilities in FSD:
@@ -27,7 +28,8 @@ or deciding where shared state/business logic should live in `front/`.
   - `api` — backend interactions and response mapping;
   - `lib` — slice-internal library code;
   - `shared/lib` — business-agnostic reusable logic/composables.
-- Keep business logic in composables/models and out of large page components.
+- Keep business logic in composables/models and out of page views and dumb
+  presentational components.
 - Do not edit `docs/references/`.
 
 ## Workflow
@@ -78,7 +80,8 @@ Base path: `docs/references/fsd/`.
 
 ## Project specifics
 
-- Existing shared composables/helpers: `front/src/shared/lib/feature-flags.ts`,
-  `music-analysis.ts`, `music-realtime.ts`, `utils.ts`. Inspect these before
-  creating a new one.
+- Existing composables live in slice `model` segments and
+  `front/src/features/music-search/model/`; shared realtime is in
+  `front/src/shared/api/music-realtime.ts`, and `front/src/shared/lib/utils.ts`
+  holds the shared class-name helper. Inspect these before creating a new one.
 - No global state-store dependency is currently installed; justify any addition.

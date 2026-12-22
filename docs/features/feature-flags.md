@@ -82,8 +82,10 @@ Feature flag shape:
 
 ## Frontend implementation
 
-- API helpers: `front/src/shared/lib/feature-flags.ts`
-- Settings page and Data Table: `front/src/pages/settings/ui/Settings.vue`
+- API helpers: `front/src/pages/settings/api/feature-flags.ts`
+- Settings state and CRUD logic: `front/src/pages/settings/model/use-feature-flags.ts`
+- Settings page layout: `front/src/pages/settings/ui/Settings.vue`
+- Feature flags table panel: `front/src/pages/settings/ui/FeatureFlagsPanel.vue`
 - Editable row component: `front/src/pages/settings/ui/FeatureFlagRow.vue`
 - Table primitives added via shadcn-vue CLI: `front/src/shared/ui/table/`
   (`@tanstack/vue-table` dependency in `front/package.json`)

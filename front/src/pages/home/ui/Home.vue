@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MusicSearch } from '@/shared/ui/music-search'
+import { MusicSearch } from '@/features/music-search'
 </script>
 
 <template>
