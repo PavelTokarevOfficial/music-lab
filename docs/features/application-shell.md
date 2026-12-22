@@ -39,8 +39,8 @@ is added later.
 
 - App entry: `front/src/main.ts`
 - App factory: `front/src/app/app.ts`
-- Root component: `front/src/app/ui/App.vue`
-- Router: `front/src/app/providers/router/index.ts`
+- Root component: `front/src/app/App.vue`
+- Router: `front/src/app/routes/index.ts`
 - Header widget: `front/src/widgets/header/ui/Header.vue`
 - Home page: `front/src/pages/home/ui/Home.vue`
 - Global theme (zinc dark gray + amber): `front/src/app/styles/style.css`

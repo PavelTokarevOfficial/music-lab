@@ -31,7 +31,7 @@ The source uses a Feature-Sliced-style split:
 - `src/main.ts` - application entry point
 
 Prefer existing public barrels for imports across slices. Keep route definitions
-in `src/app/providers/router/index.ts`.
+in `src/app/routes/index.ts`.
 
 ## Implementation rules
 

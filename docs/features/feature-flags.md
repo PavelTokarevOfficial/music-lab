@@ -88,7 +88,7 @@ Feature flag shape:
 - Table primitives added via shadcn-vue CLI: `front/src/shared/ui/table/`
   (`@tanstack/vue-table` dependency in `front/package.json`)
 - Header gear link: `front/src/widgets/header/ui/Header.vue`
-- Route `/settings`: `front/src/app/providers/router/index.ts`
+- Route `/settings`: `front/src/app/routes/index.ts`
 
 ## Backend implementation
 

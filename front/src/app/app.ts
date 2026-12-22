@@ -1,6 +1,6 @@
 import { createApp } from 'vue'
-import App from '@/app/ui/App.vue'
-import { router } from '@/app/providers/router/index'
+import App from '@/app/App.vue'
+import { router } from '@/app/routes'
 import '@/app/styles/style.css'
 
 export function createAppInstance() {

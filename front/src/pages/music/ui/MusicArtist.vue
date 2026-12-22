@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArtistDetailWidget } from '@/widgets/music'
+import ArtistDetailWidget from './ArtistDetailWidget.vue'
 </script>
 
 <template>

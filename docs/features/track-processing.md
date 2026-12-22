@@ -161,11 +161,11 @@ partition. Python consumers commit manually after a handler completes.
 - Frontend progress UI, analysis controls, and realtime composable:
   `front/src/shared/lib/music-realtime.ts`,
   `front/src/shared/lib/music-analysis.ts`,
-  `front/src/widgets/music/ui/TrackStatus.vue`,
-  `front/src/widgets/music/ui/TrackStatusIcons.vue`,
-  `front/src/widgets/music/ui/MediaLibraryWidget.vue`,
-  `front/src/widgets/music/ui/TrackDetailWidget.vue`,
-  `front/src/widgets/music/ui/ArtistDetailWidget.vue`
+  `front/src/pages/music/ui/TrackStatus.vue`,
+  `front/src/pages/music/ui/TrackStatusIcons.vue`,
+  `front/src/pages/music/ui/MediaLibraryWidget.vue`,
+  `front/src/pages/music/ui/TrackDetailWidget.vue`,
+  `front/src/pages/music/ui/ArtistDetailWidget.vue`
 - Prisma models:
   `back/prisma/schema.prisma` (`FavoriteTrack`, `TrackProcessingStatus`,
   `FeatureFlag`)

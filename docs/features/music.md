@@ -42,12 +42,12 @@ processing pipeline.
 ## Frontend implementation
 
 - Music page: `front/src/pages/music/ui/Music.vue`
-- Media library widget: `front/src/widgets/music/ui/MediaLibraryWidget.vue`
+- Media library UI: `front/src/pages/music/ui/MediaLibraryWidget.vue`
 - Artist detail page: `front/src/pages/music/ui/MusicArtist.vue`
 - Track detail page: `front/src/pages/music/ui/MusicTrack.vue`
-- Track detail widget: `front/src/widgets/music/ui/TrackDetailWidget.vue`
-- Music route pages only compose widgets; API/loading/removal logic lives in `front/src/widgets/music/ui`.
-- Track progress display and per-track stop/start controls: `front/src/widgets/music/ui/TrackStatus.vue`
+- Track detail UI: `front/src/pages/music/ui/TrackDetailWidget.vue`
+- Music route pages and their UI blocks live together in the `pages/music` slice; API/loading/removal logic lives in `front/src/pages/music/ui`.
+- Track progress display and per-track stop/start controls: `front/src/pages/music/ui/TrackStatus.vue`
 - Analysis API helpers: `front/src/shared/lib/music-analysis.ts`
 - Settings page and feature flag helpers: `front/src/pages/settings/ui/Settings.vue`, `front/src/shared/lib/feature-flags.ts`
 - Realtime composable: `front/src/shared/lib/music-realtime.ts`

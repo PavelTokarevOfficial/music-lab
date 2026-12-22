@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Header } from '@/widgets'
+import { Header } from '@/widgets/header'
 import { ToastProvider } from 'reka-ui'
 import { Toaster } from '@/shared/ui/toast'
 </script>

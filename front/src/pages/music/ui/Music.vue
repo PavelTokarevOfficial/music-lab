@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MediaLibraryWidget } from '@/widgets/music'
+import MediaLibraryWidget from './MediaLibraryWidget.vue'
 </script>
 
 <template>

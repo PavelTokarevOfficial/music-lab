@@ -1,10 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-const Home = () => import('@/pages/home/ui/Home.vue')
-const Music = () => import('@/pages/music/ui/Music.vue')
-const MusicArtist = () => import('@/pages/music/ui/MusicArtist.vue')
-const MusicTrack = () => import('@/pages/music/ui/MusicTrack.vue')
-const Settings = () => import('@/pages/settings/ui/Settings.vue')
+const Home = () => import('@/pages/home').then((module) => module.Home)
+const Music = () => import('@/pages/music').then((module) => module.Music)
+const MusicArtist = () => import('@/pages/music').then((module) => module.MusicArtist)
+const MusicTrack = () => import('@/pages/music').then((module) => module.MusicTrack)
+const Settings = () => import('@/pages/settings').then((module) => module.Settings)
 
 export const router = createRouter({
     history: createWebHistory(),
