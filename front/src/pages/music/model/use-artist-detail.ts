@@ -6,8 +6,10 @@ import {
     type FavoriteTrackProgress,
     type MusicSnapshot,
 } from '@/shared/api'
+import { usePlayerStore } from '@/widgets/player'
 
 export function useArtistDetail(artistId: () => string) {
+    const player = usePlayerStore()
     const artist = ref<FavoriteArtist | null>(null)
     const tracks = ref<FavoriteTrackProgress[]>([])
     const loading = ref(true)
@@ -45,10 +47,14 @@ export function useArtistDetail(artistId: () => string) {
         }
     }
 
+    function playTrack(track: FavoriteTrackProgress) {
+        player.playFromQueue(tracks.value, track)
+    }
+
     onMounted(() => {
         void load()
     })
     watch(artistId, load)
 
-    return { artist, tracks, loading, error }
+    return { artist, tracks, loading, error, playTrack }
 }

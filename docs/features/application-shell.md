@@ -7,6 +7,9 @@ Provide the shared page layout and navigation between the main application pages
 ## Current behavior
 
 - The application mounts one shared root component.
+- `PlayerProvider` wraps the whole application (header, routed page, and
+  toaster) so the global bottom audio player keeps playing across route changes
+  (see [player.md](./player.md)).
 - A fixed, centered, translucent header floats at the top of the viewport with
   backdrop blur and rounded pill shape. It contains icon-and-text links:
   Главная, Медиатека, and Настройки.
@@ -27,7 +30,7 @@ Provide the shared page layout and navigation between the main application pages
 | `/` | Home | Global Deezer search button |
 | `/music` | Медиатека | Stats pill + search button, favorites track list and artists grid |
 | `/music/artists/:id` | Artist detail | Shows an artist and saved tracks from the media library |
-| `/music/tracks/:deezerId` | Track detail | Shows track status, analysis results, and audio player (minimal styling) |
+| `/music/tracks/:deezerId` | Track detail | Shows track status, analysis results, and lyrics; playback is handled by the global bottom player |
 | `/settings` | Application settings | Lists database-backed feature flags in an editable Data Table with search, sorting, typed values, create, edit, and delete |
 
 Old `/music/artists` and `/music/tracks` URLs redirect to `/music`.
@@ -40,8 +43,10 @@ is added later.
 - App entry: `front/src/main.ts`
 - App factory: `front/src/app/app.ts`
 - Root component: `front/src/app/App.vue`
+- Pinia registration: `front/src/app/app.ts`
 - Router: `front/src/app/routes/index.ts`
 - Header widget: `front/src/widgets/header/ui/Header.vue`
+- Player provider widget: `front/src/widgets/player/`
 - Home page: `front/src/pages/home/ui/Home.vue`
 - Global theme (zinc dark gray + amber): `front/src/app/styles/style.css`
 - Music page: `front/src/pages/music/ui/Music.vue`
@@ -69,6 +74,8 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
 - Verify the header stays fixed, centered, content-width, and blurs content
   scrolling underneath it.
 - Verify that page navigation does not require a full reload.
+- Start a track and verify the bottom player persists while navigating
+  between pages.
 - Verify the zinc gray background and amber accents across pages.
 - Click the header gear icon and verify `/settings` shows the feature flag Data Table with editable rows.
 

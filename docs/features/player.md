@@ -1,0 +1,123 @@
+# Audio player
+
+## Purpose
+
+Provide one application-wide audio player with a play queue that keeps playing
+across route changes and ensures only one track plays at a time.
+
+## Current behavior
+
+- A single Pinia player store holds the current track, playback queue, current
+  queue index, playback state, current time, duration, volume, loading state,
+  and playback error.
+- `PlayerProvider` wraps the whole application (header, routed page, and
+  toaster) in `App.vue` and owns the single shared `<audio>` element.
+- Track lists show a play button overlay when hovering a track cover; pressing
+  it loads the track into the player store and starts playback.
+- Starting a track from the media library creates the queue from the favorite
+  tracks list; starting a track from an artist page creates the queue from that
+  artist's tracks. Only tracks with a `publicUrl` are added to the queue.
+- When a track ends, the next track in the queue starts automatically. When the
+  last track ends, playback stops on that track.
+- Tracks whose audio is not ready (`publicUrl` is empty) show a disabled play
+  button with an explanatory tooltip.
+- When a track is loaded, a centered floating bottom player bar appears with
+  cover, title (linking to the track detail page), artist, previous/play/next
+  controls with play centered and elapsed/total time next to them, a queue
+  button, and a mute toggle with a volume slider popup above the icon. There is
+  no close button; the track stays loaded and can be paused.
+- The queue dialog shows queued tracks with the current track highlighted;
+  clicking a track plays it, each row has a remove button, and the dialog has a
+  clear-queue action. Clearing the queue stops playback and hides the player.
+- Playback progress fills the player background from left to right; a thin
+  seek line appears at the top edge of the player on hover and supports
+  seeking.
+- Navigating between routes does not interrupt playback.
+- A single audio element is used for all tracks, so starting another track
+  replaces the current one and never plays two tracks simultaneously.
+
+## Frontend implementation
+
+- Pinia registration: `front/src/app/app.ts` (`createPinia()` installed before
+  the router). `@vue/devtools-api` is used by Pinia for Vue DevTools
+  integration; no additional app-level setup is required.
+- Root provider wrapper: `front/src/app/App.vue`
+- Player widget slice: `front/src/widgets/player/`
+  - `model/player-store.ts` — `usePlayerStore` Pinia store and the minimal
+    `PlayerTrack` contract used by playback and the queue
+  - `model/use-player-audio.ts` — composable that synchronizes the shared audio
+    element with store state (source loading, play/pause, volume, time, seek,
+    and end/error handling)
+  - `ui/PlayerProvider.vue` — provider wrapper that renders the shared audio
+    element and player bar
+  - `ui/PlayerBar.vue` — fixed bottom player UI
+  - `ui/PlayerQueueDialog.vue` — queue dialog built on shared `Dialog`
+    primitives
+  - `index.ts` — public API
+- Track list play overlay: `front/src/entities/track/ui/TrackList.vue`
+  (emits `play`)
+- Pages using playback: `front/src/pages/music/ui/Music.vue`,
+  `front/src/pages/music/ui/MusicArtist.vue`; their model composables
+  (`use-media-library.ts`, `use-artist-detail.ts`) call
+  `player.playFromQueue(tracks, track)` with the page's track list
+- Shared track DTO: `front/src/shared/api/music.ts`
+  (`FavoriteTrackProgress` structurally satisfies `PlayerTrack`, including
+  `publicUrl`)
+
+## UI contract
+
+- Track list: hovering the cover reveals a centered play button; clicking emits
+  `play` with the track. The button is disabled when `publicUrl` is absent.
+- Bottom bar: centered floating bar near the bottom of the viewport with the
+  same translucent background (`bg-zinc-900/10`), subtle border, and backdrop
+  blur as the header; visible only while a track is loaded.
+- Bottom bar layout: track info on the left, centered previous/play/next
+  controls with play strictly centered in the bar, and elapsed/total time beside
+  the controls (hidden on narrow screens). Queue and volume icons sit on the
+  right.
+- Volume slider appears in a floating popup with a solid dark background above
+  the volume icon on hover or focus, with a short close delay so the pointer can
+  move from the icon to the slider; revealing it does not shift the play button
+  or other controls.
+- Queue icon opens the queue dialog; queue rows allow jumping to a track or
+  removing it, and the footer has a full-width «Очистить очередь» button. The
+  dialog uses a rounded translucent panel with a dimmed blurred overlay and a
+  round translucent close button.
+- Hovering the player reveals the top seek line; the progress fill in the bar
+  background is always visible.
+- The player has no close button; it remains visible with the current track
+  unless the queue is cleared.
+- The page content receives bottom padding while the player bar is visible so
+  the last row is not covered.
+
+## Backend implementation
+
+Not applicable. Playback uses the public S3 track URL already returned by the
+music API as `publicUrl`.
+
+## Validation
+
+- Run `npm run build` in `front/`.
+- Open `/music`, hover a favorite track cover, click play, and verify the bottom
+  player appears and starts playback.
+- Navigate to `/music/artists/:id`, `/music/tracks/:deezerId`, `/`, and
+  `/settings` while playing and verify playback continues.
+- Start another track from a list and verify the previous track stops and only
+  one audio element is playing.
+- Start a track from `/music`, let it finish, and verify the next favorite
+  track starts automatically; verify the same on an artist page using that
+  artist's queue.
+- Use previous/next controls and verify play stays centered; verify the queue
+  dialog opens, jumps to a track, removes a row, and clears the queue (stopping
+  playback and hiding the bar).
+- Hover the player to reveal the top seek line, hover the volume icon to reveal
+  the slider above it without shifting controls, and verify mute toggle works.
+- Verify tracks without `publicUrl` cannot be started from the list.
+
+## Known limitations
+
+- Queue is built from the list where playback started and is not persisted;
+  there is no shuffle or repeat mode.
+- Playback state is not persisted across full page reloads.
+- Volume is not persisted across full page reloads.
+- Mobile full-screen player is not implemented.

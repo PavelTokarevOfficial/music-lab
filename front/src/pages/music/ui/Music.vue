@@ -14,6 +14,7 @@ const {
     albumItems,
     playlistItems,
     onFavoritesChanged,
+    playTrack,
     removeTrack,
     removeArtist,
 } = useMediaLibrary()
@@ -40,6 +41,7 @@ const {
                     show-status
                     show-remove
                     @remove="removeTrack"
+                    @play="playTrack"
                 />
 
                 <template v-if="!loading && !error">

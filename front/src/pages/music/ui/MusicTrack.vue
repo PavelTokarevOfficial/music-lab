@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
-import { TrackAudioPlayer, TrackDetailHeader, TrackLyrics, TrackStatus } from '@/entities/track'
+import { TrackDetailHeader, TrackLyrics, TrackStatus } from '@/entities/track'
 import { useTrackDetail } from '../model/use-track-detail'
 import { useTrackLyrics } from '../model/use-track-lyrics'
 import { useTrackStatus } from '../model/use-track-status'
@@ -19,7 +19,7 @@ const {
 
 <template>
     <main class="min-h-screen bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100">
-        <div class="mx-auto max-w-5xl">
+        <div class="mx-auto max-w-6xl">
             <RouterLink
                 to="/music"
                 class="text-sm text-amber-400 hover:underline"
@@ -42,10 +42,6 @@ const {
                     :error-message="errorMessage"
                     :genres="genres"
                     @action="runAction"
-                />
-                <TrackAudioPlayer
-                    class="mt-5"
-                    :src="track.publicUrl"
                 />
                 <TrackLyrics
                     class="mt-3"

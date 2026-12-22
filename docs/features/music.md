@@ -26,11 +26,11 @@ processing pipeline.
 - Search results show available cover or artist images and primary metadata.
 - Users can add/remove artists and tracks from favorites.
 - Favorites are loaded from PostgreSQL when the page opens.
-- Media library track rows show cover, title, artist/album, compact inline status icons (download, genre analysis, text analysis, done), and a remove button; clicking a title opens the track detail page `/music/tracks/:deezerId`.
+- Media library track rows show cover, title, artist/album, compact inline status icons (download, genre analysis, text analysis, done), and a remove button; hovering a cover shows a play button that starts the track in the global player, and clicking a title opens the track detail page `/music/tracks/:deezerId` (see [player.md](./player.md)).
 - Media library artists use the same avatar-grid cards as search results, with a heart button to remove from favorites.
 - After the artists section, Медиатека renders «Альбомы» and «Плейлисты» sections with Yandex-Music-like square cover cards; these are static layout placeholders with no backend data yet.
-- Artist detail route `/music/artists/:id` shows the artist and saved tracks from the media library; track titles link to the track detail page.
-- The track detail page shows the track status trace, analysis results, and a native `<audio controls>` player using the direct public S3 URL returned as `publicUrl`; its styling is intentionally minimal/placeholder for now.
+- Artist detail route `/music/artists/:id` shows the artist and saved tracks from the media library; track titles link to the track detail page, and covers have the same hover play button as the media library.
+- The track detail page shows the track status trace, analysis results, and lyrics. Audio playback is handled only by the global bottom player (see [player.md](./player.md)), using the direct public S3 URL returned as `publicUrl`; the page no longer embeds a separate `<audio>` player.
 - Saved tracks store the Deezer artist ID and are linked to a favorite artist in PostgreSQL when that artist exists.
 - Adding a track favorite saves the favorite immediately and responds without waiting for audio.
 - In the background, the track is queued for download through Kafka, then uploaded to S3 under `tracks/<deezerId>/<filename>`. Genre and text analyses are then enqueued independently according to the feature flags on the settings page.
@@ -56,7 +56,9 @@ processing pipeline.
 - Presentational entity components:
   - track: `front/src/entities/track/ui/TrackList.vue`,
     `TrackQueueStats.vue`, `TrackStatus.vue`, `TrackStatusIcons.vue`,
-    `TrackLyrics.vue`, `TrackDetailHeader.vue`, `TrackAudioPlayer.vue`
+    `TrackLyrics.vue`, `TrackDetailHeader.vue`
+  - global audio player widget: `front/src/widgets/player/` (see
+    [player.md](./player.md))
   - track model helpers: `front/src/entities/track/model/track-stages.ts`,
     `track-stats.ts`, `lyrics.ts`
   - artist: `front/src/entities/artist/ui/ArtistGrid.vue`,
@@ -135,7 +137,8 @@ WebSocket events are documented in
 - Use the search button on `/music` and verify only media-library favorites appear.
 - Verify the stats pill and search button share the top row of Медиатека, followed by «Избранное» tracks in one column and the artists grid.
 - Add and remove favorites, reopen the page, and verify PostgreSQL-backed local results.
-- Open a track from the media library and verify status, results, and audio appear on `/music/tracks/:deezerId`.
+- Open a track from the media library and verify status, results, and lyrics appear on `/music/tracks/:deezerId`.
+- Hover a favorite track cover on `/music` or an artist page, start playback, and verify the global bottom player persists across routes and only one track plays at a time.
 - Add a track favorite and verify progress updates over the WebSocket, the MP3
   appears in S3, `FavoriteTrack.s3Key` is populated, and analysis results are
   stored on the track row.

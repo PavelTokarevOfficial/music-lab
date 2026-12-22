@@ -1,4 +1,3 @@
-export { default as TrackAudioPlayer } from './ui/TrackAudioPlayer.vue'
 export { default as TrackDetailHeader } from './ui/TrackDetailHeader.vue'
 export { default as TrackList } from './ui/TrackList.vue'
 export { default as TrackLyrics } from './ui/TrackLyrics.vue'

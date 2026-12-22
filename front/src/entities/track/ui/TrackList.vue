@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Play } from '@lucide/vue'
 import type { FavoriteTrackProgress } from '@/shared/api'
 import TrackStatusIcons from './TrackStatusIcons.vue'
 
@@ -26,6 +27,7 @@ withDefaults(
 
 const emit = defineEmits<{
     remove: [track: FavoriteTrackProgress]
+    play: [track: FavoriteTrackProgress]
 }>()
 </script>
 
@@ -65,11 +67,31 @@ const emit = defineEmits<{
                     :key="track.deezerId"
                     class="flex items-center gap-3 rounded-xl bg-zinc-800 p-1.5 pr-4"
                 >
-                    <img
-                        :src="track.albumCoverMedium || track.albumCover || ''"
-                        :alt="track.title"
-                        class="h-16 w-16 shrink-0 rounded-lg object-cover"
-                    />
+                    <div class="group relative h-16 w-16 shrink-0 overflow-hidden rounded-lg">
+                        <img
+                            :src="track.albumCoverMedium || track.albumCover || ''"
+                            :alt="track.title"
+                            class="h-full w-full object-cover"
+                        />
+                        <button
+                            type="button"
+                            @click="emit('play', track)"
+                            :disabled="!track.publicUrl"
+                            :title="
+                                track.publicUrl
+                                    ? 'Воспроизвести'
+                                    : 'Трек ещё не готов к воспроизведению'
+                            "
+                            :aria-label="`Воспроизвести ${track.title}`"
+                            class="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed disabled:group-hover:opacity-60"
+                        >
+                            <Play
+                                :size="24"
+                                fill="currentColor"
+                                class="translate-x-0.5 text-white"
+                            />
+                        </button>
+                    </div>
                     <div class="min-w-0 flex-1">
                         <RouterLink
                             :to="`/music/tracks/${track.deezerId}`"

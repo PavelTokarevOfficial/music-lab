@@ -12,6 +12,7 @@ import {
 import type { ArtistGridItem } from '@/entities/artist'
 import { computeTrackQueueStats, type TrackQueueStatsData } from '@/entities/track'
 import type { MediaGridItem } from '@/shared/ui/media-grid'
+import { usePlayerStore } from '@/widgets/player'
 
 const placeholderAlbums: MediaGridItem[] = Array.from({ length: 5 }, (_, index) => ({
     id: `album-${index}`,
@@ -28,6 +29,7 @@ const placeholderPlaylists: MediaGridItem[] = Array.from({ length: 5 }, (_, inde
 }))
 
 export function useMediaLibrary() {
+    const player = usePlayerStore()
     const artists = ref<FavoriteArtist[]>([])
     const tracks = ref<FavoriteTrackProgress[]>([])
     const loading = ref(true)
@@ -80,6 +82,10 @@ export function useMediaLibrary() {
         void load({ silent: true })
     }
 
+    function playTrack(track: FavoriteTrackProgress) {
+        player.playFromQueue(tracks.value, track)
+    }
+
     async function removeTrack(track: FavoriteTrackProgress) {
         try {
             await removeFavoriteTrack(track.deezerId)
@@ -111,6 +117,7 @@ export function useMediaLibrary() {
         albumItems: placeholderAlbums,
         playlistItems: placeholderPlaylists,
         onFavoritesChanged,
+        playTrack,
         removeTrack,
         removeArtist,
     }

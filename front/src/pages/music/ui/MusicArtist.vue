@@ -5,12 +5,12 @@ import { TrackList } from '@/entities/track'
 import { useArtistDetail } from '../model/use-artist-detail'
 
 const route = useRoute()
-const { artist, tracks, loading, error } = useArtistDetail(() => String(route.params.id))
+const { artist, tracks, loading, error, playTrack } = useArtistDetail(() => String(route.params.id))
 </script>
 
 <template>
     <main class="min-h-screen bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100">
-        <div class="mx-auto max-w-5xl">
+        <div class="mx-auto max-w-6xl">
             <RouterLink
                 to="/music"
                 class="text-sm text-amber-400 hover:underline"
@@ -31,6 +31,7 @@ const { artist, tracks, loading, error } = useArtistDetail(() => String(route.pa
                 :tracks="tracks"
                 empty-text="У этого артиста пока нет сохранённых треков."
                 :show-artist="false"
+                @play="playTrack"
             />
         </div>
     </main>
