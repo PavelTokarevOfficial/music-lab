@@ -33,6 +33,22 @@ model FavoriteArtist {
   tracks        FavoriteTrack[]
 }
 
+model FavoritePlaylist {
+  id            String   @id @default(cuid())
+  deezerId      String   @unique
+  title         String
+  nbTracks      Int?
+  picture       String?
+  pictureSmall  String?
+  pictureMedium String?
+  pictureBig    String?
+  pictureXl     String?
+  link          String?
+  metadata      Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
 model FavoriteTrack {
   id                           String                @id @default(cuid())
   deezerId                     String                @unique

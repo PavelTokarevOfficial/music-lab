@@ -9,12 +9,16 @@ withDefaults(
         emptyText?: string
         loading?: boolean
         error?: string
+        linkBase?: string
+        seeAllTo?: string
     }>(),
     {
         title: '',
         emptyText: '',
         loading: false,
         error: '',
+        linkBase: '/music/artists',
+        seeAllTo: '',
     }
 )
 
@@ -25,12 +29,24 @@ const emit = defineEmits<{
 
 <template>
     <section>
-        <h2
-            v-if="title"
-            class="mb-4 text-sm font-semibold uppercase tracking-wide text-zinc-400"
+        <div
+            v-if="title || seeAllTo"
+            class="mb-4 flex items-center justify-between gap-4"
         >
-            {{ title }}
-        </h2>
+            <h2
+                v-if="title"
+                class="text-sm font-semibold uppercase tracking-wide text-zinc-400"
+            >
+                {{ title }}
+            </h2>
+            <RouterLink
+                v-if="seeAllTo"
+                :to="seeAllTo"
+                class="text-sm font-medium text-amber-400 hover:underline"
+            >
+                Смотреть все
+            </RouterLink>
+        </div>
         <p
             v-if="error"
             class="mb-4 rounded-xl bg-red-950 px-4 py-3 text-red-200"
@@ -60,7 +76,7 @@ const emit = defineEmits<{
                     class="relative min-w-0 text-center"
                 >
                     <RouterLink
-                        :to="`/music/artists/${artist.id}`"
+                        :to="`${linkBase}/${artist.id}`"
                         class="block"
                     >
                         <img

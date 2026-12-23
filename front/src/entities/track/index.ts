@@ -1,3 +1,4 @@
+export { default as ChartTrackList } from './ui/ChartTrackList.vue'
 export { default as TrackDetailHeader } from './ui/TrackDetailHeader.vue'
 export { default as TrackList } from './ui/TrackList.vue'
 export { default as TrackLyrics } from './ui/TrackLyrics.vue'

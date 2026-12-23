@@ -18,7 +18,8 @@ Provide the shared page layout and navigation between the main application pages
   tint.
 - The application uses a zinc dark-gray background without shadows, with amber
   as the accent color.
-- `/` renders the Home page with the global search button.
+- `/` renders the Home page with the global search button, Deezer chart sections (tracks, artists, albums, charts, genres), 30-second track previews, and favorite hearts on chart tracks. Home catalog list/detail pages are nested under this parent route.
+- `/music` renders the Медиатека overview, and all media-library catalog list/detail pages are nested under the `/music` parent route.
 - Vue Router changes the page displayed below the header.
 - Routes are lazy-loaded.
 - The old Music Lab testing page and its header tab were removed.
@@ -27,13 +28,30 @@ Provide the shared page layout and navigation between the main application pages
 
 | URL | Page | UI behavior |
 | --- | --- | --- |
-| `/` | Home | Global Deezer search button |
-| `/music` | Медиатека | Stats pill + search button, favorites track list and artists grid |
-| `/music/artists/:id` | Artist detail | Shows an artist and saved tracks from the media library |
+| `/` | Home | Global Deezer search button, Deezer chart sections (12 tracks, 10 artists/albums/charts/genres), section «Смотреть все» links, track preview playback and add-to-favorites |
+| `/tracks` | Home tracks list | Deezer chart tracks with preview play/pause, hearts, paginated loading on scroll |
+| `/artists` | Home artists list | Deezer chart artists with paginated loading on scroll |
+| `/artists/:id` | Home artist detail | Deezer artist and top tracks with preview playback and hearts |
+| `/albums` | Home albums list | Deezer chart albums with paginated loading on scroll |
+| `/albums/:id` | Home album detail | Deezer album metadata and tracks with preview playback and hearts |
+| `/charts` | Home charts list | Deezer chart playlists with paginated loading on scroll |
+| `/charts/:id` | Home chart detail | Deezer playlist tracks with preview playback, hearts, and add/remove from Медиатека |
+| `/genres` | Home genres list | Deezer genres with paginated loading on scroll |
+| `/genres/:id` | Home genre detail | Deezer genre metadata, top tracks with preview playback and hearts, and genre artists |
+| `/music` | Медиатека | Stats pill + search button, 12 favorite tracks in two columns, artists/albums/playlists previews with «Смотреть все» links |
+| `/music/tracks` | Library tracks list | Paginated favorite tracks in two columns with status icons, remove and play controls |
 | `/music/tracks/:deezerId` | Track detail | Shows track status, analysis results, and lyrics; playback is handled by the global bottom player |
+| `/music/artists` | Library artists list | Paginated favorite artists with remove controls |
+| `/music/artists/:id` | Library artist detail | Shows an artist and saved tracks from the media library |
+| `/music/albums` | Library albums list | Paginated albums derived from saved tracks |
+| `/music/albums/:albumId` | Library album detail | Shows album metadata and its saved tracks from the media library |
+| `/music/playlists` | Library playlists list | Paginated saved playlists from PostgreSQL |
+| `/music/playlists/:deezerId` | Library playlist detail | Shows a saved playlist and its Deezer track data |
 | `/settings` | Application settings | Lists database-backed feature flags in an editable Data Table with search, sorting, typed values, create, edit, and delete |
 
-Old `/music/artists` and `/music/tracks` URLs redirect to `/music`.
+Home routes are children of `/` and Медиатека routes are children of `/music`;
+the same catalog list/detail pages are reused with a `source` prop that selects
+Deezer or PostgreSQL data.
 
 Unknown routes use Vue Router's default behavior unless routing fallback logic
 is added later.
@@ -47,12 +65,21 @@ is added later.
 - Router: `front/src/app/routes/index.ts`
 - Header widget: `front/src/widgets/header/ui/Header.vue`
 - Player provider widget: `front/src/widgets/player/`
-- Home page: `front/src/pages/home/ui/Home.vue`
+- Home page: `front/src/pages/home/ui/Home.vue`,
+  `front/src/pages/home/ui/HomeLayout.vue`,
+  `front/src/pages/home/model/use-home.ts`
 - Global theme (zinc dark gray + amber): `front/src/app/styles/style.css`
-- Music page: `front/src/pages/music/ui/Music.vue`
+- Music pages: `front/src/pages/music/ui/Music.vue`,
+  `MusicLayout.vue`, shared catalog list/detail pages
+  (`MediaTracksPage.vue`, `MediaArtistsPage.vue`, `MediaArtistPage.vue`,
+  `MediaAlbumsPage.vue`, `MediaAlbumPage.vue`, `MediaPlaylistsPage.vue`,
+  `MediaPlaylistPage.vue`), Home-only genre pages (`MediaGenresPage.vue`,
+  `MediaGenrePage.vue`), `CatalogListShell.vue`, `MediaDetailHeader.vue`
 - Track detail page: `front/src/pages/music/ui/MusicTrack.vue`
 - Presentational media components: `front/src/entities/track/`,
   `front/src/entities/artist/`, `front/src/shared/ui/media-grid/`
+- Paginated/infinite scroll helpers: `front/src/shared/lib/use-paginated-list.ts`,
+  `front/src/shared/lib/use-infinite-scroll.ts`
 - Settings page and Data Table: `front/src/pages/settings/ui/Settings.vue`, `front/src/pages/settings/ui/FeatureFlagsPanel.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
 - Feature flag API helpers: `front/src/pages/settings/api/feature-flags.ts`
 - Shared music search feature: `front/src/features/music-search/ui/MusicSearch.vue`
@@ -70,7 +97,11 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
 ## Validation
 
 - Run `npm run build` in `front/`.
-- Verify `/` renders the Home page.
+- Verify `/` renders the Home page and its section items respect 12/10 limits.
+- Verify navigating from Home to an artist/album/chart/genre uses child routes
+  under `/`, while navigating from Медиатека uses routes under `/music`.
+- Verify list pages load additional items while scrolling and show retry on
+  errors.
 - Verify the header stays fixed, centered, content-width, and blurs content
   scrolling underneath it.
 - Verify that page navigation does not require a full reload.

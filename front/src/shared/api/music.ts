@@ -14,13 +14,105 @@ export interface DeezerArtist {
     picture_medium?: string
     picture_big?: string
     picture?: string
+    link?: string
+}
+
+export interface DeezerAlbum {
+    id: number
+    title: string
+    cover?: string
+    cover_medium?: string
+    cover_big?: string
+    link?: string
+    nb_tracks?: number
+    release_date?: string
+    artist?: { id?: number; name?: string }
+}
+
+export interface DeezerGenre {
+    id: number
+    name: string
+    picture?: string
+    picture_medium?: string
+    picture_big?: string
+    picture_xl?: string
+    type?: string
+}
+
+export interface DeezerGenreDetailResponse {
+    genre: DeezerGenre
+    tracks: DeezerTrack[]
+    artists: DeezerArtist[]
+}
+
+export interface DeezerChartPlaylist {
+    id: number
+    title: string
+    nb_tracks?: number
+    picture?: string
+    picture_medium?: string
+    picture_big?: string
+    link?: string
+    user?: { id?: number; name?: string }
+    creator?: { id?: number; name?: string }
 }
 
 export interface DeezerTrack {
     id: number
     title: string
+    duration?: number
+    link?: string
+    preview?: string
+    position?: number
     artist?: { id?: number; name?: string }
-    album?: { title?: string; cover_medium?: string; cover?: string }
+    album?: {
+        id?: number
+        title?: string
+        cover?: string
+        cover_small?: string
+        cover_medium?: string
+        cover_big?: string
+    }
+}
+
+export interface HomeResponse {
+    tracks: DeezerTrack[]
+    albums: DeezerAlbum[]
+    artists: DeezerArtist[]
+    charts: DeezerChartPlaylist[]
+    genres: DeezerGenre[]
+}
+
+export type HomeSectionKey = 'tracks' | 'albums' | 'artists' | 'charts' | 'genres'
+
+export interface PagedResult<T> {
+    items: T[]
+    index: number
+    limit: number
+    hasMore: boolean
+}
+
+export interface LibraryAlbum {
+    id: string
+    title: string
+    artistName?: string | null
+    artistDeezerId?: string | null
+    coverMedium?: string | null
+    coverBig?: string | null
+    trackCount: number
+}
+
+export interface FavoritePlaylist {
+    id: string
+    deezerId: string
+    title: string
+    nbTracks?: number | null
+    picture?: string | null
+    pictureSmall?: string | null
+    pictureMedium?: string | null
+    pictureBig?: string | null
+    pictureXl?: string | null
+    link?: string | null
 }
 
 export type AnalysisKind = 'genre' | 'text'
@@ -79,14 +171,35 @@ export interface QueueStats {
 export interface FavoritesResponse {
     artists: FavoriteArtist[]
     tracks: FavoriteTrackProgress[]
+    playlists?: FavoritePlaylist[]
     queue: QueueStats
 }
 
 export interface ArtistDetailResponse {
     artist: FavoriteArtist
     tracks: FavoriteTrackProgress[]
-    topTracks?: Array<Record<string, unknown>>
+    topTracks?: DeezerTrack[]
     queue?: QueueStats
+}
+
+export interface DeezerAlbumDetailResponse {
+    album: DeezerAlbum
+    tracks: DeezerTrack[]
+}
+
+export interface DeezerPlaylistDetailResponse {
+    playlist: DeezerChartPlaylist
+    tracks: DeezerTrack[]
+}
+
+export interface LibraryAlbumDetailResponse {
+    album: LibraryAlbum
+    tracks: FavoriteTrackProgress[]
+}
+
+export interface LibraryPlaylistDetailResponse {
+    playlist: FavoritePlaylist
+    tracks: DeezerTrack[]
 }
 
 export interface MusicSearchResponse {
@@ -97,7 +210,23 @@ export interface MusicSearchResponse {
 export interface MusicSnapshot {
     artists: Array<Record<string, unknown>>
     tracks: FavoriteTrackProgress[]
+    playlists?: FavoritePlaylist[]
     queue: QueueStats
+}
+
+export function fetchHome(): Promise<HomeResponse> {
+    return request<HomeResponse>('/music/home')
+}
+
+export function fetchHomeSection<T>(
+    section: HomeSectionKey,
+    params: { index?: number; limit?: number } = {}
+): Promise<PagedResult<T>> {
+    const search = new URLSearchParams()
+    if (params.index !== undefined) search.set('index', String(params.index))
+    if (params.limit !== undefined) search.set('limit', String(params.limit))
+    const query = search.toString()
+    return request<PagedResult<T>>(`/music/home/${section}${query ? `?${query}` : ''}`)
 }
 
 export function fetchFavorites(): Promise<FavoritesResponse> {
@@ -106,6 +235,75 @@ export function fetchFavorites(): Promise<FavoritesResponse> {
 
 export function fetchArtistDetail(deezerId: string): Promise<ArtistDetailResponse> {
     return request<ArtistDetailResponse>(`/music/artists/${encodeURIComponent(deezerId)}`)
+}
+
+export function fetchDeezerAlbum(deezerId: string): Promise<DeezerAlbumDetailResponse> {
+    return request<DeezerAlbumDetailResponse>(
+        `/music/deezer/albums/${encodeURIComponent(deezerId)}`
+    )
+}
+
+export function fetchDeezerPlaylist(deezerId: string): Promise<DeezerPlaylistDetailResponse> {
+    return request<DeezerPlaylistDetailResponse>(
+        `/music/deezer/playlists/${encodeURIComponent(deezerId)}`
+    )
+}
+
+export function fetchDeezerGenre(deezerId: string): Promise<DeezerGenreDetailResponse> {
+    return request<DeezerGenreDetailResponse>(
+        `/music/deezer/genres/${encodeURIComponent(deezerId)}`
+    )
+}
+
+export function fetchLibraryTracks(params: {
+    index?: number
+    limit?: number
+}): Promise<PagedResult<FavoriteTrackProgress>> {
+    return requestPaged('/music/library/tracks', params)
+}
+
+export function fetchLibraryArtists(params: {
+    index?: number
+    limit?: number
+}): Promise<PagedResult<FavoriteArtist>> {
+    return requestPaged('/music/library/artists', params)
+}
+
+export function fetchLibraryAlbums(params: {
+    index?: number
+    limit?: number
+}): Promise<PagedResult<LibraryAlbum>> {
+    return requestPaged('/music/library/albums', params)
+}
+
+export function fetchLibraryAlbum(albumId: string): Promise<LibraryAlbumDetailResponse> {
+    return request<LibraryAlbumDetailResponse>(
+        `/music/library/albums/${encodeURIComponent(albumId)}`
+    )
+}
+
+export function fetchLibraryPlaylists(params: {
+    index?: number
+    limit?: number
+}): Promise<PagedResult<FavoritePlaylist>> {
+    return requestPaged('/music/library/playlists', params)
+}
+
+export function fetchLibraryPlaylist(deezerId: string): Promise<LibraryPlaylistDetailResponse> {
+    return request<LibraryPlaylistDetailResponse>(
+        `/music/library/playlists/${encodeURIComponent(deezerId)}`
+    )
+}
+
+function requestPaged<T>(
+    path: string,
+    params: { index?: number; limit?: number }
+): Promise<PagedResult<T>> {
+    const search = new URLSearchParams()
+    if (params.index !== undefined) search.set('index', String(params.index))
+    if (params.limit !== undefined) search.set('limit', String(params.limit))
+    const query = search.toString()
+    return request<PagedResult<T>>(`${path}${query ? `?${query}` : ''}`)
 }
 
 export function searchMusic(query: string): Promise<MusicSearchResponse> {
@@ -118,6 +316,16 @@ export function addFavoriteArtist(artist: DeezerArtist | FavoriteArtist): Promis
 
 export function removeFavoriteArtist(deezerId: string): Promise<unknown> {
     return request<unknown>(`/music/favorites/artists/${encodeURIComponent(deezerId)}`, {
+        method: 'DELETE',
+    })
+}
+
+export function addFavoritePlaylist(playlist: DeezerChartPlaylist | FavoritePlaylist): Promise<unknown> {
+    return jsonRequest<unknown>('/music/favorites/playlists', 'POST', playlist)
+}
+
+export function removeFavoritePlaylist(deezerId: string): Promise<unknown> {
+    return request<unknown>(`/music/favorites/playlists/${encodeURIComponent(deezerId)}`, {
         method: 'DELETE',
     })
 }

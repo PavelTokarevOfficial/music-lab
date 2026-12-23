@@ -20,6 +20,23 @@ export type PublicFavoriteTrack = FavoriteTrack & {
   publicTextAnalysisUrl: string | null;
 };
 
+export interface PagedResult<T> {
+  items: T[];
+  index: number;
+  limit: number;
+  hasMore: boolean;
+}
+
+export interface LibraryAlbum {
+  id: string;
+  title: string;
+  artistName: string | null;
+  artistDeezerId: string | null;
+  coverMedium: string | null;
+  coverBig: string | null;
+  trackCount: number;
+}
+
 @Injectable()
 export class MusicLibraryService {
   constructor(
@@ -34,16 +51,124 @@ export class MusicLibraryService {
   }
 
   private async listFavorites() {
-    const [artists, tracks, queue] = await Promise.all([
+    const [artists, tracks, playlists, queue] = await Promise.all([
       this.prisma.favoriteArtist.findMany({ orderBy: { createdAt: 'desc' } }),
       this.prisma.favoriteTrack.findMany({ orderBy: { createdAt: 'desc' } }),
+      this.prisma.favoritePlaylist.findMany({ orderBy: { createdAt: 'desc' } }),
       this.getQueueStats(),
     ]);
     return {
       artists,
       tracks: tracks.map((track) => this.toPublicTrack(track)),
+      playlists,
       queue,
     };
+  }
+
+  async listTracks(index: number, limit: number): Promise<PagedResult<PublicFavoriteTrack>> {
+    const tracks = await this.prisma.favoriteTrack.findMany({
+      orderBy: { createdAt: 'desc' },
+      skip: index,
+      take: limit + 1,
+    });
+    return {
+      items: tracks.slice(0, limit).map((track) => this.toPublicTrack(track)),
+      index,
+      limit,
+      hasMore: tracks.length > limit,
+    };
+  }
+
+  async listArtists(index: number, limit: number): Promise<PagedResult<Record<string, unknown>>> {
+    const artists = await this.prisma.favoriteArtist.findMany({
+      orderBy: { createdAt: 'desc' },
+      skip: index,
+      take: limit + 1,
+    });
+    return {
+      items: artists.slice(0, limit) as unknown as Array<Record<string, unknown>>,
+      index,
+      limit,
+      hasMore: artists.length > limit,
+    };
+  }
+
+  async listAlbums(index: number, limit: number): Promise<PagedResult<LibraryAlbum>> {
+    const tracks = await this.prisma.favoriteTrack.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+    const albums = this.buildAlbums(tracks);
+    return {
+      items: albums.slice(index, index + limit),
+      index,
+      limit,
+      hasMore: albums.length > index + limit,
+    };
+  }
+
+  async getAlbum(albumId: string): Promise<{ album: LibraryAlbum; tracks: PublicFavoriteTrack[] } | null> {
+    const tracks = await this.prisma.favoriteTrack.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+    const matching = tracks.filter((track) => this.albumIdForTrack(track) === albumId);
+    if (!matching.length) return null;
+    const album = this.buildAlbums(matching)[0]!;
+    return {
+      album,
+      tracks: matching.map((track) => this.toPublicTrack(track)),
+    };
+  }
+
+  async listPlaylists(index: number, limit: number): Promise<PagedResult<Record<string, unknown>>> {
+    const playlists = await this.prisma.favoritePlaylist.findMany({
+      orderBy: { createdAt: 'desc' },
+      skip: index,
+      take: limit + 1,
+    });
+    return {
+      items: playlists.slice(0, limit) as unknown as Array<Record<string, unknown>>,
+      index,
+      limit,
+      hasMore: playlists.length > limit,
+    };
+  }
+
+  async getPlaylist(deezerId: string) {
+    return this.prisma.favoritePlaylist.findUnique({ where: { deezerId } });
+  }
+
+  private buildAlbums(tracks: FavoriteTrack[]): LibraryAlbum[] {
+    const albums = new Map<string, LibraryAlbum>();
+    for (const track of tracks) {
+      if (!track.albumTitle) continue;
+      const id = this.albumIdForTrack(track);
+      const existing = albums.get(id);
+      if (existing) {
+        existing.trackCount += 1;
+        continue;
+      }
+      albums.set(id, {
+        id,
+        title: track.albumTitle,
+        artistName: track.artistName,
+        artistDeezerId: track.artistDeezerId,
+        coverMedium: track.albumCoverMedium ?? track.albumCover,
+        coverBig: track.albumCoverBig ?? track.albumCoverMedium ?? track.albumCover,
+        trackCount: 1,
+      });
+    }
+    return [...albums.values()];
+  }
+
+  private albumIdForTrack(track: FavoriteTrack): string {
+    const metadata = track.metadata as Record<string, unknown> | null;
+    const album = metadata?.album as Record<string, unknown> | undefined;
+    const rawId = album?.id;
+    if (typeof rawId === 'number' || (typeof rawId === 'string' && /^\d+$/.test(rawId))) {
+      return String(rawId);
+    }
+    const key = `${track.albumTitle ?? ''}\u0000${track.artistName ?? ''}`;
+    return `local-${Buffer.from(key).toString('base64url')}`;
   }
 
   async getTracksForArtist(deezerId: string): Promise<PublicFavoriteTrack[]> {

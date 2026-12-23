@@ -8,6 +8,7 @@ export interface PlayerTrack {
     albumCoverMedium?: string | null
     albumCover?: string | null
     publicUrl?: string | null
+    isPreview?: boolean
 }
 
 export const usePlayerStore = defineStore('player', () => {

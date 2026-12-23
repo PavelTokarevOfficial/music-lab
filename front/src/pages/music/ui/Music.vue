@@ -11,10 +11,13 @@ const {
     loading,
     error,
     stats,
+    currentTrackId,
+    isPlaying,
     albumItems,
     playlistItems,
     onFavoritesChanged,
     playTrack,
+    pauseTrack,
     removeTrack,
     removeArtist,
 } = useMediaLibrary()
@@ -38,10 +41,15 @@ const {
                     :loading="loading"
                     :error="error"
                     empty-text="Нет избранных треков."
+                    :columns="2"
+                    see-all-to="/music/tracks"
                     show-status
                     show-remove
+                    :current-track-id="currentTrackId"
+                    :is-playing="isPlaying"
                     @remove="removeTrack"
                     @play="playTrack"
+                    @pause="pauseTrack"
                 />
 
                 <template v-if="!loading && !error">
@@ -49,6 +57,8 @@ const {
                         class="mt-10"
                         title="Артисты"
                         :artists="artistItems"
+                        link-base="/music/artists"
+                        see-all-to="/music/artists"
                         empty-text="Нет избранных артистов."
                         @toggle-favorite="removeArtist"
                     />
@@ -57,12 +67,16 @@ const {
                         class="mt-10"
                         title="Альбомы"
                         :items="albumItems"
+                        see-all-to="/music/albums"
+                        empty-text="Нет альбомов в медиатеке."
                     />
 
                     <MediaGrid
                         class="mt-10"
                         title="Плейлисты"
                         :items="playlistItems"
+                        see-all-to="/music/playlists"
+                        empty-text="Нет плейлистов в медиатеке."
                     />
                 </template>
             </section>

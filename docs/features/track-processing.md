@@ -175,7 +175,7 @@ partition. Python consumers commit manually after a handler completes.
   `front/src/entities/track/ui/TrackQueueStats.vue`,
   `front/src/pages/music/ui/Music.vue`,
   `front/src/pages/music/ui/MusicTrack.vue`,
-  `front/src/pages/music/ui/MusicArtist.vue`
+  `front/src/pages/music/ui/MediaArtistPage.vue`
 - Prisma models:
   `back/prisma/schema.prisma` (`FavoriteTrack`, `TrackProcessingStatus`,
   `FeatureFlag`)

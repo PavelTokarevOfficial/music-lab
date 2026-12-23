@@ -118,13 +118,21 @@ onBeforeUnmount(() => {
                 </div>
                 <div class="min-w-0">
                     <RouterLink
+                        v-if="!player.currentTrack.isPreview"
                         :to="`/music/tracks/${player.currentTrack.deezerId}`"
                         class="block truncate text-sm font-semibold hover:underline"
                     >
                         {{ player.currentTrack.title }}
                     </RouterLink>
+                    <span
+                        v-else
+                        class="block truncate text-sm font-semibold"
+                    >
+                        {{ player.currentTrack.title }}
+                    </span>
                     <p class="truncate text-xs text-zinc-400">
-                        {{ player.currentTrack.artistName || 'Неизвестный исполнитель' }}
+                        {{ player.currentTrack.artistName || 'Неизвестный исполнитель'
+                        }}<span v-if="player.currentTrack.isPreview"> · предпросмотр</span>
                     </p>
                     <p
                         v-if="player.error"

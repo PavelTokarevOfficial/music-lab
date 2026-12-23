@@ -2,20 +2,27 @@ import { onMounted, ref, watch } from 'vue'
 import {
     fetchArtistDetail,
     useMusicRealtime,
+    type DeezerTrack,
     type FavoriteArtist,
     type FavoriteTrackProgress,
     type MusicSnapshot,
 } from '@/shared/api'
 import { usePlayerStore } from '@/widgets/player'
+import { useDeezerTrackActions } from './use-deezer-track-actions'
+import type { CatalogSource } from './types'
 
-export function useArtistDetail(artistId: () => string) {
+export function useArtistDetail(source: () => CatalogSource, artistId: () => string) {
     const player = usePlayerStore()
+    const homeActions = useDeezerTrackActions()
     const artist = ref<FavoriteArtist | null>(null)
     const tracks = ref<FavoriteTrackProgress[]>([])
+    const topTracks = ref<DeezerTrack[]>([])
     const loading = ref(true)
     const error = ref('')
+    let requestId = 0
 
     function applyTrack(track: FavoriteTrackProgress) {
+        if (source() !== 'library') return
         const index = tracks.value.findIndex((item) => item.deezerId === track.deezerId)
         if (index >= 0) {
             tracks.value[index] = { ...tracks.value[index], ...track }
@@ -23,6 +30,7 @@ export function useArtistDetail(artistId: () => string) {
     }
 
     function applySnapshot(snapshot: MusicSnapshot) {
+        if (source() !== 'library') return
         const byDeezerId = new Map(snapshot.tracks.map((track) => [track.deezerId, track]))
         tracks.value = tracks.value.map((track) => byDeezerId.get(track.deezerId) ?? track)
     }
@@ -33,28 +41,59 @@ export function useArtistDetail(artistId: () => string) {
     })
 
     async function load() {
+        const current = ++requestId
         loading.value = true
         error.value = ''
+        artist.value = null
+        tracks.value = []
+        topTracks.value = []
         try {
             const result = await fetchArtistDetail(artistId())
+            if (current !== requestId) return
             artist.value = result.artist
-            tracks.value = result.tracks
+            if (source() === 'home') {
+                topTracks.value = result.topTracks ?? []
+            } else {
+                tracks.value = result.tracks ?? []
+            }
         } catch (reason) {
+            if (current !== requestId) return
             error.value =
                 reason instanceof Error ? reason.message : 'Не удалось загрузить страницу артиста'
         } finally {
-            loading.value = false
+            if (current === requestId) loading.value = false
         }
     }
 
-    function playTrack(track: FavoriteTrackProgress) {
+    function playHomeTrack(track: DeezerTrack) {
+        homeActions.playTrack(track, topTracks.value)
+    }
+
+    function playLibraryTrack(track: FavoriteTrackProgress) {
         player.playFromQueue(tracks.value, track)
     }
 
     onMounted(() => {
         void load()
     })
-    watch(artistId, load)
+    watch([source, artistId], () => {
+        void load()
+    })
 
-    return { artist, tracks, loading, error, playTrack }
+    return {
+        artist,
+        tracks,
+        topTracks,
+        loading,
+        error,
+        favoriteIds: homeActions.favoriteIds,
+        pendingFavoriteIds: homeActions.pendingFavoriteIds,
+        actionError: homeActions.actionError,
+        currentTrackId: homeActions.currentTrackId,
+        isPlaying: homeActions.isPlaying,
+        playHomeTrack,
+        playLibraryTrack,
+        pauseTrack: homeActions.pauseTrack,
+        toggleFavorite: homeActions.toggleFavorite,
+    }
 }

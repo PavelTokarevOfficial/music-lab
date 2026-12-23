@@ -4,10 +4,12 @@ import type { FavoriteArtist } from '@/shared/api'
 withDefaults(
     defineProps<{
         artist: FavoriteArtist | null
+        subtitle?: string
         loading?: boolean
         error?: string
     }>(),
     {
+        subtitle: 'Треки из медиатеки',
         loading: false,
         error: '',
     }
@@ -39,7 +41,12 @@ withDefaults(
             />
             <div>
                 <h1 class="text-3xl font-bold">{{ artist.name }}</h1>
-                <p class="mt-2 text-zinc-400">Треки из медиатеки</p>
+                <p
+                    v-if="subtitle"
+                    class="mt-2 text-zinc-400"
+                >
+                    {{ subtitle }}
+                </p>
             </div>
         </header>
     </div>

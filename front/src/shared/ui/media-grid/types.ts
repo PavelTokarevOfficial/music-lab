@@ -6,4 +6,6 @@ export interface MediaGridItem {
     subtitle?: string
     image?: string | null
     icon?: Component
+    href?: string | null
+    to?: string | null
 }

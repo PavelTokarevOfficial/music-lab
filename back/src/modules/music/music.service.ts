@@ -14,6 +14,36 @@ interface DeezerCollection {
   data?: Array<Record<string, any>>;
 }
 
+interface DeezerChartResponse {
+  tracks?: DeezerCollection;
+  albums?: DeezerCollection;
+  artists?: DeezerCollection;
+  playlists?: DeezerCollection;
+  error?: unknown;
+}
+
+export interface DeezerGenre {
+  id: number;
+  name: string;
+  picture?: string;
+  picture_small?: string;
+  picture_medium?: string;
+  picture_big?: string;
+  picture_xl?: string;
+  type?: string;
+}
+
+const HOME_TRACK_LIMIT = 12;
+const HOME_SECTION_LIMIT = 10;
+const HOME_SECTION_KEYS: Record<string, 'tracks' | 'albums' | 'artists' | 'playlists'> = {
+  tracks: 'tracks',
+  albums: 'albums',
+  artists: 'artists',
+  charts: 'playlists',
+};
+const HOME_GENRE_DETAIL_TRACK_LIMIT = 50;
+const HOME_GENRE_ARTIST_LIMIT = 10;
+
 @Injectable()
 export class MusicService {
   constructor(
@@ -42,6 +72,181 @@ export class MusicService {
       if (error instanceof BadGatewayException) throw error;
       throw new BadGatewayException('Could not reach Deezer');
     }
+  }
+
+  async getHome() {
+    const [payload, genres] = await Promise.all([
+      this.fetchDeezerJson(
+        `https://api.deezer.com/chart?limit=${HOME_TRACK_LIMIT}`,
+      ) as Promise<DeezerChartResponse>,
+      this.fetchDeezerGenres().catch(() => [] as DeezerGenre[]),
+    ]);
+    return {
+      tracks: (payload.tracks?.data ?? []).slice(0, HOME_TRACK_LIMIT),
+      albums: (payload.albums?.data ?? []).slice(0, HOME_SECTION_LIMIT),
+      artists: (payload.artists?.data ?? []).slice(0, HOME_SECTION_LIMIT),
+      charts: (payload.playlists?.data ?? []).slice(0, HOME_SECTION_LIMIT),
+      genres: genres.slice(0, HOME_SECTION_LIMIT),
+    };
+  }
+
+  async getHomeSection(section: string, index?: string, limit?: string) {
+    if (section === 'genres') {
+      const pagination = this.parsePagination(index, limit, HOME_SECTION_LIMIT);
+      const genres = await this.fetchDeezerGenres();
+      const items = genres.slice(pagination.index, pagination.index + pagination.limit);
+      return {
+        items,
+        index: pagination.index,
+        limit: pagination.limit,
+        hasMore: pagination.index + pagination.limit < genres.length,
+      };
+    }
+    const sectionKey = HOME_SECTION_KEYS[section];
+    if (!sectionKey) throw new BadRequestException('Unknown home section');
+    const pagination = this.parsePagination(index, limit, HOME_TRACK_LIMIT);
+    const payload = (await this.fetchDeezerJson(
+      `https://api.deezer.com/chart?index=${pagination.index}&limit=${pagination.limit + 1}`,
+    )) as DeezerChartResponse;
+    const raw = payload[sectionKey]?.data ?? [];
+    return {
+      items: raw.slice(0, pagination.limit),
+      index: pagination.index,
+      limit: pagination.limit,
+      hasMore: raw.length > pagination.limit,
+    };
+  }
+
+  async getDeezerGenre(deezerId: string) {
+    const id = encodeURIComponent(deezerId);
+    const [genrePayload, tracksPayload, artistsPayload] = await Promise.all([
+      this.fetchDeezerJson(`https://api.deezer.com/genre/${id}`, 'Genre not found'),
+      this.fetchDeezerJson(
+        `https://api.deezer.com/chart/${id}/tracks?limit=${HOME_GENRE_DETAIL_TRACK_LIMIT}`,
+      ).catch(() => ({ data: [] as Array<Record<string, any>> })),
+      this.fetchDeezerJson(`https://api.deezer.com/genre/${id}/artists`).catch(() => ({
+        data: [] as Array<Record<string, any>>,
+      })),
+    ]);
+    const genre: DeezerGenre = {
+      id: genrePayload.id,
+      name: genrePayload.name,
+      picture: genrePayload.picture,
+      picture_medium: genrePayload.picture_medium,
+      picture_big: genrePayload.picture_big,
+      picture_xl: genrePayload.picture_xl,
+      type: genrePayload.type,
+    };
+    return {
+      genre,
+      tracks: (tracksPayload.data ?? []) as Array<Record<string, any>>,
+      artists: ((artistsPayload.data ?? []) as Array<Record<string, any>>).slice(
+        0,
+        HOME_GENRE_ARTIST_LIMIT,
+      ),
+    };
+  }
+
+  private async fetchDeezerGenres(): Promise<DeezerGenre[]> {
+    const payload = await this.fetchDeezerJson('https://api.deezer.com/genre');
+    const genres = (payload.data ?? []) as DeezerGenre[];
+    return genres.filter((genre) => genre.id !== 0);
+  }
+
+  async getDeezerAlbum(deezerId: string) {
+    const payload = await this.fetchDeezerJson(
+      `https://api.deezer.com/album/${encodeURIComponent(deezerId)}`,
+      'Album not found',
+    );
+    const album = {
+      id: payload.id,
+      title: payload.title,
+      cover: payload.cover,
+      cover_medium: payload.cover_medium,
+      cover_big: payload.cover_big,
+      link: payload.link,
+      nb_tracks: payload.nb_tracks,
+      release_date: payload.release_date,
+      artist: payload.artist
+        ? { id: payload.artist.id, name: payload.artist.name }
+        : undefined,
+    };
+    const rawTracks = (payload.tracks?.data ?? []) as Array<Record<string, any>>;
+    const tracks = rawTracks.map((track) => ({
+      ...track,
+      album: track.album ?? {
+        id: album.id,
+        title: album.title,
+        cover: album.cover,
+        cover_medium: album.cover_medium,
+        cover_big: album.cover_big,
+      },
+    }));
+    return { album, tracks };
+  }
+
+  async getDeezerPlaylist(deezerId: string) {
+    const payload = await this.fetchDeezerJson(
+      `https://api.deezer.com/playlist/${encodeURIComponent(deezerId)}`,
+      'Playlist not found',
+    );
+    const playlist = {
+      id: payload.id,
+      title: payload.title,
+      nb_tracks: payload.nb_tracks,
+      picture: payload.picture,
+      picture_medium: payload.picture_medium,
+      picture_big: payload.picture_big,
+      link: payload.link,
+      user: payload.user
+        ? { id: payload.user.id, name: payload.user.name }
+        : payload.creator
+          ? { id: payload.creator.id, name: payload.creator.name }
+          : undefined,
+    };
+    return {
+      playlist,
+      tracks: (payload.tracks?.data ?? []) as Array<Record<string, any>>,
+    };
+  }
+
+  async getLibraryTracks(index?: string, limit?: string) {
+    const pagination = this.parsePagination(index, limit, HOME_TRACK_LIMIT);
+    return this.library.listTracks(pagination.index, pagination.limit);
+  }
+
+  async getLibraryArtists(index?: string, limit?: string) {
+    const pagination = this.parsePagination(index, limit, HOME_SECTION_LIMIT);
+    return this.library.listArtists(pagination.index, pagination.limit);
+  }
+
+  async getLibraryAlbums(index?: string, limit?: string) {
+    const pagination = this.parsePagination(index, limit, HOME_SECTION_LIMIT);
+    return this.library.listAlbums(pagination.index, pagination.limit);
+  }
+
+  async getLibraryAlbum(albumId: string) {
+    const result = await this.library.getAlbum(albumId);
+    if (!result) throw new NotFoundException('Album not found');
+    return result;
+  }
+
+  async getLibraryPlaylists(index?: string, limit?: string) {
+    const pagination = this.parsePagination(index, limit, HOME_SECTION_LIMIT);
+    return this.library.listPlaylists(pagination.index, pagination.limit);
+  }
+
+  async getLibraryPlaylist(deezerId: string) {
+    const playlist = await this.library.getPlaylist(deezerId);
+    if (!playlist) throw new NotFoundException('Playlist not found');
+    let tracks: Array<Record<string, any>> = [];
+    try {
+      const deezer = await this.getDeezerPlaylist(deezerId);
+      tracks = deezer.tracks;
+    } catch {
+      tracks = [];
+    }
+    return { playlist, tracks };
   }
 
   async getFavorites() {
@@ -123,6 +328,45 @@ export class MusicService {
 
   async removeArtist(deezerId: string) {
     await this.prisma.favoriteArtist.deleteMany({ where: { deezerId } });
+    await this.library.broadcast();
+    return { success: true };
+  }
+
+  async addPlaylist(playlist: Record<string, unknown>) {
+    const source = this.findDeezerPayload(playlist) ?? playlist;
+    const deezerId = this.requireDeezerId(playlist);
+    const savedPlaylist = await this.prisma.favoritePlaylist.upsert({
+      where: { deezerId },
+      create: {
+        deezerId,
+        title: this.requireString(source, 'title'),
+        nbTracks: this.optionalNumber(source, 'nb_tracks'),
+        picture: this.optionalString(source, 'picture'),
+        pictureSmall: this.optionalString(source, 'picture_small'),
+        pictureMedium: this.optionalString(source, 'picture_medium'),
+        pictureBig: this.optionalString(source, 'picture_big'),
+        pictureXl: this.optionalString(source, 'picture_xl'),
+        link: this.optionalString(source, 'link'),
+        metadata: source as Prisma.InputJsonObject,
+      },
+      update: {
+        title: this.requireString(source, 'title'),
+        nbTracks: this.optionalNumber(source, 'nb_tracks'),
+        picture: this.optionalString(source, 'picture'),
+        pictureSmall: this.optionalString(source, 'picture_small'),
+        pictureMedium: this.optionalString(source, 'picture_medium'),
+        pictureBig: this.optionalString(source, 'picture_big'),
+        pictureXl: this.optionalString(source, 'picture_xl'),
+        link: this.optionalString(source, 'link'),
+        metadata: source as Prisma.InputJsonObject,
+      },
+    });
+    await this.library.broadcast();
+    return savedPlaylist;
+  }
+
+  async removePlaylist(deezerId: string) {
+    await this.prisma.favoritePlaylist.deleteMany({ where: { deezerId } });
     await this.library.broadcast();
     return { success: true };
   }
@@ -288,6 +532,39 @@ export class MusicService {
   async resetTrackText(deezerId: string) {
     const track = await this.requireTrack(deezerId);
     return this.library.toPublicTrack(await this.processing.resetTrackText(track));
+  }
+
+  private parsePagination(index?: string, limit?: string, defaultLimit = HOME_TRACK_LIMIT) {
+    const parsedIndex = Number(index);
+    const parsedLimit = Number(limit);
+    return {
+      index: Number.isInteger(parsedIndex) && parsedIndex >= 0 ? parsedIndex : 0,
+      limit:
+        Number.isInteger(parsedLimit) && parsedLimit > 0
+          ? Math.min(parsedLimit, 50)
+          : defaultLimit,
+    };
+  }
+
+  private async fetchDeezerJson(
+    url: string,
+    notFoundMessage?: string,
+  ): Promise<Record<string, any>> {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new BadGatewayException('Deezer request failed');
+      }
+      const payload = (await response.json()) as Record<string, any>;
+      if (payload.error) {
+        if (notFoundMessage) throw new NotFoundException(notFoundMessage);
+        throw new BadGatewayException('Deezer request failed');
+      }
+      return payload;
+    } catch (error) {
+      if (error instanceof BadGatewayException || error instanceof NotFoundException) throw error;
+      throw new BadGatewayException('Could not reach Deezer');
+    }
   }
 
   private async requireTrack(deezerId: string) {

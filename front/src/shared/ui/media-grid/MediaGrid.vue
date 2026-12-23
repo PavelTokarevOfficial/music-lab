@@ -1,23 +1,46 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import type { MediaGridItem } from './types'
 
-defineProps<{
-    items: MediaGridItem[]
-    title?: string
-    emptyText?: string
-    loading?: boolean
-    error?: string
-}>()
+withDefaults(
+    defineProps<{
+        items: MediaGridItem[]
+        title?: string
+        emptyText?: string
+        loading?: boolean
+        error?: string
+        seeAllTo?: string
+    }>(),
+    {
+        title: '',
+        emptyText: '',
+        loading: false,
+        error: '',
+        seeAllTo: '',
+    }
+)
 </script>
 
 <template>
     <section>
-        <h2
-            v-if="title"
-            class="mb-4 text-sm font-semibold uppercase tracking-wide text-zinc-400"
+        <div
+            v-if="title || seeAllTo"
+            class="mb-4 flex items-center justify-between gap-4"
         >
-            {{ title }}
-        </h2>
+            <h2
+                v-if="title"
+                class="text-sm font-semibold uppercase tracking-wide text-zinc-400"
+            >
+                {{ title }}
+            </h2>
+            <RouterLink
+                v-if="seeAllTo"
+                :to="seeAllTo"
+                class="text-sm font-medium text-amber-400 hover:underline"
+            >
+                Смотреть все
+            </RouterLink>
+        </div>
         <p
             v-if="error"
             class="mb-4 rounded-xl bg-red-950 px-4 py-3 text-red-200"
@@ -46,31 +69,44 @@ defineProps<{
                     :key="item.id"
                     class="min-w-0"
                 >
-                    <div
-                        class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-800"
+                    <component
+                        :is="item.to ? RouterLink : item.href ? 'a' : 'div'"
+                        :to="item.to || undefined"
+                        :href="item.href || undefined"
+                        :target="item.href ? '_blank' : undefined"
+                        :rel="item.href ? 'noopener noreferrer' : undefined"
+                        class="block"
+                        :class="item.to || item.href ? 'group' : ''"
                     >
-                        <img
-                            v-if="item.image"
-                            :src="item.image"
-                            :alt="item.title"
-                            class="h-full w-full object-cover"
-                        />
-                        <component
-                            :is="item.icon"
-                            v-else-if="item.icon"
-                            :size="40"
-                            class="text-zinc-600"
-                        />
-                    </div>
-                    <div class="mt-2 truncate font-semibold">
-                        {{ item.title }}
-                    </div>
-                    <div
-                        v-if="item.subtitle"
-                        class="truncate text-sm text-zinc-400"
-                    >
-                        {{ item.subtitle }}
-                    </div>
+                        <div
+                            class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-800 transition-opacity group-hover:opacity-80"
+                        >
+                            <img
+                                v-if="item.image"
+                                :src="item.image"
+                                :alt="item.title"
+                                class="h-full w-full object-cover"
+                            />
+                            <component
+                                :is="item.icon"
+                                v-else-if="item.icon"
+                                :size="40"
+                                class="text-zinc-600"
+                            />
+                        </div>
+                        <div
+                            class="mt-2 truncate font-semibold"
+                            :class="item.to || item.href ? 'group-hover:underline' : ''"
+                        >
+                            {{ item.title }}
+                        </div>
+                        <div
+                            v-if="item.subtitle"
+                            class="truncate text-sm text-zinc-400"
+                        >
+                            {{ item.subtitle }}
+                        </div>
+                    </component>
                 </article>
             </div>
         </template>

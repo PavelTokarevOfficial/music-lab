@@ -11,9 +11,68 @@ export class MusicController {
     return this.musicService.search(query.trim());
   }
 
+  @Get('home')
+  home() {
+    return this.musicService.getHome();
+  }
+
+  @Get('home/:section')
+  homeSection(
+    @Param('section') section: string,
+    @Query('index') index?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.musicService.getHomeSection(section, index, limit);
+  }
+
+  @Get('deezer/albums/:deezerId')
+  deezerAlbum(@Param('deezerId') deezerId: string) {
+    return this.musicService.getDeezerAlbum(deezerId);
+  }
+
+  @Get('deezer/playlists/:deezerId')
+  deezerPlaylist(@Param('deezerId') deezerId: string) {
+    return this.musicService.getDeezerPlaylist(deezerId);
+  }
+
+  @Get('deezer/genres/:deezerId')
+  deezerGenre(@Param('deezerId') deezerId: string) {
+    return this.musicService.getDeezerGenre(deezerId);
+  }
+
   @Get('favorites')
   favorites() {
     return this.musicService.getFavorites();
+  }
+
+  @Get('library/tracks')
+  libraryTracks(@Query('index') index?: string, @Query('limit') limit?: string) {
+    return this.musicService.getLibraryTracks(index, limit);
+  }
+
+  @Get('library/artists')
+  libraryArtists(@Query('index') index?: string, @Query('limit') limit?: string) {
+    return this.musicService.getLibraryArtists(index, limit);
+  }
+
+  @Get('library/albums')
+  libraryAlbums(@Query('index') index?: string, @Query('limit') limit?: string) {
+    return this.musicService.getLibraryAlbums(index, limit);
+  }
+
+  @Get('library/albums/:albumId')
+  libraryAlbum(@Param('albumId') albumId: string) {
+    return this.musicService.getLibraryAlbum(albumId);
+  }
+
+  @Get('library/playlists')
+  libraryPlaylists(@Query('index') index?: string, @Query('limit') limit?: string) {
+    return this.musicService.getLibraryPlaylists(index, limit);
+  }
+
+  @Get('library/playlists/:deezerId')
+  libraryPlaylist(@Param('deezerId') deezerId: string) {
+    return this.musicService.getLibraryPlaylist(deezerId);
   }
 
   @Get('artists/:deezerId')
@@ -29,6 +88,16 @@ export class MusicController {
   @Delete('favorites/artists/:deezerId')
   removeArtist(@Param('deezerId') deezerId: string) {
     return this.musicService.removeArtist(deezerId);
+  }
+
+  @Post('favorites/playlists')
+  addPlaylist(@Body() playlist: Record<string, unknown>) {
+    return this.musicService.addPlaylist(playlist);
+  }
+
+  @Delete('favorites/playlists/:deezerId')
+  removePlaylist(@Param('deezerId') deezerId: string) {
+    return this.musicService.removePlaylist(deezerId);
   }
 
   @Post('favorites/tracks')

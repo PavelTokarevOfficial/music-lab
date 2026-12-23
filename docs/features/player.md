@@ -14,6 +14,9 @@ across route changes and ensures only one track plays at a time.
   toaster) in `App.vue` and owns the single shared `<audio>` element.
 - Track lists show a play button overlay when hovering a track cover; pressing
   it loads the track into the player store and starts playback.
+- Home chart tracks play Deezer's 30-second preview through the same global
+  player until the track is favorited and downloaded; preview tracks are marked
+  «предпросмотр» and do not link to the local track detail page.
 - Starting a track from the media library creates the queue from the favorite
   tracks list; starting a track from an artist page creates the queue from that
   artist's tracks. Only tracks with a `publicUrl` are added to the queue.
@@ -54,12 +57,18 @@ across route changes and ensures only one track plays at a time.
   - `ui/PlayerQueueDialog.vue` — queue dialog built on shared `Dialog`
     primitives
   - `index.ts` — public API
-- Track list play overlay: `front/src/entities/track/ui/TrackList.vue`
-  (emits `play`)
-- Pages using playback: `front/src/pages/music/ui/Music.vue`,
-  `front/src/pages/music/ui/MusicArtist.vue`; their model composables
-  (`use-media-library.ts`, `use-artist-detail.ts`) call
-  `player.playFromQueue(tracks, track)` with the page's track list
+- Track list play overlay: `front/src/entities/track/ui/TrackList.vue` and
+  `front/src/entities/track/ui/ChartTrackList.vue` (emit `play` and `pause`)
+- Pages using playback: `front/src/pages/home/ui/Home.vue`,
+  `front/src/pages/music/ui/Music.vue`, `MusicTrack.vue`, and the shared
+  catalog list/detail pages in `front/src/pages/music/ui/` (tracks, artists,
+  albums, playlists) with their model composables (`use-media-library.ts`,
+  `use-home.ts`, `use-home-catalog.ts`, `use-library-catalog.ts`,
+  `use-deezer-track-actions.ts`, `use-artist-detail.ts`, `use-album-detail.ts`,
+  `use-playlist-detail.ts`, `use-genre-detail.ts`) calling
+  `player.playFromQueue(queue, track)` with
+  the active list; Home/Deezer contexts map preview URLs and favorite public
+  URLs through `use-deezer-track-actions.ts`
 - Shared track DTO: `front/src/shared/api/music.ts`
   (`FavoriteTrackProgress` structurally satisfies `PlayerTrack`, including
   `publicUrl`)
@@ -67,7 +76,10 @@ across route changes and ensures only one track plays at a time.
 ## UI contract
 
 - Track list: hovering the cover reveals a centered play button; clicking emits
-  `play` with the track. The button is disabled when `publicUrl` is absent.
+  `play` with the track. For the currently playing track the hover overlay shows
+  a pause button instead and clicking emits `pause`. The button is disabled when
+  `publicUrl` is absent and the track is not the current playing track. The same
+  play/pause hover behavior applies to Home chart tracks.
 - Bottom bar: centered floating bar near the bottom of the viewport with the
   same translucent background (`bg-zinc-900/10`), subtle border, and backdrop
   blur as the header; visible only while a track is loaded.
@@ -100,8 +112,14 @@ music API as `publicUrl`.
 - Run `npm run build` in `front/`.
 - Open `/music`, hover a favorite track cover, click play, and verify the bottom
   player appears and starts playback.
-- Navigate to `/music/artists/:id`, `/music/tracks/:deezerId`, `/`, and
-  `/settings` while playing and verify playback continues.
+- Hover the cover of the playing track on `/music`, `/music/tracks`,
+  `/music/artists/:id`, `/`, `/tracks`, `/artists/:id`, `/albums/:id`,
+  `/charts/:id`, and `/genres/:id` and verify the overlay shows pause and
+  pauses playback.
+- Navigate to `/music/artists/:id`, `/music/albums/:albumId`,
+  `/music/playlists/:deezerId`, `/music/tracks/:deezerId`, `/artists/:id`,
+  `/albums/:id`, `/charts/:id`, `/`, and `/settings` while playing and verify
+  playback continues.
 - Start another track from a list and verify the previous track stops and only
   one audio element is playing.
 - Start a track from `/music`, let it finish, and verify the next favorite
