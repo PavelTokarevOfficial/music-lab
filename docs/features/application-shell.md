@@ -11,11 +11,22 @@ Provide the shared page layout and navigation between the main application pages
   toaster) so the global bottom audio player keeps playing across route changes
   (see [player.md](./player.md)).
 - A fixed, centered, translucent header floats at the top of the viewport with
-  backdrop blur and rounded pill shape. It contains icon-and-text links:
+  backdrop blur and rounded pill shape. It contains text links without icons:
   Главная, Медиатека, and Настройки.
+- On pages other than the main sections (`/`, `/music`, `/settings`), the
+  header shows an accent-colored back-arrow link on the left. Its destination
+  is defined by route `meta.backTo`; when the route also sets
+  `meta.backHistory`, the arrow returns to the previous in-app history entry
+  (for example, from one track to the previously opened track or album) and
+  falls back to `meta.backTo` when there is no previous page. Page-level
+  «← Назад ...» links are not rendered in page content anymore.
+- When navigating between main and inner pages, the back-arrow slot animates
+  its width with an Apple-like ease, smoothly pushing the text links and
+  resizing the centered header; the arrow slides in with the slot.
+  With `prefers-reduced-motion`, the slot changes instantly.
 - The header only spans its content width rather than the full viewport. Active
   links use a solid amber background; inactive links hover with a soft amber
-  tint.
+  tint; the back arrow is amber and gets a soft amber hover background.
 - The application uses a zinc dark-gray background with no shadows anywhere in
   the interface, with amber as the accent color. Borders, rings, background
   tints, and color highlights provide separation and active states.
@@ -63,7 +74,8 @@ is added later.
 - App factory: `front/src/app/app.ts`
 - Root component: `front/src/app/App.vue`
 - Pinia registration: `front/src/app/app.ts`
-- Router: `front/src/app/routes/index.ts`
+- Router with `meta.backTo` parent targets for the header back arrow:
+  `front/src/app/routes/index.ts`
 - Header widget: `front/src/widgets/header/ui/Header.vue`
 - Player provider widget: `front/src/widgets/player/`
 - Home page: `front/src/pages/home/ui/Home.vue`,
@@ -106,11 +118,20 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
   errors.
 - Verify the header stays fixed, centered, content-width, and blurs content
   scrolling underneath it.
+- Verify the accent back-arrow link appears in the header on catalog list and
+  detail pages (including track detail), is absent on `/`, `/music`, and
+  `/settings`, and navigates to the expected parent route from `meta.backTo`.
+  On track detail pages, verify navigating from one track to another and
+  clicking the back arrow returns to the previously opened track, while a
+  direct entry without in-app history falls back to `/music`.
+  Verify the header width and text links animate smoothly when the arrow
+  appears or disappears between main and inner pages. Verify no page renders a
+  «← Назад ...» link in its content.
 - Verify that page navigation does not require a full reload.
 - Start a track and verify the bottom player persists while navigating
   between pages.
 - Verify the zinc gray background and amber accents across pages.
-- Click the header gear icon and verify `/settings` shows the feature flag Data Table with editable rows.
+- Click the «Настройки» header link and verify `/settings` shows the feature flag Data Table with editable rows.
 
 ## Out of scope
 

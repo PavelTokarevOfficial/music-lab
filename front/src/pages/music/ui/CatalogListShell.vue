@@ -5,8 +5,6 @@ import { useInfiniteScroll } from '@/shared/lib/use-infinite-scroll'
 const props = withDefaults(
     defineProps<{
         title: string
-        backTo: string
-        backLabel: string
         loading: boolean
         error: string
         loadingMore: boolean
@@ -40,13 +38,7 @@ useInfiniteScroll(
 <template>
     <main class="min-h-screen bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100">
         <div class="mx-auto max-w-6xl">
-            <RouterLink
-                :to="backTo"
-                class="text-sm text-amber-400 hover:underline"
-            >
-                {{ backLabel }}
-            </RouterLink>
-            <h1 class="mt-4 text-3xl font-bold">{{ title }}</h1>
+            <h1 class="text-3xl font-bold">{{ title }}</h1>
 
             <p
                 v-if="error"
@@ -86,9 +78,7 @@ useInfiniteScroll(
                             Повторить
                         </button>
                     </template>
-                    <template v-else-if="loadingMore">
-                        Загрузка…
-                    </template>
+                    <template v-else-if="loadingMore"> Загрузка… </template>
                 </div>
             </template>
         </div>

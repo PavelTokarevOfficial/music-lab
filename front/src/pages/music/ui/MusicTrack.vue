@@ -207,13 +207,6 @@ async function onRemoveTrack() {
             "
         />
         <div class="relative mx-auto max-w-6xl">
-            <RouterLink
-                to="/music"
-                class="text-sm text-amber-400 hover:underline"
-            >
-                ← Назад к медиатеке
-            </RouterLink>
-
             <p
                 v-if="removeError"
                 class="mt-5 rounded-xl bg-red-950 px-4 py-3 text-red-200"

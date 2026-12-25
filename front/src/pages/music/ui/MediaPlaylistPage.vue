@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { Heart } from '@lucide/vue'
 import { ChartTrackList } from '@/entities/track'
 import { usePlaylistDetail } from '../model/use-playlist-detail'
@@ -10,8 +9,6 @@ const props = defineProps<{
     source: CatalogSource
     playlistId: string
 }>()
-
-const isHome = computed(() => props.source === 'home')
 
 const {
     header,
@@ -41,13 +38,6 @@ const {
 <template>
     <main class="min-h-screen bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100">
         <div class="mx-auto max-w-6xl">
-            <RouterLink
-                :to="isHome ? '/charts' : '/music/playlists'"
-                class="text-sm text-amber-400 hover:underline"
-            >
-                {{ isHome ? '← Назад к чартам' : '← Назад к плейлистам' }}
-            </RouterLink>
-
             <MediaDetailHeader
                 :title="header?.title"
                 :subtitle="header?.subtitle"
@@ -68,9 +58,7 @@ const {
                 >
                     <Heart
                         :class="
-                            isPlaylistFavorite
-                                ? 'fill-amber-500 text-amber-500'
-                                : 'text-zinc-300'
+                            isPlaylistFavorite ? 'fill-amber-500 text-amber-500' : 'text-zinc-300'
                         "
                         class="size-4"
                     />

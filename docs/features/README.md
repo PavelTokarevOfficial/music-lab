@@ -8,7 +8,7 @@ the behavior and contract across both sides.
 
 | Feature | Status | Frontend | Backend |
 | --- | --- | --- | --- |
-| [Application shell and navigation](./application-shell.md) | Implemented | Vue Router with nested Home (`/`) and Медиатека (`/music`) catalog routes, fixed floating glass header with icon links, zinc gray + amber theme | N/A |
+| [Application shell and navigation](./application-shell.md) | Implemented | Vue Router with nested Home (`/`) and Медиатека (`/music`) catalog routes, fixed floating glass header with text links and a context back arrow, zinc gray + amber theme | N/A |
 | [Docker Compose and Prisma](./docker-prisma.md) | Implemented | Nginx and Docker service | Prisma, PostgreSQL, Kafka, S3/MinIO, Python genre-analysis service |
 | [MTG-Jamendo Genre audio analysis](./model-analysis.md) | Implemented | Analysis progress/results shown on favorite tracks | Bundled Essentia ONNX models, Python Kafka analyzer |
 | [Music search and favorites](./music.md) | Implemented | Home Deezer charts and genres (12 tracks, 10 per other section) with «Смотреть все» paginated lists, `/music` overview with 12 two-column tracks and DB artists/albums/playlists, shared nested catalog pages, search and favorites | Deezer proxy (`/music/home`, `/music/home/:section`, `/music/deezer/*`, `/music/search`), paginated library endpoints, PostgreSQL favorites/playlists, background processing |

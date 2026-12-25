@@ -38,13 +38,6 @@ const {
 <template>
     <main class="min-h-screen bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100">
         <div class="mx-auto max-w-6xl">
-            <RouterLink
-                :to="isHome ? '/' : '/music'"
-                class="text-sm text-amber-400 hover:underline"
-            >
-                {{ isHome ? '← Назад на главную' : '← Назад к медиатеке' }}
-            </RouterLink>
-
             <ArtistProfile
                 :artist="artist"
                 :subtitle="isHome ? 'Популярные треки Deezer' : 'Треки из медиатеки'"

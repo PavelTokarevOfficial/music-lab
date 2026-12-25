@@ -53,8 +53,6 @@ const {
 <template>
     <CatalogListShell
         :title="source === 'home' ? 'Треки' : 'Избранное'"
-        :back-to="source === 'home' ? '/' : '/music'"
-        :back-label="source === 'home' ? '← Назад на главную' : '← Назад к медиатеке'"
         :loading="source === 'home' ? homeLoading : libraryLoading"
         :error="source === 'home' ? homeError : libraryError"
         :loading-more="source === 'home' ? homeLoadingMore : libraryLoadingMore"

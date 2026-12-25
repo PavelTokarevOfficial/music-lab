@@ -1,28 +1,26 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+declare module 'vue-router' {
+    interface RouteMeta {
+        backTo?: string
+        backHistory?: boolean
+    }
+}
+
 const Home = () => import('@/pages/home').then((module) => module.Home)
 const HomeLayout = () => import('@/pages/home').then((module) => module.HomeLayout)
 const Music = () => import('@/pages/music').then((module) => module.Music)
 const MusicLayout = () => import('@/pages/music').then((module) => module.MusicLayout)
 const MusicTrack = () => import('@/pages/music').then((module) => module.MusicTrack)
-const MediaTracksPage = () =>
-    import('@/pages/music').then((module) => module.MediaTracksPage)
-const MediaArtistsPage = () =>
-    import('@/pages/music').then((module) => module.MediaArtistsPage)
-const MediaArtistPage = () =>
-    import('@/pages/music').then((module) => module.MediaArtistPage)
-const MediaAlbumsPage = () =>
-    import('@/pages/music').then((module) => module.MediaAlbumsPage)
-const MediaAlbumPage = () =>
-    import('@/pages/music').then((module) => module.MediaAlbumPage)
-const MediaPlaylistsPage = () =>
-    import('@/pages/music').then((module) => module.MediaPlaylistsPage)
-const MediaPlaylistPage = () =>
-    import('@/pages/music').then((module) => module.MediaPlaylistPage)
-const MediaGenresPage = () =>
-    import('@/pages/music').then((module) => module.MediaGenresPage)
-const MediaGenrePage = () =>
-    import('@/pages/music').then((module) => module.MediaGenrePage)
+const MediaTracksPage = () => import('@/pages/music').then((module) => module.MediaTracksPage)
+const MediaArtistsPage = () => import('@/pages/music').then((module) => module.MediaArtistsPage)
+const MediaArtistPage = () => import('@/pages/music').then((module) => module.MediaArtistPage)
+const MediaAlbumsPage = () => import('@/pages/music').then((module) => module.MediaAlbumsPage)
+const MediaAlbumPage = () => import('@/pages/music').then((module) => module.MediaAlbumPage)
+const MediaPlaylistsPage = () => import('@/pages/music').then((module) => module.MediaPlaylistsPage)
+const MediaPlaylistPage = () => import('@/pages/music').then((module) => module.MediaPlaylistPage)
+const MediaGenresPage = () => import('@/pages/music').then((module) => module.MediaGenresPage)
+const MediaGenrePage = () => import('@/pages/music').then((module) => module.MediaGenrePage)
 const Settings = () => import('@/pages/settings').then((module) => module.Settings)
 
 export const router = createRouter({
@@ -40,11 +38,13 @@ export const router = createRouter({
                     path: 'tracks',
                     component: MediaTracksPage,
                     props: { source: 'home' },
+                    meta: { backTo: '/' },
                 },
                 {
                     path: 'artists',
                     component: MediaArtistsPage,
                     props: { source: 'home' },
+                    meta: { backTo: '/' },
                 },
                 {
                     path: 'artists/:id',
@@ -53,11 +53,13 @@ export const router = createRouter({
                         source: 'home',
                         artistId: String(route.params.id),
                     }),
+                    meta: { backTo: '/' },
                 },
                 {
                     path: 'albums',
                     component: MediaAlbumsPage,
                     props: { source: 'home' },
+                    meta: { backTo: '/' },
                 },
                 {
                     path: 'albums/:id',
@@ -66,11 +68,13 @@ export const router = createRouter({
                         source: 'home',
                         albumId: String(route.params.id),
                     }),
+                    meta: { backTo: '/' },
                 },
                 {
                     path: 'charts',
                     component: MediaPlaylistsPage,
                     props: { source: 'home' },
+                    meta: { backTo: '/' },
                 },
                 {
                     path: 'charts/:id',
@@ -79,10 +83,12 @@ export const router = createRouter({
                         source: 'home',
                         playlistId: String(route.params.id),
                     }),
+                    meta: { backTo: '/charts' },
                 },
                 {
                     path: 'genres',
                     component: MediaGenresPage,
+                    meta: { backTo: '/' },
                 },
                 {
                     path: 'genres/:id',
@@ -90,6 +96,7 @@ export const router = createRouter({
                     props: (route) => ({
                         genreId: String(route.params.id),
                     }),
+                    meta: { backTo: '/genres' },
                 },
             ],
         },
@@ -105,15 +112,18 @@ export const router = createRouter({
                     path: 'tracks',
                     component: MediaTracksPage,
                     props: { source: 'library' },
+                    meta: { backTo: '/music' },
                 },
                 {
                     path: 'tracks/:deezerId',
                     component: MusicTrack,
+                    meta: { backTo: '/music', backHistory: true },
                 },
                 {
                     path: 'artists',
                     component: MediaArtistsPage,
                     props: { source: 'library' },
+                    meta: { backTo: '/music' },
                 },
                 {
                     path: 'artists/:id',
@@ -122,11 +132,13 @@ export const router = createRouter({
                         source: 'library',
                         artistId: String(route.params.id),
                     }),
+                    meta: { backTo: '/music' },
                 },
                 {
                     path: 'albums',
                     component: MediaAlbumsPage,
                     props: { source: 'library' },
+                    meta: { backTo: '/music' },
                 },
                 {
                     path: 'albums/:albumId',
@@ -135,11 +147,13 @@ export const router = createRouter({
                         source: 'library',
                         albumId: String(route.params.albumId),
                     }),
+                    meta: { backTo: '/music' },
                 },
                 {
                     path: 'playlists',
                     component: MediaPlaylistsPage,
                     props: { source: 'library' },
+                    meta: { backTo: '/music' },
                 },
                 {
                     path: 'playlists/:deezerId',
@@ -148,6 +162,7 @@ export const router = createRouter({
                         source: 'library',
                         playlistId: String(route.params.deezerId),
                     }),
+                    meta: { backTo: '/music/playlists' },
                 },
             ],
         },

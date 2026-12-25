@@ -177,7 +177,7 @@ onBeforeUnmount(() => {
                         v-else
                         :size="18"
                         fill="currentColor"
-                        class="translate-x-0.5"
+                        class="translate-x-px"
                     />
                 </button>
 
