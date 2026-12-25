@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Pause, Play } from '@lucide/vue'
-import type { FavoriteTrackProgress } from '@/shared/api'
+import { ChevronRight, Pause, Play } from '@lucide/vue'
+import type { AnalysisKind, FavoriteTrackProgress } from '@/shared/api'
+import TrackActionsMenu from './TrackActionsMenu.vue'
 import TrackStatusIcons from './TrackStatusIcons.vue'
 
 const props = withDefaults(
@@ -18,6 +19,7 @@ const props = withDefaults(
         seeAllTo?: string
         currentTrackId?: string | null
         isPlaying?: boolean
+        pendingAnalysisKey?: string | null
     }>(),
     {
         loading: false,
@@ -32,6 +34,7 @@ const props = withDefaults(
         seeAllTo: '',
         currentTrackId: null,
         isPlaying: false,
+        pendingAnalysisKey: null,
     }
 )
 
@@ -39,6 +42,7 @@ const emit = defineEmits<{
     remove: [track: FavoriteTrackProgress]
     play: [track: FavoriteTrackProgress]
     pause: []
+    startAnalysis: [track: FavoriteTrackProgress, kind: AnalysisKind]
 }>()
 
 function isCurrentTrack(track: FavoriteTrackProgress): boolean {
@@ -46,6 +50,10 @@ function isCurrentTrack(track: FavoriteTrackProgress): boolean {
 }
 
 function isPauseVisible(track: FavoriteTrackProgress): boolean {
+    return isCurrentTrack(track) && props.isPlaying
+}
+
+function isActiveTrack(track: FavoriteTrackProgress): boolean {
     return isCurrentTrack(track) && props.isPlaying
 }
 
@@ -66,16 +74,20 @@ function onPlayClick(track: FavoriteTrackProgress) {
         >
             <h2
                 v-if="title"
-                class="text-sm font-semibold uppercase tracking-wide text-zinc-400"
+                class="text-base font-semibold uppercase tracking-wide text-zinc-100"
             >
                 {{ title }}
             </h2>
             <RouterLink
                 v-if="seeAllTo"
                 :to="seeAllTo"
-                class="text-sm font-medium text-amber-400 hover:underline"
+                class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
             >
                 Смотреть все
+                <ChevronRight
+                    :size="15"
+                    class="transition-transform group-hover:translate-x-0.5"
+                />
             </RouterLink>
         </div>
         <p
@@ -104,7 +116,12 @@ function onPlayClick(track: FavoriteTrackProgress) {
                 <article
                     v-for="track in tracks"
                     :key="track.deezerId"
-                    class="flex items-center gap-3 rounded-xl bg-zinc-800 p-1.5 pr-4"
+                    class="flex items-center gap-3 rounded-xl p-1.5 pr-4 ring-1 ring-inset transition-all duration-300"
+                    :class="
+                        isActiveTrack(track)
+                            ? 'bg-amber-500/15 ring-amber-400/45'
+                            : 'bg-zinc-800 ring-transparent'
+                    "
                 >
                     <div class="group relative h-16 w-16 shrink-0 overflow-hidden rounded-lg">
                         <img
@@ -144,12 +161,14 @@ function onPlayClick(track: FavoriteTrackProgress) {
                         <RouterLink
                             :to="`/music/tracks/${track.deezerId}`"
                             class="block truncate font-semibold hover:underline"
+                            :class="isActiveTrack(track) ? 'text-amber-100' : ''"
                         >
                             {{ track.title }}
                         </RouterLink>
                         <div
                             v-if="showArtist || showAlbum"
-                            class="truncate text-sm text-zinc-400"
+                            class="truncate text-sm"
+                            :class="isActiveTrack(track) ? 'text-amber-200/75' : 'text-zinc-400'"
                         >
                             <template v-if="showArtist && showAlbum">
                                 {{ track.artistName
@@ -166,16 +185,15 @@ function onPlayClick(track: FavoriteTrackProgress) {
                     <TrackStatusIcons
                         v-if="showStatus"
                         :track="track"
+                        :pending-action-key="pendingAnalysisKey"
                         class="px-3"
+                        @start-analysis="(kind) => emit('startAnalysis', track, kind)"
                     />
-                    <button
+                    <TrackActionsMenu
                         v-if="showRemove"
-                        type="button"
-                        @click="emit('remove', track)"
-                        class="shrink-0 rounded-lg bg-zinc-700 px-3 py-2 text-sm transition-colors hover:bg-zinc-600"
-                    >
-                        Удалить
-                    </button>
+                        :track-title="track.title"
+                        @remove="emit('remove', track)"
+                    />
                 </article>
             </div>
         </template>

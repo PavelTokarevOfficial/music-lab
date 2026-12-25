@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ChevronRight } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
 import type { MediaGridItem } from './types'
 
@@ -29,16 +30,20 @@ withDefaults(
         >
             <h2
                 v-if="title"
-                class="text-sm font-semibold uppercase tracking-wide text-zinc-400"
+                class="text-base font-semibold uppercase tracking-wide text-zinc-100"
             >
                 {{ title }}
             </h2>
             <RouterLink
                 v-if="seeAllTo"
                 :to="seeAllTo"
-                class="text-sm font-medium text-amber-400 hover:underline"
+                class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
             >
                 Смотреть все
+                <ChevronRight
+                    :size="15"
+                    class="transition-transform group-hover:translate-x-0.5"
+                />
             </RouterLink>
         </div>
         <p

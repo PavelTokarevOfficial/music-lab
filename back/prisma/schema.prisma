@@ -86,6 +86,7 @@ model FavoriteTrack {
   textAnalysisError            String?
   textAnalysisRunId            String?
   textAnalysisProcessingTimeMs Int?
+  textAnalyzedAt               DateTime?
   processingTimeMs             Int?
   downloadedAt                 DateTime?
   analyzedAt                   DateTime?

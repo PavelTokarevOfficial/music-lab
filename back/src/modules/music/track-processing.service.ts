@@ -228,6 +228,7 @@ export class TrackProcessingService
         textAnalysisError: null,
         textAnalysisRunId: null,
         textAnalysisProcessingTimeMs: null,
+        textAnalyzedAt: null,
       },
     });
     await this.cancelWorkerJob('text', track.id, previousRunId);
@@ -648,6 +649,8 @@ export class TrackProcessingService
         textAnalysisStage: 'Queued',
         textAnalysisError: null,
         textAnalysisRunId: runId,
+        textAnalysisProcessingTimeMs: null,
+        textAnalyzedAt: null,
       },
     });
     const job: TextAnalysisJob = {
@@ -721,6 +724,7 @@ export class TrackProcessingService
         textAnalysisS3Key: body.s3Key ?? track.textAnalysisS3Key,
         textAnalysisError: body.error ?? null,
         textAnalysisProcessingTimeMs: body.processingTimeMs,
+        ...(status === 'COMPLETED' ? { textAnalyzedAt: new Date() } : {}),
       },
     });
     if (updatedCount.count === 0) return;

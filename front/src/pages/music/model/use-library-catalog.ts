@@ -15,6 +15,7 @@ import type { ArtistGridItem } from '@/entities/artist'
 import type { MediaGridItem } from '@/shared/ui/media-grid'
 import { usePaginatedList } from '@/shared/lib/use-paginated-list'
 import { usePlayerStore } from '@/widgets/player'
+import { useTrackAnalysisActions } from './use-track-analysis-actions'
 
 const TRACK_PAGE_LIMIT = 12
 const SECTION_PAGE_LIMIT = 10
@@ -26,6 +27,11 @@ export function useLibraryTracksList(enabled: () => boolean = () => true) {
         { errorMessage: 'Не удалось загрузить треки', enabled }
     )
     const actionError = ref('')
+    const {
+        pendingActionKey: pendingAnalysisKey,
+        error: analysisError,
+        startAnalysis,
+    } = useTrackAnalysisActions()
     const currentTrackId = computed(() => player.currentTrack?.deezerId ?? null)
     const isPlaying = computed(() => player.isPlaying)
 
@@ -64,12 +70,14 @@ export function useLibraryTracksList(enabled: () => boolean = () => true) {
 
     return {
         ...list,
-        actionError,
+        actionError: computed(() => actionError.value || analysisError.value),
         currentTrackId,
         isPlaying,
         playTrack,
         pauseTrack,
         removeTrack,
+        pendingAnalysisKey,
+        startAnalysis,
     }
 }
 

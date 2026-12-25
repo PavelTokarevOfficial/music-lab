@@ -81,9 +81,14 @@ Base path: `docs/references/fsd/`.
 
 ## Project specifics
 
-- `front/src/shared/ui/<component>/` already has shadcn-style primitives
-  (`button`, `input`, `dialog`, `table`, etc.) with per-component `index.ts`.
-  Extend/reuse these before adding new primitives.
+- Use **shadcn-vue** and its CLI for UI primitives. `front/components.json`
+  maps components to `front/src/shared/ui/`, which already has primitives
+  (`button`, `input`, `dialog`, `dropdown-menu`, `table`, etc.) with
+  per-component `index.ts`. From `front/`, add missing components with
+  `npx shadcn-vue@latest add <component>` (use `--yes` non-interactively), then
+  reuse them via `@/shared/ui/<component>`. Do not hand-roll a primitive that
+  shadcn-vue provides; adapt generated files to project rules such as the
+  no-shadows rule.
 - `front/src/entities/<name>/ui/` holds reusable dumb presentational components
   (lists, cards, grids, status blocks) that receive data, loading/error state,
   and callbacks via props/emits; `front/src/features/` holds cross-page

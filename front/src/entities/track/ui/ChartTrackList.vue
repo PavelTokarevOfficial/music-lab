@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Heart, Pause, Play } from '@lucide/vue'
+import { ChevronRight, Heart, Pause, Play } from '@lucide/vue'
 import type { DeezerTrack } from '@/shared/api'
 
 const props = withDefaults(
@@ -49,6 +49,10 @@ function isPauseVisible(track: DeezerTrack): boolean {
     return isCurrentTrack(track) && props.isPlaying
 }
 
+function isActiveTrack(track: DeezerTrack): boolean {
+    return isCurrentTrack(track) && props.isPlaying
+}
+
 function onPlayClick(track: DeezerTrack) {
     if (isPauseVisible(track)) {
         emit('pause')
@@ -66,16 +70,20 @@ function onPlayClick(track: DeezerTrack) {
         >
             <h2
                 v-if="title"
-                class="text-sm font-semibold uppercase tracking-wide text-zinc-400"
+                class="text-base font-semibold uppercase tracking-wide text-zinc-100"
             >
                 {{ title }}
             </h2>
             <RouterLink
                 v-if="seeAllTo"
                 :to="seeAllTo"
-                class="text-sm font-medium text-amber-400 hover:underline"
+                class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
             >
                 Смотреть все
+                <ChevronRight
+                    :size="15"
+                    class="transition-transform group-hover:translate-x-0.5"
+                />
             </RouterLink>
         </div>
         <p
@@ -104,9 +112,17 @@ function onPlayClick(track: DeezerTrack) {
                 <article
                     v-for="(track, index) in tracks"
                     :key="track.id"
-                    class="flex items-center gap-3 rounded-xl bg-zinc-800 p-2 pr-4"
+                    class="flex items-center gap-3 rounded-xl p-2 pr-4 ring-1 ring-inset transition-all duration-300"
+                    :class="
+                        isActiveTrack(track)
+                            ? 'bg-amber-500/15 ring-amber-400/45'
+                            : 'bg-zinc-800 ring-transparent'
+                    "
                 >
-                    <span class="w-6 shrink-0 text-center text-sm font-semibold text-zinc-500">
+                    <span
+                        class="w-6 shrink-0 text-center text-sm font-semibold transition-colors"
+                        :class="isActiveTrack(track) ? 'text-amber-300' : 'text-zinc-500'"
+                    >
                         {{ track.position ?? index + 1 }}
                     </span>
                     <div class="group relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-700">
@@ -151,17 +167,24 @@ function onPlayClick(track: DeezerTrack) {
                             :target="track.link ? '_blank' : undefined"
                             :rel="track.link ? 'noopener noreferrer' : undefined"
                             class="block truncate font-semibold"
-                            :class="track.link ? 'hover:underline' : ''"
+                            :class="[
+                                track.link ? 'hover:underline' : '',
+                                isActiveTrack(track) ? 'text-amber-100' : '',
+                            ]"
                         >
                             {{ track.title }}
                         </component>
-                        <div class="truncate text-sm text-zinc-400">
+                        <div
+                            class="truncate text-sm"
+                            :class="isActiveTrack(track) ? 'text-amber-200/75' : 'text-zinc-400'"
+                        >
                             {{ track.artist?.name }}
                         </div>
                     </div>
                     <span
                         v-if="track.duration"
-                        class="shrink-0 text-sm text-zinc-500"
+                        class="shrink-0 text-sm transition-colors"
+                        :class="isActiveTrack(track) ? 'text-amber-200/80' : 'text-zinc-500'"
                     >
                         {{ formatDuration(track.duration) }}
                     </span>

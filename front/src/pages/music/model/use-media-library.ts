@@ -16,6 +16,7 @@ import type { ArtistGridItem } from '@/entities/artist'
 import { computeTrackQueueStats, type TrackQueueStatsData } from '@/entities/track'
 import type { MediaGridItem } from '@/shared/ui/media-grid'
 import { usePlayerStore } from '@/widgets/player'
+import { useTrackAnalysisActions } from './use-track-analysis-actions'
 
 const TRACK_PREVIEW_LIMIT = 12
 const SECTION_PREVIEW_LIMIT = 10
@@ -28,6 +29,11 @@ export function useMediaLibrary() {
     const playlists = ref<FavoritePlaylist[]>([])
     const loading = ref(true)
     const error = ref('')
+    const {
+        pendingActionKey: pendingAnalysisKey,
+        error: analysisError,
+        startAnalysis,
+    } = useTrackAnalysisActions()
 
     const stats = computed<TrackQueueStatsData>(() => computeTrackQueueStats(tracks.value))
     const currentTrackId = computed(() => player.currentTrack?.deezerId ?? null)
@@ -158,5 +164,8 @@ export function useMediaLibrary() {
         pauseTrack,
         removeTrack,
         removeArtist,
+        pendingAnalysisKey,
+        analysisError,
+        startAnalysis,
     }
 }

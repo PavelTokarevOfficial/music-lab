@@ -47,7 +47,11 @@ number of downloader or analyzer service instances.
   to the API callback `POST /internal/text-analysis/status`.
 - Public track API responses expose `textAnalysisStatus`, `textAnalysisProgress`,
   `textAnalysisStage`, `textAnalysisError`, `textAnalysisS3Key`,
-  `textAnalysisProcessingTimeMs`, and `publicTextAnalysisUrl`.
+  `textAnalysisProcessingTimeMs`, `textAnalyzedAt`, and
+  `publicTextAnalysisUrl`. `analyzedAt` and `processingTimeMs` store the genre
+  analysis completion time and duration; `textAnalyzedAt` and
+  `textAnalysisProcessingTimeMs` store the text analysis completion time and
+  duration.
 - Genre and text analyses can be stopped and started per track; see
   [analysis-controls.md](./analysis-controls.md). Stops set the corresponding
   stage to `STOPPED`/`Остановлено`, clear run IDs, and send internal cancel

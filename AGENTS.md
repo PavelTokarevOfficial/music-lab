@@ -88,6 +88,16 @@ from `back/` with `npx @nestjs/skills add --dir ../.agents/skills` (see
 
 - Frontend uses Vue 3 Composition API with `<script setup lang="ts">` and
   TypeScript. Do not add new Options API code.
+- Use **shadcn-vue** and its CLI for frontend UI primitives instead of
+  hand-rolling them. `front/components.json` targets `src/shared/ui`; from
+  `front/` add missing components with `npx shadcn-vue@latest add <component>`
+  (use `--yes` for non-interactive runs), then reuse them through their
+  `index.ts` public API. Adapt generated files to project rules, including the
+  no-shadows rule, before using them.
+- Interface design uses no shadows: never add Tailwind `shadow-*`,
+  `drop-shadow-*`, `text-shadow`, CSS `box-shadow`, or `filter: drop-shadow(...)`
+  to UI elements. Use borders, rings, backgrounds, or color highlights for
+  separation and active states instead.
 - Follow Feature-Sliced Design 2.1 with pages-first decomposition: keep
   page-specific UI and logic in the page; extract to lower layers only when
   reuse actually appears.

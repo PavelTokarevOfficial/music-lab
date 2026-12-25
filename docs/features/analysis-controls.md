@@ -30,6 +30,11 @@ controls.
   or when the download failed and no audio is stored in S3.
 - The favorite tracks page does not show a global stop/start block above the
   tracks. Automatic behaviour is configured only through feature flags.
+- On Медиатека track rows (`/music` and `/music/tracks`), the compact genre and
+  text analysis status icons are clickable when audio is downloaded and the
+  analysis is pending or failed; clicking starts or retries that analysis via
+  the same per-track start endpoint. Icons show a spinner during the request
+  and request errors are shown inline above the list.
 - Genre stop (`POST /music/favorites/tracks/:deezerId/analysis/genre/stop`)
   marks an `ANALYZING` or `DOWNLOADED` track as `STOPPED`, clears
   `analysisRunId`, resets progress to `0` and stage to `Остановлено`, and sends
@@ -49,8 +54,9 @@ controls.
   timestamp, and returns the track to `DOWNLOADED` with the genre stage not
   started, as if it was never run.
 - Text reset (`POST .../analysis/text/reset`) cancels the text worker job,
-  clears text progress, error, run ID, and processing time, sets
-  `textAnalysisStatus` to `NOT_STARTED`, clears `textAnalysisS3Key`, and
+  clears text progress, error, run ID, processing time, and completion
+  timestamp, sets `textAnalysisStatus` to `NOT_STARTED`, clears
+  `textAnalysisS3Key`, and
   deletes the stored text-analysis result from S3. The downloaded audio itself
   is kept.
 - Automatic-start flags affect only tracks entering analysis after download (or
@@ -113,6 +119,7 @@ not pause active jobs.
 
 - API helpers: `front/src/pages/music/api/track-actions.ts`
 - Stage model and per-track actions: `front/src/pages/music/model/use-track-status.ts`,
+  `front/src/pages/music/model/use-track-analysis-actions.ts`,
   `front/src/entities/track/model/track-stages.ts`
 - Stage rendering: `front/src/entities/track/ui/TrackStatus.vue`
 - Automatic-start settings: `front/src/pages/settings/ui/Settings.vue`,

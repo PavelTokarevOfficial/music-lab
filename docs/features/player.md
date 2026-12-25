@@ -14,6 +14,9 @@ across route changes and ensures only one track plays at a time.
   toaster) in `App.vue` and owns the single shared `<audio>` element.
 - Track lists show a play button overlay when hovering a track cover; pressing
   it loads the track into the player store and starts playback.
+- The currently playing track is highlighted in chart and library track lists
+  with an amber-tinted card, border, and warmer title/metadata colors. Pausing
+  playback removes the active highlight.
 - Home chart tracks play Deezer's 30-second preview through the same global
   player until the track is favorited and downloaded; preview tracks are marked
   «предпросмотр» and do not link to the local track detail page.
@@ -24,6 +27,11 @@ across route changes and ensures only one track plays at a time.
   last track ends, playback stops on that track.
 - Tracks whose audio is not ready (`publicUrl` is empty) show a disabled play
   button with an explanatory tooltip.
+- The track detail hero play button starts/pauses the track in the global
+  player, shows a loading spinner while audio starts, and reflects the active
+  playing state of the current track. On the track detail page, when the track
+  is loaded in the player, the lyrics card highlights the line matching
+  `currentTime` and scrolls it to the center of the card.
 - When a track is loaded, a centered floating bottom player bar appears with
   cover, title (linking to the track detail page), artist, previous/play/next
   controls with play centered and elapsed/total time next to them, a queue
@@ -79,7 +87,9 @@ across route changes and ensures only one track plays at a time.
   `play` with the track. For the currently playing track the hover overlay shows
   a pause button instead and clicking emits `pause`. The button is disabled when
   `publicUrl` is absent and the track is not the current playing track. The same
-  play/pause hover behavior applies to Home chart tracks.
+  play/pause hover behavior applies to Home chart tracks. While a track is
+  playing, its row/card receives the amber active highlight in both library
+  (`TrackList`) and Deezer (`ChartTrackList`) lists.
 - Bottom bar: centered floating bar near the bottom of the viewport with the
   same translucent background (`bg-zinc-900/10`), subtle border, and backdrop
   blur as the header; visible only while a track is loaded.
@@ -131,6 +141,13 @@ music API as `publicUrl`.
 - Hover the player to reveal the top seek line, hover the volume icon to reveal
   the slider above it without shifting controls, and verify mute toggle works.
 - Verify tracks without `publicUrl` cannot be started from the list.
+- Open `/music/tracks/:deezerId`, click the hero play button, and verify
+  playback starts in the bottom player, the button switches to pause/spinner
+  states, and pausing/resuming keeps both controls in sync.
+- Start playback from Home, `/tracks`, `/music`, `/music/tracks`, artist, album,
+  chart, or genre pages and verify the playing track row is highlighted with the
+  amber active style and the highlight disappears when playback pauses or moves
+  to another track.
 
 ## Known limitations
 

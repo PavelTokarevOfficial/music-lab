@@ -1,6 +1,7 @@
 import { onMounted, ref, watch } from 'vue'
 import {
     fetchFavorites,
+    removeFavoriteTrack,
     useMusicRealtime,
     type FavoriteTrackProgress,
     type MusicSnapshot,
@@ -10,6 +11,8 @@ export function useTrackDetail(trackId: () => string) {
     const track = ref<FavoriteTrackProgress | null>(null)
     const loading = ref(true)
     const error = ref('')
+    const removing = ref(false)
+    const actionError = ref('')
 
     function applyTrack(updated: FavoriteTrackProgress) {
         if (track.value && updated.deezerId === track.value.deezerId) {
@@ -30,6 +33,7 @@ export function useTrackDetail(trackId: () => string) {
     async function load() {
         loading.value = true
         error.value = ''
+        actionError.value = ''
         track.value = null
         try {
             const result = await fetchFavorites()
@@ -43,10 +47,27 @@ export function useTrackDetail(trackId: () => string) {
         }
     }
 
+    async function removeTrack(): Promise<boolean> {
+        const current = track.value
+        if (!current || removing.value) return false
+        removing.value = true
+        actionError.value = ''
+        try {
+            await removeFavoriteTrack(current.deezerId)
+            return true
+        } catch (reason) {
+            actionError.value =
+                reason instanceof Error ? reason.message : 'Не удалось удалить трек'
+            return false
+        } finally {
+            removing.value = false
+        }
+    }
+
     onMounted(() => {
         void load()
     })
     watch(trackId, load)
 
-    return { track, loading, error }
+    return { track, loading, error, removing, actionError, removeTrack }
 }

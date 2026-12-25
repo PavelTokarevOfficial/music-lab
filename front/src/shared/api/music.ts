@@ -133,11 +133,21 @@ export interface FavoriteTrackProgress {
     id: string
     deezerId: string
     title: string
+    titleShort?: string | null
+    link?: string | null
+    preview?: string | null
+    duration?: number | null
+    rank?: number | null
+    explicitLyrics?: boolean
     artistName?: string | null
     artistDeezerId?: string | null
+    artistPicture?: string | null
     albumTitle?: string | null
     albumCoverMedium?: string | null
     albumCover?: string | null
+    albumCoverSmall?: string | null
+    albumCoverBig?: string | null
+    albumCoverXl?: string | null
     s3Key?: string | null
     publicUrl?: string | null
     status: TrackProcessingStatus
@@ -151,10 +161,15 @@ export interface FavoriteTrackProgress {
     textAnalysisStage?: string
     textAnalysisError?: string | null
     publicTextAnalysisUrl?: string | null
+    textAnalysisProcessingTimeMs?: number | null
+    textAnalyzedAt?: string | null
     genres?: GenreProbability[] | null
     processingTimeMs?: number | null
     downloadedAt?: string | null
     analyzedAt?: string | null
+    processingStartedAt?: string | null
+    createdAt?: string | null
+    updatedAt?: string | null
 }
 
 export interface QueueStats {

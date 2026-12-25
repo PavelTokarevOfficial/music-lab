@@ -75,7 +75,10 @@ Base path: `docs/references/vue/`. Upstream snapshot details and license:
 - Routes live in `front/src/app/routes/index.ts`; keep pages lazy-loaded
   unless a documented reason says otherwise.
 - UI primitives live in `front/src/shared/ui/<component>/` with a per-component
-  `index.ts` public API.
+  `index.ts` public API and come from **shadcn-vue** (`front/components.json`).
+  Add missing primitives with `npx shadcn-vue@latest add <component>` from
+  `front/` (use `--yes` non-interactively) instead of writing them by hand;
+  adapt generated output to project rules such as no shadows.
 - Shared API client/endpoints live in `front/src/shared/api/`; business-agnostic
   helpers live in `front/src/shared/lib/`.
 - Keep the backend contract in sync with `docs/features/` when a UI change relies

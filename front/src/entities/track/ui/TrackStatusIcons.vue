@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
-import { AudioLines, Check, Download, FileText } from '@lucide/vue'
-import type { FavoriteTrackProgress } from '@/shared/api'
+import { AudioLines, Check, Download, FileText, LoaderCircle } from '@lucide/vue'
+import type { AnalysisKind, FavoriteTrackProgress } from '@/shared/api'
 import {
     doneStageState,
     downloadStageState,
@@ -10,8 +10,18 @@ import {
     type StageState,
 } from '../model/track-stages'
 
-const props = defineProps<{
-    track: FavoriteTrackProgress
+const props = withDefaults(
+    defineProps<{
+        track: FavoriteTrackProgress
+        pendingActionKey?: string | null
+    }>(),
+    {
+        pendingActionKey: null,
+    }
+)
+
+const emit = defineEmits<{
+    startAnalysis: [kind: AnalysisKind]
 }>()
 
 interface StatusIcon {
@@ -19,6 +29,7 @@ interface StatusIcon {
     title: string
     icon: Component
     state: StageState
+    analysisKind?: AnalysisKind
 }
 
 const stateLabels: Record<StageState, string> = {
@@ -40,12 +51,14 @@ const statuses = computed<StatusIcon[]>(() => [
         title: 'Анализ жанра',
         icon: AudioLines,
         state: genreStageState(props.track),
+        analysisKind: 'genre',
     },
     {
         key: 'text',
         title: 'Анализ текста',
         icon: FileText,
         state: textStageState(props.track),
+        analysisKind: 'text',
     },
     {
         key: 'done',
@@ -55,8 +68,31 @@ const statuses = computed<StatusIcon[]>(() => [
     },
 ])
 
-function stateClass(state: StageState): string {
-    switch (state) {
+function statusKey(status: StatusIcon): string {
+    return `${props.track.deezerId}:${status.key}`
+}
+
+function canStart(status: StatusIcon): boolean {
+    if (!status.analysisKind || !props.track.s3Key) return false
+    return status.state === 'pending' || status.state === 'error'
+}
+
+function isPending(status: StatusIcon): boolean {
+    return props.pendingActionKey === statusKey(status)
+}
+
+function statusTitle(status: StatusIcon): string {
+    if (isPending(status)) return `${status.title}: запуск…`
+    if (canStart(status)) {
+        return status.state === 'error'
+            ? `Повторить: ${status.title.toLowerCase()}`
+            : `Запустить: ${status.title.toLowerCase()}`
+    }
+    return `${status.title}: ${stateLabels[status.state]}`
+}
+
+function stateClass(status: StatusIcon): string {
+    switch (status.state) {
         case 'active':
             return 'text-zinc-200 animate-pulse'
         case 'complete':
@@ -64,25 +100,52 @@ function stateClass(state: StageState): string {
         case 'error':
             return 'text-red-400'
         default:
-            return 'text-zinc-600'
+            return canStart(status) ? 'text-zinc-500' : 'text-zinc-600'
     }
 }
 </script>
 
 <template>
     <div class="flex shrink-0 items-center gap-1.5">
-        <span
+        <template
             v-for="status in statuses"
             :key="status.key"
-            :title="`${status.title}: ${stateLabels[status.state]}`"
-            :aria-label="`${status.title}: ${stateLabels[status.state]}`"
-            role="img"
-            :class="stateClass(status.state)"
         >
-            <component
-                :is="status.icon"
-                :size="16"
-            />
-        </span>
+            <button
+                v-if="canStart(status)"
+                type="button"
+                :disabled="pendingActionKey !== null"
+                :title="statusTitle(status)"
+                :aria-label="statusTitle(status)"
+                :class="[
+                    'inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-zinc-700/70 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-wait disabled:opacity-60',
+                    stateClass(status),
+                ]"
+                @click="emit('startAnalysis', status.analysisKind!)"
+            >
+                <LoaderCircle
+                    v-if="isPending(status)"
+                    :size="16"
+                    class="animate-spin"
+                />
+                <component
+                    v-else
+                    :is="status.icon"
+                    :size="16"
+                />
+            </button>
+            <span
+                v-else
+                :title="statusTitle(status)"
+                :aria-label="statusTitle(status)"
+                role="img"
+                :class="['inline-flex size-5 shrink-0 items-center justify-center', stateClass(status)]"
+            >
+                <component
+                    :is="status.icon"
+                    :size="16"
+                />
+            </span>
+        </template>
     </div>
 </template>

@@ -20,6 +20,9 @@ const {
     pauseTrack,
     removeTrack,
     removeArtist,
+    pendingAnalysisKey,
+    analysisError,
+    startAnalysis,
 } = useMediaLibrary()
 </script>
 
@@ -27,13 +30,20 @@ const {
     <main class="min-h-screen bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100">
         <div class="mx-auto max-w-6xl">
             <section>
-                <div class="mb-8 flex flex-wrap items-center justify-between gap-3">
+                <div class="mb-10 flex flex-wrap items-center justify-between gap-3 sm:mb-12">
                     <TrackQueueStats :stats="stats" />
                     <MusicSearch
                         scope="library"
                         @favorites-changed="onFavoritesChanged"
                     />
                 </div>
+
+                <p
+                    v-if="analysisError"
+                    class="mb-4 rounded-xl bg-red-950 px-4 py-3 text-red-200"
+                >
+                    {{ analysisError }}
+                </p>
 
                 <TrackList
                     title="Избранное"
@@ -47,14 +57,16 @@ const {
                     show-remove
                     :current-track-id="currentTrackId"
                     :is-playing="isPlaying"
+                    :pending-analysis-key="pendingAnalysisKey"
                     @remove="removeTrack"
                     @play="playTrack"
                     @pause="pauseTrack"
+                    @start-analysis="startAnalysis"
                 />
 
                 <template v-if="!loading && !error">
                     <ArtistGrid
-                        class="mt-10"
+                        class="mt-14 sm:mt-16"
                         title="Артисты"
                         :artists="artistItems"
                         link-base="/music/artists"
@@ -64,7 +76,7 @@ const {
                     />
 
                     <MediaGrid
-                        class="mt-10"
+                        class="mt-14 sm:mt-16"
                         title="Альбомы"
                         :items="albumItems"
                         see-all-to="/music/albums"
@@ -72,7 +84,7 @@ const {
                     />
 
                     <MediaGrid
-                        class="mt-10"
+                        class="mt-14 sm:mt-16"
                         title="Плейлисты"
                         :items="playlistItems"
                         see-all-to="/music/playlists"

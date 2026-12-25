@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
                         <template v-if="!loading && !(scope === 'deezer' && !hasQuery)">
                             <section v-if="artists.length">
                                 <h2
-                                    class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400"
+                                    class="mb-3 text-base font-semibold uppercase tracking-wide text-zinc-100"
                                 >
                                     Артисты
                                 </h2>
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
 
                             <section v-if="tracks.length">
                                 <h2
-                                    class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400"
+                                    class="mb-3 text-base font-semibold uppercase tracking-wide text-zinc-100"
                                 >
                                     Треки
                                 </h2>

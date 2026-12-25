@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { LoaderCircle, Pause, Play, RotateCcw, Square } from '@lucide/vue'
-import { Badge } from '@/shared/ui/badge'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/shared/ui/trace'
-import type { GenreProbability } from '@/shared/api'
 import {
     actionKey,
     actionTitle,
@@ -16,7 +14,6 @@ defineProps<{
     pendingAction: string | null
     actionError: string
     errorMessage: string
-    genres: GenreProbability[]
 }>()
 
 const emit = defineEmits<{
@@ -116,17 +113,5 @@ const emit = defineEmits<{
         >
             {{ actionError }}
         </p>
-        <div
-            v-if="genres.length"
-            class="mt-3 flex flex-wrap gap-1.5"
-        >
-            <Badge
-                v-for="(item, index) in genres"
-                :key="item.genre"
-                :class="index < 3 ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-700 text-zinc-200'"
-            >
-                {{ item.genre }} · {{ (item.probability * 100).toFixed(1) }}%
-            </Badge>
-        </div>
     </div>
 </template>

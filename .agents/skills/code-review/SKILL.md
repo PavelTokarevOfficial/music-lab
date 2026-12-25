@@ -88,6 +88,8 @@ References:
 
 ### Project process
 
+- [ ] Reusable UI primitives use shadcn-vue components/CLI rather than
+      hand-rolled equivalents, and follow the no-shadows rule.
 - [ ] Feature docs, index, routes, endpoints, and limitations updated together.
 - [ ] Backend and frontend contracts changed together when a contract changes.
 - [ ] Focused tests added/updated; verification commands run (`npm run build`

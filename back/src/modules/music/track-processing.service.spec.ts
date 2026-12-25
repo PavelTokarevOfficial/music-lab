@@ -524,6 +524,8 @@ describe('TrackProcessingService', () => {
           textAnalysisS3Key: null,
           textAnalysisError: null,
           textAnalysisRunId: null,
+          textAnalysisProcessingTimeMs: null,
+          textAnalyzedAt: null,
         }),
       }),
     );
@@ -536,6 +538,71 @@ describe('TrackProcessingService', () => {
     expect(s3.delete).toHaveBeenCalledWith('text/track-1/result.json');
     expect(library.broadcastTrack).toHaveBeenCalled();
     expect(library.broadcast).toHaveBeenCalled();
+  });
+
+  it('stores the text analysis completion timestamp and duration', async () => {
+    const { service, prisma, library } = createHarness();
+    prisma.favoriteTrack.findUnique
+      .mockResolvedValueOnce({
+        id: 'track-1',
+        textAnalysisStatus: 'RUNNING',
+        textAnalysisRunId: 'text-run-1',
+        textAnalysisProgress: 70,
+      })
+      .mockResolvedValueOnce({
+        id: 'track-1',
+        textAnalysisStatus: 'COMPLETED',
+        textAnalysisRunId: null,
+        textAnalysisProgress: 100,
+      });
+
+    await service.updateTextAnalysisStatus({
+      trackId: 'track-1',
+      status: 'COMPLETED',
+      runId: 'text-run-1',
+      s3Key: 'text/track-1/result.json',
+      processingTimeMs: 4321,
+    });
+
+    expect(prisma.favoriteTrack.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          textAnalysisStatus: 'COMPLETED',
+          textAnalysisS3Key: 'text/track-1/result.json',
+          textAnalysisProcessingTimeMs: 4321,
+          textAnalyzedAt: expect.any(Date),
+        }),
+      }),
+    );
+    expect(library.broadcastTrack).toHaveBeenCalled();
+  });
+
+  it('does not stamp text analysis completion for running updates', async () => {
+    const { service, prisma } = createHarness();
+    prisma.favoriteTrack.findUnique
+      .mockResolvedValueOnce({
+        id: 'track-1',
+        textAnalysisStatus: 'RUNNING',
+        textAnalysisRunId: 'text-run-1',
+        textAnalysisProgress: 10,
+      })
+      .mockResolvedValueOnce({
+        id: 'track-1',
+        textAnalysisStatus: 'RUNNING',
+        textAnalysisRunId: 'text-run-1',
+        textAnalysisProgress: 40,
+      });
+
+    await service.updateTextAnalysisStatus({
+      trackId: 'track-1',
+      status: 'RUNNING',
+      runId: 'text-run-1',
+      progress: 40,
+      stage: 'Recognizing text',
+    });
+
+    const data = prisma.favoriteTrack.updateMany.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty('textAnalyzedAt');
   });
 
   it('ignores stale text analysis callbacks', async () => {

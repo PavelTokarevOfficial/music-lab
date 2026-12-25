@@ -12,12 +12,14 @@ asynchronously through the Kafka processing pipeline.
   loaded from `GET /music/home`: «Треки» (12 chart tracks), «Артисты» (10),
   «Альбомы» (10), «Чарты» (10), and «Жанры» (10 Deezer genres, excluding the
   synthetic `All` genre).
-- Every Home section header has a «Смотреть все» link that opens a dedicated
-  list page nested under the Home route (`/tracks`, `/artists`, `/albums`,
-  `/charts`, `/genres`). Each list page loads more items while scrolling using
-  the paginated `GET /music/home/:section` endpoint. Deezer's `/genre` endpoint
-  returns the full genre list without pagination, so the backend slices it in
-  memory.
+- Home and Медиатека sections use generous responsive vertical spacing
+  (`mt-14`/`mt-16`) so blocks have clear visual separation and breathing room.
+- Every Home section header has a subtle «Смотреть все» pill button with a
+  chevron arrow that opens a dedicated list page nested under the Home route
+  (`/tracks`, `/artists`, `/albums`, `/charts`, `/genres`). Each list page
+  loads more items while scrolling using the paginated
+  `GET /music/home/:section` endpoint. Deezer's `/genre` endpoint returns the
+  full genre list without pagination, so the backend slices it in memory.
 - Home chart tracks show chart position, cover, title, artist, and duration.
   Hovering the cover reveals play/pause control; track titles link to Deezer.
   Chart artists open `/artists/:id`, albums open `/albums/:id`, charts open
@@ -87,19 +89,50 @@ asynchronously through the Kafka processing pipeline.
 - Users can add/remove artists and tracks from favorites.
 - Favorites are loaded from PostgreSQL when the page opens.
 - Media library track rows show cover, title, artist/album, compact inline
-  status icons (download, genre analysis, text analysis, done), and a remove
-  button; hovering a cover shows a play/pause button that starts/pauses the
-  track in the global player, and clicking a title opens the track detail page
-  `/music/tracks/:deezerId` (see [player.md](./player.md)).
+  status icons (download, genre analysis, text analysis, done), and a compact
+  shadcn-vue dropdown menu with a round icon trigger and a «Удалить» action.
+  Genre and text analysis icons are clickable when audio is already downloaded
+  and that analysis is pending or failed: clicking starts/retries the analysis
+  through the start endpoint, shows a spinner while the request is in flight,
+  and surfaces errors inline above the list;
+  hovering a cover shows a
+  play/pause button that starts/pauses the track in the global player, the
+  currently playing row is highlighted with an amber tint and border, and
+  clicking a title opens the track detail page `/music/tracks/:deezerId` (see
+  [player.md](./player.md)).
 - Media library artists use the same avatar-grid cards as search results, with
   a heart button to remove from favorites.
 - Artist detail route `/music/artists/:id` shows the artist and saved tracks
   from the media library; track titles link to the track detail page, and
   covers have the same hover play/pause button as the media library.
-- The track detail page shows the track status trace, analysis results, and
-  lyrics. Audio playback is handled only by the global bottom player (see
-  [player.md](./player.md)), using the direct public S3 URL returned as
-  `publicUrl`; the page no longer embeds a separate `<audio>` player.
+- The track detail page `/music/tracks/:deezerId` shows a cover hero with the
+  track cover, status badge, explicit marker, duration, title, artist
+  avatar/name, album, play/pause button, and Deezer link. Playback is handled by
+  the global bottom player (see [player.md](./player.md)) using the direct
+  public S3 URL returned as `publicUrl`; the page does not embed a separate
+  `<audio>` player. The play button is disabled with an explanation until
+  `publicUrl` is available and shows a loading state while audio starts. The
+  hero's top-right corner has the same round actions dropdown with a «Удалить»
+  item; deleting removes the track from favorites and navigates back to
+  `/music`, while errors are shown on the page.
+- Colors are extracted from the track cover with Color Thief (`colorthief`) and
+  applied as CSS custom properties to the page ambient glow, hero gradient and
+  border, and play button. When a cover is missing or cannot be read, the page
+  keeps its neutral amber theme.
+- Genre result badges appear in the hero block directly under the track title.
+  The top three use the cover-derived accent color with contrast text chosen by
+  `contrast-color()` (falling back to the palette contrast color), and the
+  remaining badges are zinc; they are not repeated in the processing block.
+- Below the hero, the track detail page shows a lyrics card above the
+  processing card when text analysis is available; the lyrics card has no
+  heading. When this track is loaded in the global player, the lyric line
+  matching `currentTime` is highlighted and auto-scrolled to the vertical
+  center of the card. The processing card shows the processing trace with
+  per-track controls, and an information panel in the right column lists
+  available track metadata (duration, artist, album, Deezer rank,
+  added/downloaded dates, genre and text analysis completion date with their
+  durations combined on one row each, and Deezer ID). Rows without data are
+  hidden.
 - Saved tracks store the Deezer artist ID and are linked to a favorite artist
   in PostgreSQL when that artist exists.
 - Adding a track favorite saves the favorite immediately and responds without
@@ -132,7 +165,7 @@ asynchronously through the Kafka processing pipeline.
 - Music pages live in the `pages/music` slice and compose components without
   rendering lists or data states inline:
   - overview and local detail: `front/src/pages/music/ui/Music.vue`,
-    `MusicTrack.vue`, `MusicLayout.vue`
+    `MusicTrack.vue`, `TrackInfoPanel.vue`, `MusicLayout.vue`
   - shared catalog list pages: `MediaTracksPage.vue`, `MediaArtistsPage.vue`,
     `MediaAlbumsPage.vue`, `MediaPlaylistsPage.vue`
   - shared catalog detail pages: `MediaArtistPage.vue`, `MediaAlbumPage.vue`,
@@ -143,23 +176,27 @@ asynchronously through the Kafka processing pipeline.
     `use-home-catalog.ts`, `use-library-catalog.ts`,
     `use-deezer-track-actions.ts`, `use-artist-detail.ts`,
     `use-album-detail.ts`, `use-playlist-detail.ts`, `use-genre-detail.ts`,
-    `use-track-detail.ts`, `use-track-status.ts`, `use-track-lyrics.ts`
+    `use-track-detail.ts`, `use-track-status.ts`, `use-track-lyrics.ts`,
+    `use-cover-palette.ts`
   - slice-specific API helpers: `front/src/pages/music/api/track-actions.ts`,
     `front/src/pages/music/api/lyrics.ts`
 - Home page: `front/src/pages/home/ui/Home.vue`, `HomeLayout.vue` with
   `front/src/pages/home/model/use-home.ts`.
 - Presentational entity components:
   - track: `front/src/entities/track/ui/TrackList.vue`,
-    `ChartTrackList.vue`, `TrackQueueStats.vue`, `TrackStatus.vue`,
-    `TrackStatusIcons.vue`, `TrackLyrics.vue`, `TrackDetailHeader.vue`
+    `ChartTrackList.vue`, `TrackActionsMenu.vue`, `TrackQueueStats.vue`,
+    `TrackStatus.vue`, `TrackStatusIcons.vue`, `TrackLyrics.vue`,
+    `TrackDetailHeader.vue`
   - artist: `front/src/entities/artist/ui/ArtistGrid.vue`,
     `ArtistProfile.vue`
   - global audio player widget: `front/src/widgets/player/` (see
     [player.md](./player.md))
   - track model helpers: `front/src/entities/track/model/track-stages.ts`,
-    `track-stats.ts`, `lyrics.ts`
+    `track-stats.ts`, `track-format.ts`, `lyrics.ts`
 - Shared generic media grid for albums and playlists:
   `front/src/shared/ui/media-grid/`
+- Shared shadcn-vue UI primitives live in `front/src/shared/ui/`; track action
+  menus use `front/src/shared/ui/dropdown-menu/`.
 - Shared pagination helpers: `front/src/shared/lib/use-paginated-list.ts`,
   `front/src/shared/lib/use-infinite-scroll.ts`
 - Shared music search feature: `front/src/features/music-search/`
@@ -251,12 +288,16 @@ and neural analysis run asynchronously through Kafka. Downloader or analysis
 failures update the track status to `FAILED` with an error message and do not
 remove the favorite record.
 
-Each public track includes `status`, `downloadProgress`, `downloadError`,
-`analysisProgress`, `analysisStage`, `analysisError`, `analysisRunId`, `genres`,
-`processingTimeMs`, `downloadedAt`, `analyzedAt`, `textAnalysisStatus`,
+Each public track includes `title`, `titleShort`, `link`, `preview`,
+`duration`, `rank`, `explicitLyrics`, `artistName`, `artistDeezerId`,
+`artistPicture`, `albumTitle`, `albumCover`, `albumCoverSmall`,
+`albumCoverMedium`, `albumCoverBig`, `albumCoverXl`, `status`,
+`downloadProgress`, `downloadError`, `analysisProgress`, `analysisStage`,
+`analysisError`, `analysisRunId`, `genres`, `processingTimeMs`, `downloadedAt`,
+`analyzedAt`, `createdAt`, `updatedAt`, `textAnalysisStatus`,
 `textAnalysisProgress`, `textAnalysisStage`, `textAnalysisError`,
-`textAnalysisS3Key`, `textAnalysisRunId`, `textAnalysisProcessingTimeMs`, and
-`publicTextAnalysisUrl`. `queue` contains counts for `total`, `queued`,
+`textAnalysisS3Key`, `textAnalysisRunId`, `textAnalysisProcessingTimeMs`,
+`textAnalyzedAt`, and `publicTextAnalysisUrl`. `queue` contains counts for `total`, `queued`,
 `downloading`, `downloaded`, `analyzing`, `completed`, `failed`, and `stopped`.
 Analysis stop/start behavior and automatic-start settings are documented in
 [analysis-controls.md](./analysis-controls.md) and
@@ -292,8 +333,12 @@ WebSocket events are documented in
   `/music/playlists` and verify paginated loading while scrolling.
 - Add and remove favorites, reopen the page, and verify PostgreSQL-backed local
   results.
-- Open a track from the media library and verify status, results, and lyrics
-  appear on `/music/tracks/:deezerId`.
+- Open a track from the media library and verify the cover hero, cover-derived
+  palette, play/pause button, status, processing trace, results, lyrics, and
+  available metadata appear on `/music/tracks/:deezerId`; genre and text
+  analysis rows show the completion date and duration together. Verify tracks without
+  `publicUrl` show a disabled play button with an explanation, and tracks with
+  audio start/pause in the global bottom player from the hero button.
 - Hover a favorite track cover on `/music` or an artist page, start playback,
   and verify the global bottom player persists across routes and only one track
   plays at a time.
@@ -311,6 +356,9 @@ WebSocket events are documented in
 - Deletions are best-effort and return success if no matching record exists.
 - Track download, S3 upload, and analysis run asynchronously after the favorite
   is created.
+- Cover palette extraction depends on the cover image being readable from the
+  page origin; if CORS or loading fails, the track detail page falls back to the
+  neutral amber theme.
 - Failed downloads/analysis require manual retry; there is no automatic retry
   policy.
 - Automatic-start flags only apply to future download/recovery transitions and do

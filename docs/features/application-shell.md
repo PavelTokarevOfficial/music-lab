@@ -16,8 +16,9 @@ Provide the shared page layout and navigation between the main application pages
 - The header only spans its content width rather than the full viewport. Active
   links use a solid amber background; inactive links hover with a soft amber
   tint.
-- The application uses a zinc dark-gray background without shadows, with amber
-  as the accent color.
+- The application uses a zinc dark-gray background with no shadows anywhere in
+  the interface, with amber as the accent color. Borders, rings, background
+  tints, and color highlights provide separation and active states.
 - `/` renders the Home page with the global search button, Deezer chart sections (tracks, artists, albums, charts, genres), 30-second track previews, and favorite hearts on chart tracks. Home catalog list/detail pages are nested under this parent route.
 - `/music` renders the Медиатека overview, and all media-library catalog list/detail pages are nested under the `/music` parent route.
 - Vue Router changes the page displayed below the header.
@@ -40,7 +41,7 @@ Provide the shared page layout and navigation between the main application pages
 | `/genres/:id` | Home genre detail | Deezer genre metadata, top tracks with preview playback and hearts, and genre artists |
 | `/music` | Медиатека | Stats pill + search button, 12 favorite tracks in two columns, artists/albums/playlists previews with «Смотреть все» links |
 | `/music/tracks` | Library tracks list | Paginated favorite tracks in two columns with status icons, remove and play controls |
-| `/music/tracks/:deezerId` | Track detail | Shows track status, analysis results, and lyrics; playback is handled by the global bottom player |
+| `/music/tracks/:deezerId` | Track detail | Cover hero with play/pause and cover-derived palette, track metadata, status trace, analysis results, and lyrics; playback is handled by the global bottom player |
 | `/music/artists` | Library artists list | Paginated favorite artists with remove controls |
 | `/music/artists/:id` | Library artist detail | Shows an artist and saved tracks from the media library |
 | `/music/albums` | Library albums list | Paginated albums derived from saved tracks |
@@ -75,7 +76,8 @@ is added later.
   `MediaAlbumsPage.vue`, `MediaAlbumPage.vue`, `MediaPlaylistsPage.vue`,
   `MediaPlaylistPage.vue`), Home-only genre pages (`MediaGenresPage.vue`,
   `MediaGenrePage.vue`), `CatalogListShell.vue`, `MediaDetailHeader.vue`
-- Track detail page: `front/src/pages/music/ui/MusicTrack.vue`
+- Track detail page: `front/src/pages/music/ui/MusicTrack.vue`,
+  `TrackInfoPanel.vue`, and `front/src/pages/music/model/use-cover-palette.ts`
 - Presentational media components: `front/src/entities/track/`,
   `front/src/entities/artist/`, `front/src/shared/ui/media-grid/`
 - Paginated/infinite scroll helpers: `front/src/shared/lib/use-paginated-list.ts`,

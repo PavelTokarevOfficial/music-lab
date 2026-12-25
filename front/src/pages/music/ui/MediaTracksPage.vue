@@ -43,6 +43,8 @@ const {
     playTrack: playLibraryTrack,
     pauseTrack: pauseLibraryTrack,
     removeTrack,
+    pendingAnalysisKey: libraryPendingAnalysisKey,
+    startAnalysis: startLibraryAnalysis,
 } = useLibraryTracksList(() => props.source === 'library')
 </script>
 
@@ -92,10 +94,12 @@ const {
                 show-remove
                 :current-track-id="libraryCurrentTrackId"
                 :is-playing="libraryIsPlaying"
+                :pending-analysis-key="libraryPendingAnalysisKey"
                 empty-text="Нет избранных треков."
                 @remove="removeTrack"
                 @play="playLibraryTrack"
                 @pause="pauseLibraryTrack"
+                @start-analysis="startLibraryAnalysis"
             />
         </template>
     </CatalogListShell>

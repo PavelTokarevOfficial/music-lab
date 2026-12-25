@@ -66,7 +66,7 @@ const {
 
             <template v-if="!loading && !error">
                 <ChartTrackList
-                    class="mt-10"
+                    class="mt-14 sm:mt-16"
                     title="Треки"
                     :tracks="tracks"
                     :favorite-ids="favoriteIds"
@@ -81,7 +81,7 @@ const {
                 />
 
                 <ArtistGrid
-                    class="mt-10"
+                    class="mt-14 sm:mt-16"
                     title="Артисты"
                     :artists="artistItems"
                     link-base="/artists"
@@ -90,7 +90,7 @@ const {
                 />
 
                 <MediaGrid
-                    class="mt-10"
+                    class="mt-14 sm:mt-16"
                     title="Альбомы"
                     :items="albumItems"
                     see-all-to="/albums"
@@ -98,7 +98,7 @@ const {
                 />
 
                 <MediaGrid
-                    class="mt-10"
+                    class="mt-14 sm:mt-16"
                     title="Чарты"
                     :items="chartItems"
                     see-all-to="/charts"
@@ -106,7 +106,7 @@ const {
                 />
 
                 <MediaGrid
-                    class="mt-10"
+                    class="mt-14 sm:mt-16"
                     title="Жанры"
                     :items="genreItems"
                     see-all-to="/genres"

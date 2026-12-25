@@ -7,6 +7,7 @@
 - Vite
 - Vue Router
 - Tailwind CSS
+- shadcn-vue (Reka UI primitives, configured in `components.json`)
 
 ## Commands
 
@@ -49,6 +50,12 @@ imports across slices. Keep route definitions in `src/app/routes/index.ts`.
 ## Implementation rules
 
 - Type all component props, emits, refs, and service contracts.
+- Use shadcn-vue and its CLI for UI primitives. `components.json` maps
+  components to `src/shared/ui`; run `npx shadcn-vue@latest add <component>`
+  (or with `--yes`) from `front/` to add missing primitives, then import them
+  through `@/shared/ui/<component>`. Do not hand-roll a primitive when
+  shadcn-vue already provides one; adapt generated components to project rules
+  such as the no-shadows rule.
 - Prefer existing components and utility styles before introducing new abstractions.
 - Use lazy route imports for pages unless there is a documented reason not to.
 - Use environment-based API configuration instead of new hard-coded hosts when
@@ -57,6 +64,9 @@ imports across slices. Keep route definitions in `src/app/routes/index.ts`.
   error/loading state inside the component that owns the related data display.
 - Keep business behavior in composables/services or page/feature/entity `model`
   modules rather than expanding page views or presentational components.
+- Do not use shadows in the interface: no Tailwind `shadow-*`,
+  `drop-shadow-*`, `text-shadow`, CSS `box-shadow`, or `filter: drop-shadow(...)`.
+  Use borders, rings, background tints, or color highlights instead.
 
 ## Reference documentation and skills
 
