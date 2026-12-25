@@ -11,9 +11,9 @@ const {
     albumItems,
     chartItems,
     genreItems,
-    favoriteIds,
-    downloadedIds,
+    favoriteTracks,
     pendingFavoriteIds,
+    pendingAnalysisKey,
     currentTrackId,
     isPlaying,
     loading,
@@ -23,6 +23,7 @@ const {
     playTrack,
     pauseTrack,
     toggleFavorite,
+    startAnalysis,
 } = useHome()
 </script>
 
@@ -70,9 +71,9 @@ const {
                     class="mt-14 sm:mt-16"
                     title="Треки"
                     :tracks="tracks"
-                    :favorite-ids="favoriteIds"
-                    :downloaded-ids="downloadedIds"
+                    :favorite-tracks="favoriteTracks"
                     :pending-favorite-ids="pendingFavoriteIds"
+                    :pending-analysis-key="pendingAnalysisKey"
                     :current-track-id="currentTrackId"
                     :is-playing="isPlaying"
                     see-all-to="/tracks"
@@ -80,6 +81,7 @@ const {
                     @play="playTrack"
                     @pause="pauseTrack"
                     @toggle-favorite="toggleFavorite"
+                    @start-analysis="startAnalysis"
                 />
 
                 <ArtistGrid

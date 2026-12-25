@@ -137,14 +137,15 @@ export function usePlaylistDetail(source: () => CatalogSource, playlistId: () =>
         playlistPending,
         playlistActionError,
         togglePlaylistFavorite,
-        favoriteIds: actions.favoriteIds,
-        downloadedIds: actions.downloadedIds,
+        favoriteTracks: actions.favoriteTracks,
         pendingFavoriteIds: actions.pendingFavoriteIds,
+        pendingAnalysisKey: actions.pendingAnalysisKey,
         actionError: actions.actionError,
         currentTrackId: actions.currentTrackId,
         isPlaying: actions.isPlaying,
         playTrack,
         pauseTrack: actions.pauseTrack,
         toggleFavorite: actions.toggleFavorite,
+        startAnalysis: actions.startAnalysis,
     }
 }

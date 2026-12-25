@@ -22,15 +22,16 @@ const {
     playlistPending,
     playlistActionError,
     togglePlaylistFavorite,
-    favoriteIds,
-    downloadedIds,
+    favoriteTracks,
     pendingFavoriteIds,
+    pendingAnalysisKey,
     actionError,
     currentTrackId,
     isPlaying,
     playTrack,
     pauseTrack,
     toggleFavorite,
+    startAnalysis,
 } = usePlaylistDetail(
     () => props.source,
     () => props.playlistId
@@ -94,15 +95,16 @@ const {
                 class="mt-8"
                 title="Треки"
                 :tracks="tracks"
-                :favorite-ids="favoriteIds"
-                :downloaded-ids="downloadedIds"
+                :favorite-tracks="favoriteTracks"
                 :pending-favorite-ids="pendingFavoriteIds"
+                :pending-analysis-key="pendingAnalysisKey"
                 :current-track-id="currentTrackId"
                 :is-playing="isPlaying"
                 empty-text="Нет треков."
                 @play="playTrack"
                 @pause="pauseTrack"
                 @toggle-favorite="toggleFavorite"
+                @start-analysis="startAnalysis"
             />
         </div>
     </main>

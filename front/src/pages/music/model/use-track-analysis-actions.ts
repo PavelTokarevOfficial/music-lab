@@ -1,6 +1,5 @@
 import { ref } from 'vue'
-import type { AnalysisKind, FavoriteTrackProgress } from '@/shared/api'
-import { setTrackAnalysis } from '../api/track-actions'
+import { setTrackAnalysis, type AnalysisKind, type FavoriteTrackProgress } from '@/shared/api'
 
 export function useTrackAnalysisActions() {
     const pendingActionKey = ref<string | null>(null)

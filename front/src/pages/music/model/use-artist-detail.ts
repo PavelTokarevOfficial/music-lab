@@ -86,9 +86,9 @@ export function useArtistDetail(source: () => CatalogSource, artistId: () => str
         topTracks,
         loading,
         error,
-        favoriteIds: homeActions.favoriteIds,
-        downloadedIds: homeActions.downloadedIds,
+        favoriteTracks: homeActions.favoriteTracks,
         pendingFavoriteIds: homeActions.pendingFavoriteIds,
+        pendingAnalysisKey: homeActions.pendingAnalysisKey,
         actionError: homeActions.actionError,
         currentTrackId: homeActions.currentTrackId,
         isPlaying: homeActions.isPlaying,
@@ -96,5 +96,6 @@ export function useArtistDetail(source: () => CatalogSource, artistId: () => str
         playLibraryTrack,
         pauseTrack: homeActions.pauseTrack,
         toggleFavorite: homeActions.toggleFavorite,
+        startAnalysis: homeActions.startAnalysis,
     }
 }

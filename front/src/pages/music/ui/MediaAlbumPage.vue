@@ -18,9 +18,9 @@ const {
     libraryTracks,
     loading,
     error,
-    favoriteIds,
-    downloadedIds,
+    favoriteTracks,
     pendingFavoriteIds,
+    pendingAnalysisKey,
     actionError,
     currentTrackId,
     isPlaying,
@@ -28,6 +28,7 @@ const {
     playLibraryTrack,
     pauseTrack,
     toggleFavorite,
+    startAnalysis,
 } = useAlbumDetail(
     () => props.source,
     () => props.albumId
@@ -65,15 +66,16 @@ const {
                     class="mt-8"
                     title="Треки"
                     :tracks="homeTracks"
-                    :favorite-ids="favoriteIds"
-                    :downloaded-ids="downloadedIds"
+                    :favorite-tracks="favoriteTracks"
                     :pending-favorite-ids="pendingFavoriteIds"
+                    :pending-analysis-key="pendingAnalysisKey"
                     :current-track-id="currentTrackId"
                     :is-playing="isPlaying"
                     empty-text="Нет треков."
                     @play="playHomeTrack"
                     @pause="pauseTrack"
                     @toggle-favorite="toggleFavorite"
+                    @start-analysis="startAnalysis"
                 />
                 <TrackList
                     v-else

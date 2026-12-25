@@ -10,7 +10,7 @@ import {
     type StageAction,
     type TrackStage,
 } from '@/entities/track'
-import { retryTrack, setTrackAnalysis } from '../api/track-actions'
+import { retryTrack, setTrackAnalysis } from '@/shared/api'
 
 type TrackStageView = TrackStage & { icon: Component }
 

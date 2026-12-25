@@ -2,15 +2,15 @@ import { ref, watch } from 'vue'
 import { getSwatches, type Color } from 'colorthief'
 
 const DEFAULT_THEME: Record<string, string> = {
-    '--track-accent': '#f59e0b',
-    '--track-accent-contrast': '#18181b',
-    '--track-accent-soft': 'rgb(245 158 11 / 0.18)',
-    '--track-accent-glow': 'rgb(245 158 11 / 0.4)',
-    '--track-glow-a': 'rgb(245 158 11 / 0.22)',
-    '--track-glow-b': 'rgb(180 83 9 / 0.16)',
-    '--track-hero-from': 'rgb(245 158 11 / 0.2)',
-    '--track-hero-to': 'rgb(120 53 15 / 0.22)',
-    '--track-border': 'rgb(245 158 11 / 0.25)',
+    '--track-accent': '#71717a',
+    '--track-accent-contrast': '#fafafa',
+    '--track-accent-soft': 'rgb(113 113 122 / 0.18)',
+    '--track-accent-glow': 'rgb(113 113 122 / 0.24)',
+    '--track-glow-a': 'rgb(113 113 122 / 0.2)',
+    '--track-glow-b': 'rgb(63 63 70 / 0.18)',
+    '--track-hero-from': 'rgb(82 82 91 / 0.22)',
+    '--track-hero-to': 'rgb(39 39 42 / 0.22)',
+    '--track-border': 'rgb(113 113 122 / 0.28)',
 }
 
 function cssColor(color: Color, alpha = 1): string {
@@ -80,7 +80,7 @@ export function useCoverPalette(imageUrl: () => string | null | undefined) {
                         themeStyle.value = buildTheme(accent, ambient, secondary)
                         ready.value = true
                     } catch {
-                        // Keep the neutral amber theme when pixels cannot be read.
+                        // Keep the neutral zinc theme when pixels cannot be read.
                     }
                 })()
             }

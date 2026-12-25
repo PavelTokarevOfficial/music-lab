@@ -19,7 +19,11 @@ across route changes and ensures only one track plays at a time.
   playback removes the active highlight.
 - Home chart tracks play Deezer's 30-second preview through the same global
   player until the track is favorited and downloaded; preview tracks are marked
-  «предпросмотр» and do not link to the local track detail page.
+  «предпросмотр» and do not link to the local track detail page. Once a track is
+  added to favorites, its list row loses the «Предпросмотр» badge, shows
+  processing statuses, and switches to the downloaded `publicUrl` in the global
+  player as soon as realtime updates provide it (preview still works as a
+  fallback while the audio is processing).
 - Starting a track from the media library creates the queue from the favorite
   tracks list; starting a track from an artist page creates the queue from that
   artist's tracks. Only tracks with a `publicUrl` are added to the queue.
@@ -86,7 +90,9 @@ across route changes and ensures only one track plays at a time.
   `use-playlist-detail.ts`, `use-genre-detail.ts`) calling
   `player.playFromQueue(queue, track)` with
   the active list; Home/Deezer contexts map preview URLs and favorite public
-  URLs through `use-deezer-track-actions.ts`
+  URLs through `use-deezer-track-actions.ts` (and `use-home.ts` on Home), which
+  also subscribe to realtime track updates so favorite statuses and downloaded
+  URLs stay current
 - Shared track DTO: `front/src/shared/api/music.ts`
   (`FavoriteTrackProgress` structurally satisfies `PlayerTrack`, including
   `publicUrl`)
@@ -100,8 +106,9 @@ across route changes and ensures only one track plays at a time.
   play/pause hover behavior applies to Home chart tracks. While a track is
   playing, its row/card receives the amber active highlight in both library
   (`TrackList`) and Deezer (`ChartTrackList`) lists. Deezer list rows for tracks
-  whose audio is not downloaded yet show a small «Предпросмотр» badge next to
-  the title.
+  not yet added to favorites show a small «Предпросмотр» badge next to the
+  title; added favorite rows show inline processing status icons and no preview
+  badge.
 - Bottom bar: centered floating bar near the bottom of the viewport with the
   same translucent background (`bg-zinc-900/10`), subtle border, and backdrop
   blur as the header; visible only while a track is loaded.

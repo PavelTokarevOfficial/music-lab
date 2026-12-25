@@ -4,12 +4,16 @@ import {
     fetchFavorites,
     fetchHome,
     removeFavoriteTrack,
+    setTrackAnalysis,
+    useMusicRealtime,
+    type AnalysisKind,
     type DeezerAlbum,
     type DeezerArtist,
     type DeezerChartPlaylist,
     type DeezerGenre,
     type DeezerTrack,
     type FavoriteTrackProgress,
+    type MusicSnapshot,
 } from '@/shared/api'
 import type { ArtistGridItem } from '@/entities/artist'
 import type { MediaGridItem } from '@/shared/ui/media-grid'
@@ -26,7 +30,9 @@ export function useHome() {
     const pendingFavoriteIds = ref<string[]>([])
     const loading = ref(true)
     const error = ref('')
-    const actionError = ref('')
+    const toggleError = ref('')
+    const pendingAnalysisKey = ref<string | null>(null)
+    const analysisError = ref('')
 
     const artistItems = computed<ArtistGridItem[]>(() =>
         artists.value.map((artist) => ({
@@ -67,13 +73,27 @@ export function useHome() {
     )
 
     const favoriteIds = computed(() => favoriteTracks.value.map((track) => track.deezerId))
-    const downloadedIds = computed(() =>
-        favoriteTracks.value
-            .filter((track) => Boolean(track.publicUrl))
-            .map((track) => track.deezerId)
-    )
+    const actionError = computed(() => toggleError.value || analysisError.value)
     const currentTrackId = computed(() => player.currentTrack?.deezerId ?? null)
     const isPlaying = computed(() => player.isPlaying)
+
+    function applySnapshot(snapshot: MusicSnapshot) {
+        favoriteTracks.value = snapshot.tracks
+    }
+
+    function applyTrack(updated: FavoriteTrackProgress) {
+        const index = favoriteTracks.value.findIndex((item) => item.deezerId === updated.deezerId)
+        if (index >= 0) {
+            favoriteTracks.value[index] = { ...favoriteTracks.value[index], ...updated }
+        } else {
+            favoriteTracks.value.unshift(updated)
+        }
+    }
+
+    useMusicRealtime({
+        onSnapshot: applySnapshot,
+        onTrack: applyTrack,
+    })
 
     async function load() {
         loading.value = true
@@ -129,7 +149,7 @@ export function useHome() {
         const id = String(track.id)
         if (pendingFavoriteIds.value.includes(id)) return
         pendingFavoriteIds.value = [...pendingFavoriteIds.value, id]
-        actionError.value = ''
+        toggleError.value = ''
         try {
             if (favoriteIds.value.includes(id)) {
                 await removeFavoriteTrack(id)
@@ -139,10 +159,24 @@ export function useHome() {
             const favorites = await fetchFavorites()
             favoriteTracks.value = favorites.tracks ?? []
         } catch (reason) {
-            actionError.value =
+            toggleError.value =
                 reason instanceof Error ? reason.message : 'Не удалось изменить избранное'
         } finally {
             pendingFavoriteIds.value = pendingFavoriteIds.value.filter((item) => item !== id)
+        }
+    }
+
+    async function startAnalysis(track: FavoriteTrackProgress, kind: AnalysisKind) {
+        if (pendingAnalysisKey.value) return
+        pendingAnalysisKey.value = `${track.deezerId}:${kind}`
+        analysisError.value = ''
+        try {
+            await setTrackAnalysis(track.deezerId, kind, 'start')
+        } catch (reason) {
+            analysisError.value =
+                reason instanceof Error ? reason.message : 'Не удалось запустить анализ'
+        } finally {
+            pendingAnalysisKey.value = null
         }
     }
 
@@ -156,9 +190,9 @@ export function useHome() {
         albumItems,
         chartItems,
         genreItems,
-        favoriteIds,
-        downloadedIds,
+        favoriteTracks,
         pendingFavoriteIds,
+        pendingAnalysisKey,
         currentTrackId,
         isPlaying,
         loading,
@@ -168,5 +202,6 @@ export function useHome() {
         playTrack,
         pauseTrack,
         toggleFavorite,
+        startAnalysis,
     }
 }

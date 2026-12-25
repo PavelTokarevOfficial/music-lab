@@ -15,15 +15,16 @@ const {
     artistItems,
     loading,
     error,
-    favoriteIds,
-    downloadedIds,
+    favoriteTracks,
     pendingFavoriteIds,
+    pendingAnalysisKey,
     actionError,
     currentTrackId,
     isPlaying,
     playTrack,
     pauseTrack,
     toggleFavorite,
+    startAnalysis,
 } = useGenreDetail(() => props.genreId)
 </script>
 
@@ -57,15 +58,16 @@ const {
                     class="mt-8"
                     title="Треки"
                     :tracks="tracks"
-                    :favorite-ids="favoriteIds"
-                    :downloaded-ids="downloadedIds"
+                    :favorite-tracks="favoriteTracks"
                     :pending-favorite-ids="pendingFavoriteIds"
+                    :pending-analysis-key="pendingAnalysisKey"
                     :current-track-id="currentTrackId"
                     :is-playing="isPlaying"
                     empty-text="Нет треков."
                     @play="playTrack"
                     @pause="pauseTrack"
                     @toggle-favorite="toggleFavorite"
+                    @start-analysis="startAnalysis"
                 />
 
                 <ArtistGrid

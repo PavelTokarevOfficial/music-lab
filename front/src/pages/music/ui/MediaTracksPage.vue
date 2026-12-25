@@ -18,15 +18,16 @@ const {
     hasMore: homeHasMore,
     reload: reloadHome,
     loadMore: loadMoreHome,
-    favoriteIds,
-    downloadedIds,
+    favoriteTracks,
     pendingFavoriteIds,
+    pendingAnalysisKey: homePendingAnalysisKey,
     actionError: homeActionError,
     currentTrackId: homeCurrentTrackId,
     isPlaying: homeIsPlaying,
     playTrack: playHomeTrack,
     pauseTrack: pauseHomeTrack,
     toggleFavorite,
+    startAnalysis: startHomeAnalysis,
 } = useHomeTracksList(() => props.source === 'home')
 
 const {
@@ -71,15 +72,16 @@ const {
             </p>
             <ChartTrackList
                 :tracks="homeItems"
-                :favorite-ids="favoriteIds"
-                :downloaded-ids="downloadedIds"
+                :favorite-tracks="favoriteTracks"
                 :pending-favorite-ids="pendingFavoriteIds"
+                :pending-analysis-key="homePendingAnalysisKey"
                 :current-track-id="homeCurrentTrackId"
                 :is-playing="homeIsPlaying"
                 empty-text="Нет треков в чарте."
                 @play="playHomeTrack"
                 @pause="pauseHomeTrack"
                 @toggle-favorite="toggleFavorite"
+                @start-analysis="startHomeAnalysis"
             />
         </template>
         <template v-else>

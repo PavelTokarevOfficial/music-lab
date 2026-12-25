@@ -19,7 +19,9 @@ export {
     removeFavoriteArtist,
     removeFavoritePlaylist,
     removeFavoriteTrack,
+    retryTrack,
     searchMusic,
+    setTrackAnalysis,
 } from './music'
 export type {
     AnalysisAction,
@@ -51,4 +53,4 @@ export type {
     TrackProcessingStatus,
 } from './music'
 export { useMusicRealtime } from './music-realtime'
-export type { MusicRealtimeHandlers } from './music-realtime'
+export type { MusicRealtimeHandlers, MusicRealtimeOptions } from './music-realtime'

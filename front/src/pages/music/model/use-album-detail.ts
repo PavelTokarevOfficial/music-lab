@@ -111,9 +111,9 @@ export function useAlbumDetail(source: () => CatalogSource, albumId: () => strin
         libraryTracks,
         loading,
         error,
-        favoriteIds: homeActions.favoriteIds,
-        downloadedIds: homeActions.downloadedIds,
+        favoriteTracks: homeActions.favoriteTracks,
         pendingFavoriteIds: homeActions.pendingFavoriteIds,
+        pendingAnalysisKey: homeActions.pendingAnalysisKey,
         actionError: homeActions.actionError,
         currentTrackId: homeActions.currentTrackId,
         isPlaying: homeActions.isPlaying,
@@ -121,5 +121,6 @@ export function useAlbumDetail(source: () => CatalogSource, albumId: () => strin
         playLibraryTrack,
         pauseTrack: homeActions.pauseTrack,
         toggleFavorite: homeActions.toggleFavorite,
+        startAnalysis: homeActions.startAnalysis,
     }
 }

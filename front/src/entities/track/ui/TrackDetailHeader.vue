@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Clock3, ExternalLink, LoaderCircle, Music, Pause, Play, User } from '@lucide/vue'
 import type { FavoriteTrackProgress, GenreProbability } from '@/shared/api'
 import { Badge } from '@/shared/ui/badge'
+import { Skeleton } from '@/shared/ui/skeleton'
 import { formatTrackDuration } from '../model/track-format'
 import TrackActionsMenu from './TrackActionsMenu.vue'
 
@@ -57,7 +58,6 @@ const heroStyle = {
     borderColor: 'var(--track-border)',
 }
 
-
 function onToggle() {
     if (!props.track || !canPlay.value) return
     if (props.isPlaying) {
@@ -70,12 +70,60 @@ function onToggle() {
 
 <template>
     <div>
-        <p
+        <section
             v-if="loading"
-            class="mt-8 text-zinc-400"
+            class="relative mt-5 overflow-hidden rounded-[2rem] border p-5 backdrop-blur-2xl sm:p-7 lg:p-8"
+            :style="heroStyle"
+            aria-hidden="true"
         >
-            Загрузка…
-        </p>
+            <div
+                aria-hidden
+                class="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full blur-3xl"
+                style="background: var(--track-accent-glow)"
+            />
+            <div class="absolute right-4 top-4 z-10 sm:right-6 sm:top-6">
+                <Skeleton class="size-10 rounded-full" />
+            </div>
+            <div
+                class="relative grid items-end gap-7 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-9"
+            >
+                <div class="relative mx-auto w-full max-w-[280px] sm:mx-0">
+                    <div
+                        aria-hidden
+                        class="absolute -inset-3 rounded-[2rem] opacity-70 blur-2xl"
+                        style="background: var(--track-accent-glow)"
+                    />
+                    <Skeleton class="relative aspect-square w-full rounded-2xl" />
+                </div>
+
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <Skeleton class="h-4 w-10 rounded-md" />
+                        <Skeleton class="h-4 w-16" />
+                    </div>
+                    <Skeleton class="mt-3 h-10 w-4/5 max-w-md sm:h-12" />
+                    <div class="mt-4 flex flex-wrap gap-1.5">
+                        <Skeleton
+                            v-for="index in 4"
+                            :key="index"
+                            class="h-5 w-20 rounded-full"
+                        />
+                    </div>
+                    <div class="mt-5 flex items-center gap-3">
+                        <Skeleton class="size-11 shrink-0 rounded-full" />
+                        <div class="space-y-2">
+                            <Skeleton class="h-4 w-36" />
+                            <Skeleton class="h-3 w-24" />
+                        </div>
+                    </div>
+                    <div class="mt-6 flex flex-wrap items-center gap-3">
+                        <Skeleton class="h-11 w-32 rounded-full" />
+                        <Skeleton class="h-10 w-28 rounded-full" />
+                    </div>
+                </div>
+            </div>
+            <span class="sr-only">Загрузка…</span>
+        </section>
         <p
             v-if="error"
             class="mt-8 rounded-xl bg-red-950 px-4 py-3 text-red-200"
@@ -143,7 +191,9 @@ function onToggle() {
                         </span>
                     </div>
 
-                    <h1 class="mt-3 text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
+                    <h1
+                        class="mt-3 text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl"
+                    >
                         {{ track.title }}
                     </h1>
 
@@ -195,9 +245,7 @@ function onToggle() {
                             type="button"
                             @click="onToggle"
                             :disabled="!canPlay"
-                            :title="
-                                canPlay ? playLabel : 'Трек ещё не готов к воспроизведению'
-                            "
+                            :title="canPlay ? playLabel : 'Трек ещё не готов к воспроизведению'"
                             :aria-label="
                                 canPlay
                                     ? `${playLabel} ${track.title}`

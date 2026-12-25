@@ -154,9 +154,10 @@ function onFavoriteClick() {
                 {{ subtitle }}
             </div>
         </div>
+        <slot name="status" />
         <span
             v-if="duration"
-            class="shrink-0 text-sm transition-colors"
+            class="shrink-0 text-sm tabular-nums transition-colors"
             :class="active ? 'text-amber-200/80' : 'text-zinc-500'"
         >
             {{ duration }}

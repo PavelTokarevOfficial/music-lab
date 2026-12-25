@@ -2,7 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { DeezerTrack } from '@/shared/api'
-import { ChartTrackList, TrackDetailHeader, TrackStatus } from '@/entities/track'
+import { Skeleton } from '@/shared/ui/skeleton'
+import {
+    ChartTrackList,
+    TrackDetailHeader,
+    TrackLyricsSkeleton,
+    TrackStatus,
+    TrackStatusSkeleton,
+} from '@/entities/track'
 import { usePlayerStore } from '@/widgets/player'
 import { useCoverPalette } from '../model/use-cover-palette'
 import { useDeezerTrackActions } from '../model/use-deezer-track-actions'
@@ -11,6 +18,7 @@ import { useTrackDetail } from '../model/use-track-detail'
 import { useTrackLyrics } from '../model/use-track-lyrics'
 import { useTrackStatus } from '../model/use-track-status'
 import TrackInfoPanel from './TrackInfoPanel.vue'
+import TrackInfoPanelSkeleton from './TrackInfoPanelSkeleton.vue'
 import TrackLyricsPanel from './TrackLyricsPanel.vue'
 
 const route = useRoute()
@@ -38,22 +46,21 @@ const {
     error: albumTracksError,
 } = useTrackAlbum(() => track.value)
 const {
-    favoriteIds: albumFavoriteIds,
-    downloadedIds: albumDownloadedIds,
+    favoriteTracks: albumFavoriteTracks,
     pendingFavoriteIds: albumPendingFavoriteIds,
+    pendingAnalysisKey: albumPendingAnalysisKey,
     actionError: albumActionError,
     currentTrackId: albumCurrentTrackId,
     isPlaying: albumIsPlaying,
     playTrack: playDeezerAlbumTrack,
     pauseTrack: pauseAlbumTrack,
     toggleFavorite: toggleAlbumFavorite,
+    startAnalysis: startAlbumAnalysis,
 } = useDeezerTrackActions()
 
 const albumSectionTitle = computed(() => {
     const albumTitle = track.value?.albumTitle?.trim()
-    return albumTitle
-        ? `Другие треки из альбома ${albumTitle}`
-        : 'Другие треки из альбома'
+    return albumTitle ? `Другие треки из альбома ${albumTitle}` : 'Другие треки из альбома'
 })
 
 function playAlbumTrack(selected: DeezerTrack) {
@@ -73,8 +80,8 @@ const coverUrl = computed(() => {
 })
 const { themeStyle } = useCoverPalette(() => coverUrl.value)
 
-const isCurrentTrack = computed(
-    () => Boolean(track.value && player.currentTrack?.deezerId === track.value.deezerId)
+const isCurrentTrack = computed(() =>
+    Boolean(track.value && player.currentTrack?.deezerId === track.value.deezerId)
 )
 const isPlaying = computed(() => isCurrentTrack.value && player.isPlaying)
 const isLoading = computed(() => isCurrentTrack.value && player.isLoading)
@@ -192,7 +199,12 @@ async function onRemoveTrack() {
         <div
             aria-hidden
             class="pointer-events-none absolute inset-x-0 top-0 h-[780px]"
-            style="background: radial-gradient(60% 65% at 10% 0%, var(--track-glow-a), transparent 65%), radial-gradient(50% 60% at 90% 5%, var(--track-glow-b), transparent 65%), linear-gradient(to bottom, transparent 55%, rgb(24 24 27))"
+            style="
+                background:
+                    radial-gradient(60% 65% at 10% 0%, var(--track-glow-a), transparent 65%),
+                    radial-gradient(50% 60% at 90% 5%, var(--track-glow-b), transparent 65%),
+                    linear-gradient(to bottom, transparent 55%, rgb(24 24 27));
+            "
         />
         <div class="relative mx-auto max-w-6xl">
             <RouterLink
@@ -223,82 +235,112 @@ async function onRemoveTrack() {
             />
 
             <div
-                v-if="track && !loading && !error"
+                v-if="loading || (track && !error)"
                 class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start"
             >
                 <div class="space-y-5">
-                    <section
-                        v-if="track.publicTextAnalysisUrl"
-                        ref="lyricsSection"
-                        :style="lyricsExpanded ? lyricsExpandStyle : undefined"
-                        :class="[
-                            lyricsExpanded
-                                ? 'lyrics-card-expanded fixed inset-0 z-50 overflow-hidden rounded-none border-0 bg-zinc-950'
-                                : 'relative overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/45 backdrop-blur-xl',
-                            lyricsClosing ? 'lyrics-card-closing' : '',
-                        ]"
-                    >
-                        <TrackLyricsPanel
-                            :track-id="track.deezerId"
-                            :url="track.publicTextAnalysisUrl"
-                            :lines="lines"
-                            :loading="lyricsLoading"
-                            :error="lyricsError"
-                            :playing="isPlaying"
-                            :expanded="lyricsExpanded"
-                            @toggle-expanded="toggleLyricsExpanded"
-                        />
-                    </section>
-
-                    <template
-                        v-if="
-                            track.albumDeezerId ||
-                            albumTracks.length ||
-                            albumTracksLoading ||
-                            albumTracksError
-                        "
-                    >
-                        <p
-                            v-if="albumActionError"
-                            class="rounded-xl bg-red-950 px-4 py-3 text-red-200"
+                    <template v-if="loading">
+                        <section
+                            class="relative overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/45 p-5 backdrop-blur-xl sm:p-6"
                         >
-                            {{ albumActionError }}
-                        </p>
+                            <TrackLyricsSkeleton />
+                        </section>
                         <ChartTrackList
                             :title="albumSectionTitle"
-                            :tracks="albumTracks"
-                            :loading="albumTracksLoading"
-                            :error="albumTracksError"
-                            :favorite-ids="albumFavoriteIds"
-                            :downloaded-ids="albumDownloadedIds"
-                            :pending-favorite-ids="albumPendingFavoriteIds"
+                            :tracks="[]"
+                            loading
+                            status-before-duration
                             :columns="1"
-                            :current-track-id="albumCurrentTrackId"
-                            :is-playing="albumIsPlaying"
-                            empty-text="В альбоме нет треков."
-                            @play="playAlbumTrack"
-                            @pause="pauseAlbumTrack"
-                            @toggle-favorite="toggleAlbumFavorite"
                         />
+                    </template>
+                    <template v-else-if="track">
+                        <section
+                            v-if="track.publicTextAnalysisUrl"
+                            ref="lyricsSection"
+                            :style="lyricsExpanded ? lyricsExpandStyle : undefined"
+                            :class="[
+                                lyricsExpanded
+                                    ? 'lyrics-card-expanded fixed inset-0 z-50 overflow-hidden rounded-none border-0 bg-zinc-950'
+                                    : 'relative overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/45 backdrop-blur-xl',
+                                lyricsClosing ? 'lyrics-card-closing' : '',
+                            ]"
+                        >
+                            <TrackLyricsPanel
+                                :track-id="track.deezerId"
+                                :url="track.publicTextAnalysisUrl"
+                                :lines="lines"
+                                :loading="lyricsLoading"
+                                :error="lyricsError"
+                                :playing="isPlaying"
+                                :expanded="lyricsExpanded"
+                                @toggle-expanded="toggleLyricsExpanded"
+                            />
+                        </section>
+
+                        <template
+                            v-if="
+                                track.albumDeezerId ||
+                                albumTracks.length ||
+                                albumTracksLoading ||
+                                albumTracksError
+                            "
+                        >
+                            <p
+                                v-if="albumActionError"
+                                class="rounded-xl bg-red-950 px-4 py-3 text-red-200"
+                            >
+                                {{ albumActionError }}
+                            </p>
+                            <ChartTrackList
+                                :title="albumSectionTitle"
+                                :tracks="albumTracks"
+                                :loading="albumTracksLoading"
+                                :error="albumTracksError"
+                                :favorite-tracks="albumFavoriteTracks"
+                                :pending-favorite-ids="albumPendingFavoriteIds"
+                                :pending-analysis-key="albumPendingAnalysisKey"
+                                status-before-duration
+                                :columns="1"
+                                :current-track-id="albumCurrentTrackId"
+                                :is-playing="albumIsPlaying"
+                                empty-text="В альбоме нет треков."
+                                @play="playAlbumTrack"
+                                @pause="pauseAlbumTrack"
+                                @toggle-favorite="toggleAlbumFavorite"
+                                @start-analysis="startAlbumAnalysis"
+                            />
+                        </template>
                     </template>
                 </div>
 
                 <div class="space-y-5">
-                    <TrackInfoPanel :track="track" />
+                    <TrackInfoPanelSkeleton v-if="loading" />
+                    <TrackInfoPanel
+                        v-else-if="track"
+                        :track="track"
+                    />
 
                     <section
                         class="rounded-3xl border border-white/10 bg-zinc-950/45 p-5 backdrop-blur-xl sm:p-6"
                     >
-                        <h2 class="mb-4 text-base font-semibold uppercase tracking-wide text-zinc-100">
-                            Обработка
-                        </h2>
-                        <TrackStatus
-                            :stages="stages"
-                            :pending-action="pendingAction"
-                            :action-error="actionError"
-                            :error-message="errorMessage"
-                            @action="runAction"
-                        />
+                        <template v-if="loading">
+                            <Skeleton class="mb-4 h-5 w-32" />
+                            <TrackStatusSkeleton />
+                        </template>
+                        <template v-else-if="track">
+                            <h2
+                                class="mb-4 text-base font-semibold uppercase tracking-wide text-zinc-100"
+                            >
+                                Обработка
+                            </h2>
+                            <TrackStatus
+                                :stages="stages"
+                                :pending-action="pendingAction"
+                                :action-error="actionError"
+                                :error-message="errorMessage"
+                                @action="runAction"
+                            />
+                        </template>
                     </section>
                 </div>
             </div>
@@ -319,11 +361,8 @@ async function onRemoveTrack() {
 @keyframes lyrics-card-expand {
     from {
         clip-path: inset(
-            var(--lyrics-origin-top, 0)
-            var(--lyrics-origin-right, 0)
-            var(--lyrics-origin-bottom, 0)
-            var(--lyrics-origin-left, 0)
-            round 1.5rem
+            var(--lyrics-origin-top, 0) var(--lyrics-origin-right, 0) var(--lyrics-origin-bottom, 0)
+                var(--lyrics-origin-left, 0) round 1.5rem
         );
         opacity: 0.65;
     }
@@ -340,11 +379,8 @@ async function onRemoveTrack() {
     }
     to {
         clip-path: inset(
-            var(--lyrics-origin-top, 0)
-            var(--lyrics-origin-right, 0)
-            var(--lyrics-origin-bottom, 0)
-            var(--lyrics-origin-left, 0)
-            round 1.5rem
+            var(--lyrics-origin-top, 0) var(--lyrics-origin-right, 0) var(--lyrics-origin-bottom, 0)
+                var(--lyrics-origin-left, 0) round 1.5rem
         );
         opacity: 0.55;
     }

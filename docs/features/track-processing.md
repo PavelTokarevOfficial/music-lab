@@ -166,7 +166,6 @@ partition. Python consumers commit manually after a handler completes.
   `front/src/shared/api/client.ts`,
   `front/src/shared/api/music.ts`,
   `front/src/shared/api/music-realtime.ts`,
-  `front/src/pages/music/api/track-actions.ts`,
   `front/src/pages/music/model/use-media-library.ts`,
   `front/src/pages/music/model/use-artist-detail.ts`,
   `front/src/pages/music/model/use-track-detail.ts`,

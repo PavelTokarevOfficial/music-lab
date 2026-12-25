@@ -21,24 +21,33 @@ asynchronously through the Kafka processing pipeline.
   `GET /music/home/:section` endpoint. Deezer's `/genre` endpoint returns the
   full genre list without pagination, so the backend slices it in memory.
 - Home chart tracks show chart position, cover, title, artist, and duration.
-  Rows for tracks without downloaded audio (only Deezer `preview` is available)
-  show a small «Предпросмотр» badge next to the title. Hovering the cover reveals
-  play/pause control; track titles link to Deezer.
+  Rows for tracks not added to favorites show a small «Предпросмотр» badge next
+  to the title. Added favorite tracks show compact inline status icons (download,
+  genre analysis, text analysis, done) instead of the badge, update live over the
+  `/updates` WebSocket, and play the downloaded `publicUrl` once available (with
+  Deezer preview fallback while audio is still processing). Hovering the cover
+  reveals play/pause control; track titles of downloaded favorites link to the
+  local track detail page `/music/tracks/:deezerId`, while other tracks link to
+  Deezer.
   Chart artists open `/artists/:id`, albums open `/albums/:id`, charts open
   `/charts/:id`, and genre cards open `/genres/:id`.
 - Home detail pages render Deezer data: artist top tracks, Deezer albums,
   Deezer chart playlists, and Deezer genres. A genre detail page shows the
   genre header, up to 50 top tracks from Deezer's genre chart, and up to 10
   genre artists. Deezer tracks include 30-second `preview` playback in the
-  global bottom player, favorite hearts, and no local track detail link.
+  global bottom player and favorite hearts; downloaded favorite tracks link to
+  the local track detail page while other tracks link to Deezer.
   Chart playlist details can be saved to or removed from Медиатека with the
   heart action.
-- Adding a track favorite from Home saves the Deezer track through
-  `POST /music/favorites/tracks` and starts the normal background
+- Adding a track favorite from Home or any Deezer track list saves the track
+  through `POST /music/favorites/tracks` and starts the normal background
   download/analysis pipeline; removing calls
-  `DELETE /music/favorites/tracks/:deezerId`. Already-favorited tracks use
-  their downloaded `publicUrl` when played, otherwise the Deezer preview is
-  used.
+  `DELETE /music/favorites/tracks/:deezerId`. After adding, the row immediately
+  shows processing statuses and loses the «Предпросмотр» badge; realtime updates
+  refresh statuses and make the downloaded `publicUrl` available for full
+  playback, while the Deezer preview remains playable as a fallback during
+  processing. Already-favorited tracks use their downloaded `publicUrl` when
+  played, otherwise the Deezer preview is used.
 - `/music` (Медиатека) contains a stats pill (with rounded-full corners) and
   search button in one row, followed by:
   - «Избранное»: up to 12 favorite tracks shown in a two-column grid with a
@@ -120,8 +129,9 @@ asynchronously through the Kafka processing pipeline.
   `/music`, while errors are shown on the page.
 - Colors are extracted from the track cover with Color Thief (`colorthief`) and
   applied as CSS custom properties to the page ambient glow, hero gradient and
-  border, and play button. When a cover is missing or cannot be read, the page
-  keeps its neutral amber theme.
+  border, and play button. While the cover is loading and before its palette is
+  resolved, and when a cover is missing or cannot be read, the page keeps a
+  neutral zinc theme so no bright accent color flashes.
 - Genre result badges appear in the hero block directly under the track title.
   The top three use the cover-derived accent color with contrast text chosen by
   `contrast-color()` (falling back to the palette contrast color), and the
@@ -164,15 +174,33 @@ asynchronously through the Kafka processing pipeline.
   (including the currently open track) loaded from Deezer by `albumDeezerId`,
   including tracks that are not in the media library yet; each row has a heart
   to add/remove the track from
-  favorites (adding starts the normal download/analysis pipeline), tracks
-  whose audio is not downloaded yet show a small «Предпросмотр» badge, and the
-  album's tracks can be previewed in the global player. The right column shows
+  favorites (adding starts the normal download/analysis pipeline). Tracks not
+  added to favorites show a small «Предпросмотр» badge; added tracks show inline
+  status icons (download, genre analysis, text analysis, done) with the same
+  start/retry analysis controls as the media library placed before the
+  right-aligned duration column so durations stay aligned in one column, no
+  longer show the badge, update live over WebSocket, and play their full
+  downloaded audio once `publicUrl` is available with the preview fallback
+  before that. Downloaded favorite tracks link their title to the local track
+  detail page `/music/tracks/:deezerId` instead of Deezer. Non-added tracks can
+  still be previewed in the global player. The right column shows
   the information panel followed by the processing card: the information panel
   lists available track metadata (duration, artist, album, Deezer rank,
   added/downloaded dates, genre and text analysis completion date with their
   durations combined on one row each, and Deezer ID), and the processing card
   below it shows the processing trace with per-track controls. Rows without
   data are hidden.
+- While the track detail page is loading, the hero block shows a neutral
+  shadcn-vue `Skeleton` placeholder matching the hero layout (cover, metadata,
+  title, genre badges, artist, action buttons), the left column shows a
+  skeleton for the lyrics card and the album tracks section, and the right
+  column shows skeletons for the information panel and the processing card.
+  The «Другие треки из альбома» loading state renders a separate skeleton for
+  the section heading and a separate skeleton for the track rows (position,
+  cover, title/subtitle, statuses, duration, and favorite button) instead of a
+  «Загрузка…» label; the same `ChartTrackList` skeleton is reused wherever that
+  shared list is in a loading state. The lyrics card renders skeleton lines
+  while the lyrics request is loading instead of «Загрузка текста…».
 - Saved tracks store the Deezer artist ID and are linked to a favorite artist
   in PostgreSQL when that artist exists.
 - Adding a track favorite saves the favorite immediately and responds without
@@ -205,8 +233,8 @@ asynchronously through the Kafka processing pipeline.
 - Music pages live in the `pages/music` slice and compose components without
   rendering lists or data states inline:
   - overview and local detail: `front/src/pages/music/ui/Music.vue`,
-    `MusicTrack.vue`, `TrackInfoPanel.vue`, `TrackLyricsPanel.vue`,
-    `MusicLayout.vue`
+    `MusicTrack.vue`, `TrackInfoPanel.vue`, `TrackInfoPanelSkeleton.vue`,
+    `TrackLyricsPanel.vue`, `MusicLayout.vue`
   - shared catalog list pages: `MediaTracksPage.vue`, `MediaArtistsPage.vue`,
     `MediaAlbumsPage.vue`, `MediaPlaylistsPage.vue`
   - shared catalog detail pages: `MediaArtistPage.vue`, `MediaAlbumPage.vue`,
@@ -219,16 +247,19 @@ asynchronously through the Kafka processing pipeline.
     `use-album-detail.ts`, `use-playlist-detail.ts`, `use-genre-detail.ts`,
     `use-track-detail.ts`, `use-track-status.ts`, `use-track-lyrics.ts`,
     `use-track-album.ts`, `use-cover-palette.ts`
-  - slice-specific API helpers: `front/src/pages/music/api/track-actions.ts`,
-    `front/src/pages/music/api/lyrics.ts`
+  - slice-specific API helpers: `front/src/pages/music/api/lyrics.ts`
+  - Deezer track favorite/status actions in
+    `use-deezer-track-actions.ts` subscribe to `/updates` WebSocket updates so
+    added tracks keep realtime statuses and playback URLs across Deezer lists
 - Home page: `front/src/pages/home/ui/Home.vue`, `HomeLayout.vue` with
   `front/src/pages/home/model/use-home.ts`.
 - Presentational entity components:
   - track: `front/src/entities/track/ui/TrackList.vue`,
     `ChartTrackList.vue`, `TrackRow.vue` (shared track row used by both lists),
     `TrackActionsMenu.vue`, `TrackQueueStats.vue`,
-    `TrackStatus.vue`, `TrackStatusIcons.vue`, `TrackLyrics.vue`,
-    `TrackLyricLine.vue`, `TrackDetailHeader.vue`
+    `TrackStatus.vue`, `TrackStatusSkeleton.vue`, `TrackStatusIcons.vue`,
+    `TrackLyrics.vue`, `TrackLyricsSkeleton.vue`, `TrackLyricLine.vue`,
+    `TrackDetailHeader.vue`
   - artist: `front/src/entities/artist/ui/ArtistGrid.vue`,
     `ArtistProfile.vue`
   - global audio player widget: `front/src/widgets/player/` (see
@@ -238,7 +269,8 @@ asynchronously through the Kafka processing pipeline.
 - Shared generic media grid for albums and playlists:
   `front/src/shared/ui/media-grid/`
 - Shared shadcn-vue UI primitives live in `front/src/shared/ui/`; track action
-  menus use `front/src/shared/ui/dropdown-menu/`.
+  menus use `front/src/shared/ui/dropdown-menu/`, and loading skeletons use
+  `front/src/shared/ui/skeleton/`.
 - Shared pagination helpers: `front/src/shared/lib/use-paginated-list.ts`,
   `front/src/shared/lib/use-infinite-scroll.ts`
 - Shared music search feature: `front/src/features/music-search/`
@@ -375,6 +407,10 @@ WebSocket events are documented in
   `/music/playlists` and verify paginated loading while scrolling.
 - Add and remove favorites, reopen the page, and verify PostgreSQL-backed local
   results.
+- Add a favorite track from a Deezer chart, album, artist, genre, or playlist
+  list and verify its row shows status icons instead of the «Предпросмотр» badge,
+  the statuses update over the WebSocket, and playback switches to the
+  downloaded `publicUrl` when ready while preview playback works in the meantime.
 - Open a track from the media library and verify the cover hero (without a
   processing status badge), cover-derived palette, play/pause button, lyrics,
   album tracks card, available metadata, and processing trace appear on
@@ -382,11 +418,16 @@ WebSocket events are documented in
   date and duration together, and the processing card sits below the
   information panel in the right column. Verify «Другие треки из альбома» lists
   all Deezer album tracks (including the open track) in one column without a
-  card frame, even when they are not in the library; previews play, and
-  clicking a heart adds the
-  track and starts its download. Verify non-downloaded tracks in Deezer chart
-  and album lists show the small «Предпросмотр» badge, while downloaded
-  favorites do not. Verify lyrics switch to the spaced centered
+  card frame, even when they are not in the library; while loading, verify the
+  hero, lyrics card, album heading and track rows show skeleton placeholders
+  (not «Загрузка…» / «Загрузка текста…»), and the information and processing
+  panels also show skeletons during the initial page load and lyrics fetch;
+  previews play, and clicking a heart adds the
+  track, starts its download, hides its «Предпросмотр» badge, and shows inline
+  status icons that update over the WebSocket. Verify tracks not added to
+  favorites in Deezer chart and album lists show the small «Предпросмотр» badge,
+  while added favorites show status icons and no badge, and become fully
+  playable once their `publicUrl` is available. Verify lyrics switch to the spaced centered
   immersive view while playing with a constant base font size per line and
   `transform: scale()` visual sizing (no reflow when the active line changes),
   the playing view renders only the virtualized active-line window while the
@@ -417,7 +458,7 @@ WebSocket events are documented in
   is created.
 - Cover palette extraction depends on the cover image being readable from the
   page origin; if CORS or loading fails, the track detail page falls back to the
-  neutral amber theme.
+  neutral zinc theme.
 - Failed downloads/analysis require manual retry; there is no automatic retry
   policy.
 - Automatic-start flags only apply to future download/recovery transitions and do

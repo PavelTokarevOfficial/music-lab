@@ -117,7 +117,7 @@ not pause active jobs.
 
 ## Frontend implementation
 
-- API helpers: `front/src/pages/music/api/track-actions.ts`
+- API helpers: `front/src/shared/api/music.ts` (`setTrackAnalysis`, `retryTrack`)
 - Stage model and per-track actions: `front/src/pages/music/model/use-track-status.ts`,
   `front/src/pages/music/model/use-track-analysis-actions.ts`,
   `front/src/entities/track/model/track-stages.ts`

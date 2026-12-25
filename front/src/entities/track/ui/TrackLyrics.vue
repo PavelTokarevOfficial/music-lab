@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/button'
 import { ScrollArea } from '@/shared/ui/scroll-area'
 import type { LyricsLine } from '../model/lyrics'
 import TrackLyricLine from './TrackLyricLine.vue'
+import TrackLyricsSkeleton from './TrackLyricsSkeleton.vue'
 
 const MAX_LINE_DISTANCE = 10
 const VIRTUAL_WINDOW_RADIUS = 8
@@ -77,9 +78,7 @@ const linesClass = computed(() => {
     if (props.expanded) {
         return [
             'lyrics-lines',
-            immersive.value
-                ? 'lyrics-lines--immersive-wide'
-                : 'lyrics-lines--centered',
+            immersive.value ? 'lyrics-lines--immersive-wide' : 'lyrics-lines--centered',
         ]
     }
     if (immersive.value) return ['lyrics-lines', 'lyrics-lines--immersive']
@@ -91,26 +90,18 @@ async function centerActiveLine(index: number) {
     await nextTick()
     const root = scrollArea.value?.getViewport() ?? null
     if (!root) return
-    const line = root.querySelector<HTMLElement>(
-        `[data-lyrics-line="${index}"]`
-    )
+    const line = root.querySelector<HTMLElement>(`[data-lyrics-line="${index}"]`)
     if (!line) return
     const rootRect = root.getBoundingClientRect()
     const lineRect = line.getBoundingClientRect()
     const top =
-        root.scrollTop +
-        (lineRect.top - rootRect.top) -
-        root.clientHeight / 2 +
-        lineRect.height / 2
+        root.scrollTop + (lineRect.top - rootRect.top) - root.clientHeight / 2 + lineRect.height / 2
     root.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
 }
 
-watch(
-    [resolvedActiveIndex, () => props.playing, () => props.expanded],
-    ([index, playing]) => {
-        if (playing) void centerActiveLine(index)
-    }
-)
+watch([resolvedActiveIndex, () => props.playing, () => props.expanded], ([index, playing]) => {
+    if (playing) void centerActiveLine(index)
+})
 </script>
 
 <template>
@@ -163,12 +154,13 @@ watch(
                       : 'pr-10 text-sm leading-relaxed'
             "
         >
-            <p
+            <div
                 v-if="loading"
-                class="py-1.5 text-zinc-500"
+                class="py-1.5"
             >
-                Загрузка текста…
-            </p>
+                <TrackLyricsSkeleton />
+                <span class="sr-only">Загрузка текста…</span>
+            </div>
             <p
                 v-else-if="error"
                 class="py-1.5 text-red-300"
@@ -312,11 +304,7 @@ watch(
 .lyrics-veil {
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-        to bottom,
-        rgb(9 9 11 / 0.15),
-        rgb(9 9 11 / 0.45)
-    );
+    background: linear-gradient(to bottom, rgb(9 9 11 / 0.15), rgb(9 9 11 / 0.45));
 }
 
 @keyframes lyrics-gradient-pan {

@@ -7,11 +7,19 @@ export interface MusicRealtimeHandlers {
     onTrack?: (track: FavoriteTrackProgress) => void
 }
 
-export function useMusicRealtime(handlers: MusicRealtimeHandlers) {
+export interface MusicRealtimeOptions {
+    enabled?: () => boolean
+}
+
+export function useMusicRealtime(
+    handlers: MusicRealtimeHandlers,
+    options: MusicRealtimeOptions = {}
+) {
     const connected = ref(false)
     let socket: Socket | undefined
 
     onMounted(() => {
+        if (!(options.enabled?.() ?? true)) return
         const websocketUrl =
             import.meta.env.VITE_WS_URL ||
             (import.meta.env.VITE_API_URL?.startsWith('http')
