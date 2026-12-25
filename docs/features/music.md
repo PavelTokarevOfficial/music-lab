@@ -225,7 +225,8 @@ asynchronously through the Kafka processing pipeline.
   `front/src/pages/home/model/use-home.ts`.
 - Presentational entity components:
   - track: `front/src/entities/track/ui/TrackList.vue`,
-    `ChartTrackList.vue`, `TrackActionsMenu.vue`, `TrackQueueStats.vue`,
+    `ChartTrackList.vue`, `TrackRow.vue` (shared track row used by both lists),
+    `TrackActionsMenu.vue`, `TrackQueueStats.vue`,
     `TrackStatus.vue`, `TrackStatusIcons.vue`, `TrackLyrics.vue`,
     `TrackLyricLine.vue`, `TrackDetailHeader.vue`
   - artist: `front/src/entities/artist/ui/ArtistGrid.vue`,

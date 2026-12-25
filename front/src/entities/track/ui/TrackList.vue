@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ChevronRight, Pause, Play } from '@lucide/vue'
+import { ChevronRight } from '@lucide/vue'
 import type { AnalysisKind, FavoriteTrackProgress } from '@/shared/api'
 import TrackActionsMenu from './TrackActionsMenu.vue'
+import TrackRow from './TrackRow.vue'
 import TrackStatusIcons from './TrackStatusIcons.vue'
 
 const props = withDefaults(
@@ -57,12 +58,21 @@ function isActiveTrack(track: FavoriteTrackProgress): boolean {
     return isCurrentTrack(track) && props.isPlaying
 }
 
-function onPlayClick(track: FavoriteTrackProgress) {
-    if (isPauseVisible(track)) {
-        emit('pause')
-        return
+function subtitle(track: FavoriteTrackProgress): string {
+    if (props.showArtist && props.showAlbum) {
+        return [track.artistName, track.albumTitle].filter(Boolean).join(' · ')
     }
-    emit('play', track)
+    if (props.showArtist) return track.artistName || ''
+    return track.albumTitle || 'Без альбома'
+}
+
+function playTitle(track: FavoriteTrackProgress): string {
+    if (isPauseVisible(track)) return 'Пауза'
+    return track.publicUrl ? 'Воспроизвести' : 'Трек ещё не готов к воспроизведению'
+}
+
+function playAriaLabel(track: FavoriteTrackProgress): string {
+    return `${isPauseVisible(track) ? 'Пауза' : 'Воспроизвести'} ${track.title}`
 }
 </script>
 
@@ -113,88 +123,39 @@ function onPlayClick(track: FavoriteTrackProgress) {
                 v-else
                 :class="columns === 2 ? 'grid gap-3 lg:grid-cols-2' : 'flex flex-col gap-3'"
             >
-                <article
+                <TrackRow
                     v-for="track in tracks"
                     :key="track.deezerId"
-                    class="flex items-center gap-3 rounded-xl p-1.5 pr-4 ring-1 ring-inset transition-all duration-300"
-                    :class="
-                        isActiveTrack(track)
-                            ? 'bg-amber-500/15 ring-amber-400/45'
-                            : 'bg-zinc-800 ring-transparent'
-                    "
+                    :title="track.title"
+                    :subtitle="subtitle(track)"
+                    :cover="track.albumCoverMedium || track.albumCover || null"
+                    :active="isActiveTrack(track)"
+                    :playing="isPauseVisible(track)"
+                    :play-disabled="!track.publicUrl && !isCurrentTrack(track)"
+                    :play-title="playTitle(track)"
+                    :play-aria-label="playAriaLabel(track)"
+                    :title-to="`/music/tracks/${track.deezerId}`"
+                    @play="emit('play', track)"
+                    @pause="emit('pause')"
                 >
-                    <div class="group relative h-16 w-16 shrink-0 overflow-hidden rounded-lg">
-                        <img
-                            :src="track.albumCoverMedium || track.albumCover || ''"
-                            :alt="track.title"
-                            class="h-full w-full object-cover"
+                    <template
+                        v-if="showStatus || showRemove"
+                        #actions
+                    >
+                        <TrackStatusIcons
+                            v-if="showStatus"
+                            :track="track"
+                            :pending-action-key="pendingAnalysisKey"
+                            class="px-3"
+                            @start-analysis="(kind) => emit('startAnalysis', track, kind)"
                         />
-                        <button
-                            type="button"
-                            @click="onPlayClick(track)"
-                            :disabled="!track.publicUrl && !isCurrentTrack(track)"
-                            :title="
-                                isPauseVisible(track)
-                                    ? 'Пауза'
-                                    : track.publicUrl
-                                      ? 'Воспроизвести'
-                                      : 'Трек ещё не готов к воспроизведению'
-                            "
-                            :aria-label="`${isPauseVisible(track) ? 'Пауза' : 'Воспроизвести'} ${track.title}`"
-                            class="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed disabled:group-hover:opacity-60"
-                        >
-                            <Pause
-                                v-if="isPauseVisible(track)"
-                                :size="24"
-                                fill="currentColor"
-                                class="text-white"
-                            />
-                            <Play
-                                v-else
-                                :size="24"
-                                fill="currentColor"
-                                class="translate-x-0.5 text-white"
-                            />
-                        </button>
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <RouterLink
-                            :to="`/music/tracks/${track.deezerId}`"
-                            class="block truncate font-semibold hover:underline"
-                            :class="isActiveTrack(track) ? 'text-amber-100' : ''"
-                        >
-                            {{ track.title }}
-                        </RouterLink>
-                        <div
-                            v-if="showArtist || showAlbum"
-                            class="truncate text-sm"
-                            :class="isActiveTrack(track) ? 'text-amber-200/75' : 'text-zinc-400'"
-                        >
-                            <template v-if="showArtist && showAlbum">
-                                {{ track.artistName
-                                }}<span v-if="track.albumTitle"> · {{ track.albumTitle }}</span>
-                            </template>
-                            <template v-else-if="showArtist">
-                                {{ track.artistName }}
-                            </template>
-                            <template v-else>
-                                {{ track.albumTitle || 'Без альбома' }}
-                            </template>
-                        </div>
-                    </div>
-                    <TrackStatusIcons
-                        v-if="showStatus"
-                        :track="track"
-                        :pending-action-key="pendingAnalysisKey"
-                        class="px-3"
-                        @start-analysis="(kind) => emit('startAnalysis', track, kind)"
-                    />
-                    <TrackActionsMenu
-                        v-if="showRemove"
-                        :track-title="track.title"
-                        @remove="emit('remove', track)"
-                    />
-                </article>
+                        <TrackActionsMenu
+                            v-if="showRemove"
+                            :track-title="track.title"
+                            @remove="emit('remove', track)"
+                        />
+                    </template>
+                </TrackRow>
             </div>
         </template>
     </section>
