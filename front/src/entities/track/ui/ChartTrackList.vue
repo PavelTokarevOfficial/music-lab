@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronRight, Heart, Pause, Play } from '@lucide/vue'
 import type { DeezerTrack } from '@/shared/api'
+import { Badge } from '@/shared/ui/badge'
 
 const props = withDefaults(
     defineProps<{
@@ -10,8 +11,10 @@ const props = withDefaults(
         loading?: boolean
         error?: string
         favoriteIds?: string[]
+        downloadedIds?: string[]
         pendingFavoriteIds?: string[]
         seeAllTo?: string
+        columns?: 1 | 2
         currentTrackId?: string | null
         isPlaying?: boolean
     }>(),
@@ -21,8 +24,10 @@ const props = withDefaults(
         loading: false,
         error: '',
         favoriteIds: () => [],
+        downloadedIds: () => [],
         pendingFavoriteIds: () => [],
         seeAllTo: '',
+        columns: 2,
         currentTrackId: null,
         isPlaying: false,
     }
@@ -51,6 +56,10 @@ function isPauseVisible(track: DeezerTrack): boolean {
 
 function isActiveTrack(track: DeezerTrack): boolean {
     return isCurrentTrack(track) && props.isPlaying
+}
+
+function isPreviewTrack(track: DeezerTrack): boolean {
+    return !props.downloadedIds.includes(String(track.id))
 }
 
 function onPlayClick(track: DeezerTrack) {
@@ -107,7 +116,7 @@ function onPlayClick(track: DeezerTrack) {
             </p>
             <div
                 v-else-if="tracks.length"
-                class="grid gap-3 lg:grid-cols-2"
+                :class="columns === 2 ? 'grid gap-3 lg:grid-cols-2' : 'flex flex-col gap-3'"
             >
                 <article
                     v-for="(track, index) in tracks"
@@ -161,19 +170,33 @@ function onPlayClick(track: DeezerTrack) {
                         </button>
                     </div>
                     <div class="min-w-0 flex-1">
-                        <component
-                            :is="track.link ? 'a' : 'div'"
-                            :href="track.link"
-                            :target="track.link ? '_blank' : undefined"
-                            :rel="track.link ? 'noopener noreferrer' : undefined"
-                            class="block truncate font-semibold"
-                            :class="[
-                                track.link ? 'hover:underline' : '',
-                                isActiveTrack(track) ? 'text-amber-100' : '',
-                            ]"
-                        >
-                            {{ track.title }}
-                        </component>
+                        <div class="flex min-w-0 items-center gap-2">
+                            <component
+                                :is="track.link ? 'a' : 'div'"
+                                :href="track.link"
+                                :target="track.link ? '_blank' : undefined"
+                                :rel="track.link ? 'noopener noreferrer' : undefined"
+                                class="min-w-0 truncate font-semibold"
+                                :class="[
+                                    track.link ? 'hover:underline' : '',
+                                    isActiveTrack(track) ? 'text-amber-100' : '',
+                                ]"
+                            >
+                                {{ track.title }}
+                            </component>
+                            <Badge
+                                v-if="isPreviewTrack(track)"
+                                variant="outline"
+                                class="shrink-0 border-zinc-600/60 bg-zinc-900/40 px-1.5 py-0 text-[10px] leading-4 font-medium text-zinc-400"
+                                :class="
+                                    isActiveTrack(track)
+                                        ? 'border-amber-400/30 text-amber-200/80'
+                                        : ''
+                                "
+                            >
+                                Предпросмотр
+                            </Badge>
+                        </div>
                         <div
                             class="truncate text-sm"
                             :class="isActiveTrack(track) ? 'text-amber-200/75' : 'text-zinc-400'"

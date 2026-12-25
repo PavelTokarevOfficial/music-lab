@@ -21,7 +21,9 @@ asynchronously through the Kafka processing pipeline.
   `GET /music/home/:section` endpoint. Deezer's `/genre` endpoint returns the
   full genre list without pagination, so the backend slices it in memory.
 - Home chart tracks show chart position, cover, title, artist, and duration.
-  Hovering the cover reveals play/pause control; track titles link to Deezer.
+  Rows for tracks without downloaded audio (only Deezer `preview` is available)
+  show a small «Предпросмотр» badge next to the title. Hovering the cover reveals
+  play/pause control; track titles link to Deezer.
   Chart artists open `/artists/:id`, albums open `/albums/:id`, charts open
   `/charts/:id`, and genre cards open `/genres/:id`.
 - Home detail pages render Deezer data: artist top tracks, Deezer albums,
@@ -106,8 +108,9 @@ asynchronously through the Kafka processing pipeline.
   from the media library; track titles link to the track detail page, and
   covers have the same hover play/pause button as the media library.
 - The track detail page `/music/tracks/:deezerId` shows a cover hero with the
-  track cover, status badge, explicit marker, duration, title, artist
-  avatar/name, album, play/pause button, and Deezer link. Playback is handled by
+  track cover, explicit marker, duration, title, artist avatar/name, album,
+  play/pause button, and Deezer link. The hero does not show a processing status
+  badge. Playback is handled by
   the global bottom player (see [player.md](./player.md)) using the direct
   public S3 URL returned as `publicUrl`; the page does not embed a separate
   `<audio>` player. The play button is disabled with an explanation until
@@ -125,14 +128,51 @@ asynchronously through the Kafka processing pipeline.
   remaining badges are zinc; they are not repeated in the processing block.
 - Below the hero, the track detail page shows a lyrics card above the
   processing card when text analysis is available; the lyrics card has no
-  heading. When this track is loaded in the global player, the lyric line
-  matching `currentTime` is highlighted and auto-scrolled to the vertical
-  center of the card. The processing card shows the processing trace with
-  per-track controls, and an information panel in the right column lists
-  available track metadata (duration, artist, album, Deezer rank,
+  heading and has animated gradient/orb backgrounds using the cover-derived
+  palette colors. The lyrics card keeps the same height whether the track is
+  playing or paused so the page does not jump between states. While the track
+  is not playing, lyrics are shown as a readable compact list with a
+  subtle highlight on the current line. While the track is playing, the lyrics
+  switch to a centered immersive view: every line keeps the same base font size
+  and layout width, so wrapping does not change when the active line changes;
+  visual size is changed only with CSS `transform: scale()`. The active line is
+  scaled up strongly, nearby lines shrink progressively, all other lines become
+  smaller, more transparent and more blurred with distance; line changes are
+  animated with a simple opacity fade only, and vertical gaps are increased so
+  scaled wrapped lines do not overlap. The active line is auto-scrolled to the
+  vertical center of the card. To keep line changes smooth, the active index is
+  resolved from playback time in a small page-level wrapper
+  (`TrackLyricsPanel.vue`) so time updates that stay on the same line do not
+  re-render the page or the lyrics; each line is a separate presentational
+  component (`TrackLyricLine.vue`) whose rendered style depends on a distance
+  capped at the furthest visible tier, so only the active window of lines
+  around the old and new active line is updated instead of the whole list.
+  In the playing immersive view the list is also virtualized around the active
+  line: only the active line and 8 neighboring lines on each side are rendered
+  in the DOM, while hidden lines are represented by height spacers so the
+  scrollbar and smooth active-line centering keep working; the paused compact
+  view renders the full list. Lyrics use the shared `ScrollArea` component: native scrollbars are
+  hidden and a subtle translucent custom scrollbar thumb appears while
+  scrolling, so the scrollbar looks the same on macOS, Windows, and in
+  different browsers. A button in the top-right corner expands the same lyrics card to
+  cover the entire viewport with an animated clip-path expansion (no modal):
+  the card becomes larger, its lyrics are centered, typography scales up, and
+  the background keeps the cover palette; the button or `Escape` collapses it
+  back, and body scrolling is locked while expanded. Under the lyrics the page
+  shows a single-column list titled «Другие треки из альбома <название>» (without
+  a card frame or padding) containing all tracks of the current track's album
+  (including the currently open track) loaded from Deezer by `albumDeezerId`,
+  including tracks that are not in the media library yet; each row has a heart
+  to add/remove the track from
+  favorites (adding starts the normal download/analysis pipeline), tracks
+  whose audio is not downloaded yet show a small «Предпросмотр» badge, and the
+  album's tracks can be previewed in the global player. The right column shows
+  the information panel followed by the processing card: the information panel
+  lists available track metadata (duration, artist, album, Deezer rank,
   added/downloaded dates, genre and text analysis completion date with their
-  durations combined on one row each, and Deezer ID). Rows without data are
-  hidden.
+  durations combined on one row each, and Deezer ID), and the processing card
+  below it shows the processing trace with per-track controls. Rows without
+  data are hidden.
 - Saved tracks store the Deezer artist ID and are linked to a favorite artist
   in PostgreSQL when that artist exists.
 - Adding a track favorite saves the favorite immediately and responds without
@@ -165,7 +205,8 @@ asynchronously through the Kafka processing pipeline.
 - Music pages live in the `pages/music` slice and compose components without
   rendering lists or data states inline:
   - overview and local detail: `front/src/pages/music/ui/Music.vue`,
-    `MusicTrack.vue`, `TrackInfoPanel.vue`, `MusicLayout.vue`
+    `MusicTrack.vue`, `TrackInfoPanel.vue`, `TrackLyricsPanel.vue`,
+    `MusicLayout.vue`
   - shared catalog list pages: `MediaTracksPage.vue`, `MediaArtistsPage.vue`,
     `MediaAlbumsPage.vue`, `MediaPlaylistsPage.vue`
   - shared catalog detail pages: `MediaArtistPage.vue`, `MediaAlbumPage.vue`,
@@ -177,7 +218,7 @@ asynchronously through the Kafka processing pipeline.
     `use-deezer-track-actions.ts`, `use-artist-detail.ts`,
     `use-album-detail.ts`, `use-playlist-detail.ts`, `use-genre-detail.ts`,
     `use-track-detail.ts`, `use-track-status.ts`, `use-track-lyrics.ts`,
-    `use-cover-palette.ts`
+    `use-track-album.ts`, `use-cover-palette.ts`
   - slice-specific API helpers: `front/src/pages/music/api/track-actions.ts`,
     `front/src/pages/music/api/lyrics.ts`
 - Home page: `front/src/pages/home/ui/Home.vue`, `HomeLayout.vue` with
@@ -186,7 +227,7 @@ asynchronously through the Kafka processing pipeline.
   - track: `front/src/entities/track/ui/TrackList.vue`,
     `ChartTrackList.vue`, `TrackActionsMenu.vue`, `TrackQueueStats.vue`,
     `TrackStatus.vue`, `TrackStatusIcons.vue`, `TrackLyrics.vue`,
-    `TrackDetailHeader.vue`
+    `TrackLyricLine.vue`, `TrackDetailHeader.vue`
   - artist: `front/src/entities/artist/ui/ArtistGrid.vue`,
     `ArtistProfile.vue`
   - global audio player widget: `front/src/widgets/player/` (see
@@ -290,7 +331,7 @@ remove the favorite record.
 
 Each public track includes `title`, `titleShort`, `link`, `preview`,
 `duration`, `rank`, `explicitLyrics`, `artistName`, `artistDeezerId`,
-`artistPicture`, `albumTitle`, `albumCover`, `albumCoverSmall`,
+`artistPicture`, `albumTitle`, `albumDeezerId`, `albumCover`, `albumCoverSmall`,
 `albumCoverMedium`, `albumCoverBig`, `albumCoverXl`, `status`,
 `downloadProgress`, `downloadError`, `analysisProgress`, `analysisStage`,
 `analysisError`, `analysisRunId`, `genres`, `processingTimeMs`, `downloadedAt`,
@@ -333,12 +374,27 @@ WebSocket events are documented in
   `/music/playlists` and verify paginated loading while scrolling.
 - Add and remove favorites, reopen the page, and verify PostgreSQL-backed local
   results.
-- Open a track from the media library and verify the cover hero, cover-derived
-  palette, play/pause button, status, processing trace, results, lyrics, and
-  available metadata appear on `/music/tracks/:deezerId`; genre and text
-  analysis rows show the completion date and duration together. Verify tracks without
-  `publicUrl` show a disabled play button with an explanation, and tracks with
-  audio start/pause in the global bottom player from the hero button.
+- Open a track from the media library and verify the cover hero (without a
+  processing status badge), cover-derived palette, play/pause button, lyrics,
+  album tracks card, available metadata, and processing trace appear on
+  `/music/tracks/:deezerId`; genre and text analysis rows show the completion
+  date and duration together, and the processing card sits below the
+  information panel in the right column. Verify «Другие треки из альбома» lists
+  all Deezer album tracks (including the open track) in one column without a
+  card frame, even when they are not in the library; previews play, and
+  clicking a heart adds the
+  track and starts its download. Verify non-downloaded tracks in Deezer chart
+  and album lists show the small «Предпросмотр» badge, while downloaded
+  favorites do not. Verify lyrics switch to the spaced centered
+  immersive view while playing with a constant base font size per line and
+  `transform: scale()` visual sizing (no reflow when the active line changes),
+  the playing view renders only the virtualized active-line window while the
+  paused view renders the full list, and the lyrics card has the same height in
+  playing and paused states, expand/collapse
+  fullscreen from the top-right button (`Escape` also collapses), and tracks
+  without `publicUrl` show a disabled play button with an explanation, and
+  tracks with audio start/pause in the global bottom player from the hero
+  button.
 - Hover a favorite track cover on `/music` or an artist page, start playback,
   and verify the global bottom player persists across routes and only one track
   plays at a time.
@@ -353,6 +409,8 @@ WebSocket events are documented in
   track is added to favorites and its full audio is downloaded.
 - Library albums are derived from saved tracks rather than stored as separate
   favorite album records.
+- The track detail album-tracks card requires a stored Deezer album id in the
+  favorite track metadata; tracks without one do not show the card.
 - Deletions are best-effort and return success if no matching record exists.
 - Track download, S3 upload, and analysis run asynchronously after the favorite
   is created.

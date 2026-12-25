@@ -19,6 +19,7 @@ const {
     reload: reloadHome,
     loadMore: loadMoreHome,
     favoriteIds,
+    downloadedIds,
     pendingFavoriteIds,
     actionError: homeActionError,
     currentTrackId: homeCurrentTrackId,
@@ -71,6 +72,7 @@ const {
             <ChartTrackList
                 :tracks="homeItems"
                 :favorite-ids="favoriteIds"
+                :downloaded-ids="downloadedIds"
                 :pending-favorite-ids="pendingFavoriteIds"
                 :current-track-id="homeCurrentTrackId"
                 :is-playing="homeIsPlaying"

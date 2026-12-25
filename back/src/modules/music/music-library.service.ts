@@ -18,6 +18,7 @@ export interface QueueStats {
 export type PublicFavoriteTrack = FavoriteTrack & {
   publicUrl: string | null;
   publicTextAnalysisUrl: string | null;
+  albumDeezerId: string | null;
 };
 
 export interface PagedResult<T> {
@@ -160,13 +161,18 @@ export class MusicLibraryService {
     return [...albums.values()];
   }
 
-  private albumIdForTrack(track: FavoriteTrack): string {
+  private albumDeezerIdForTrack(track: FavoriteTrack): string | null {
     const metadata = track.metadata as Record<string, unknown> | null;
     const album = metadata?.album as Record<string, unknown> | undefined;
     const rawId = album?.id;
-    if (typeof rawId === 'number' || (typeof rawId === 'string' && /^\d+$/.test(rawId))) {
-      return String(rawId);
-    }
+    if (typeof rawId === 'number') return String(rawId);
+    if (typeof rawId === 'string' && /^\d+$/.test(rawId)) return rawId;
+    return null;
+  }
+
+  private albumIdForTrack(track: FavoriteTrack): string {
+    const albumDeezerId = this.albumDeezerIdForTrack(track);
+    if (albumDeezerId) return albumDeezerId;
     const key = `${track.albumTitle ?? ''}\u0000${track.artistName ?? ''}`;
     return `local-${Buffer.from(key).toString('base64url')}`;
   }
@@ -232,6 +238,7 @@ export class MusicLibraryService {
       publicTextAnalysisUrl: track.textAnalysisS3Key
         ? this.s3.publicUrl(track.textAnalysisS3Key)
         : null,
+      albumDeezerId: this.albumDeezerIdForTrack(track),
     };
   }
 

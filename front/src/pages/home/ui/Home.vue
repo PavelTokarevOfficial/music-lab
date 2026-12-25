@@ -12,6 +12,7 @@ const {
     chartItems,
     genreItems,
     favoriteIds,
+    downloadedIds,
     pendingFavoriteIds,
     currentTrackId,
     isPlaying,
@@ -70,6 +71,7 @@ const {
                     title="Треки"
                     :tracks="tracks"
                     :favorite-ids="favoriteIds"
+                    :downloaded-ids="downloadedIds"
                     :pending-favorite-ids="pendingFavoriteIds"
                     :current-track-id="currentTrackId"
                     :is-playing="isPlaying"

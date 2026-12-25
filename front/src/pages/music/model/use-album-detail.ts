@@ -112,6 +112,7 @@ export function useAlbumDetail(source: () => CatalogSource, albumId: () => strin
         loading,
         error,
         favoriteIds: homeActions.favoriteIds,
+        downloadedIds: homeActions.downloadedIds,
         pendingFavoriteIds: homeActions.pendingFavoriteIds,
         actionError: homeActions.actionError,
         currentTrackId: homeActions.currentTrackId,

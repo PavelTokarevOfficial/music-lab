@@ -15,6 +15,11 @@ export function useDeezerTrackActions(options: { enabled?: () => boolean } = {})
     const actionError = ref('')
 
     const favoriteIds = computed(() => favoriteTracks.value.map((track) => track.deezerId))
+    const downloadedIds = computed(() =>
+        favoriteTracks.value
+            .filter((track) => Boolean(track.publicUrl))
+            .map((track) => track.deezerId)
+    )
     const currentTrackId = computed(() => player.currentTrack?.deezerId ?? null)
     const isPlaying = computed(() => player.isPlaying)
 
@@ -84,6 +89,7 @@ export function useDeezerTrackActions(options: { enabled?: () => boolean } = {})
 
     return {
         favoriteIds,
+        downloadedIds,
         pendingFavoriteIds,
         actionError,
         currentTrackId,

@@ -73,6 +73,7 @@ export function useGenreDetail(genreId: () => string) {
         loading,
         error,
         favoriteIds: actions.favoriteIds,
+        downloadedIds: actions.downloadedIds,
         pendingFavoriteIds: actions.pendingFavoriteIds,
         actionError: actions.actionError,
         currentTrackId: actions.currentTrackId,

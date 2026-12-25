@@ -19,6 +19,7 @@ const {
     loading,
     error,
     favoriteIds,
+    downloadedIds,
     pendingFavoriteIds,
     actionError,
     currentTrackId,
@@ -64,6 +65,7 @@ const {
                     title="Треки"
                     :tracks="topTracks"
                     :favorite-ids="favoriteIds"
+                    :downloaded-ids="downloadedIds"
                     :pending-favorite-ids="pendingFavoriteIds"
                     :current-track-id="currentTrackId"
                     :is-playing="isPlaying"

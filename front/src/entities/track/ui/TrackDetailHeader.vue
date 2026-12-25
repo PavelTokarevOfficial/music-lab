@@ -51,46 +51,6 @@ const playLabel = computed(() => {
     return props.isPlaying ? 'Пауза' : 'Слушать'
 })
 
-const statusInfo = computed(() => {
-    switch (props.track?.status) {
-        case 'COMPLETED':
-            return {
-                label: 'Готов',
-                className: 'border-emerald-400/25 bg-emerald-500/15 text-emerald-300',
-            }
-        case 'FAILED':
-            return {
-                label: 'Ошибка',
-                className: 'border-red-400/25 bg-red-500/15 text-red-300',
-            }
-        case 'DOWNLOADING':
-            return {
-                label: 'Скачивается',
-                className: 'border-sky-400/25 bg-sky-500/15 text-sky-300',
-            }
-        case 'ANALYZING':
-            return {
-                label: 'Анализируется',
-                className: 'border-violet-400/25 bg-violet-500/15 text-violet-300',
-            }
-        case 'DOWNLOADED':
-            return {
-                label: 'Ожидает анализа',
-                className: 'border-amber-400/25 bg-amber-500/15 text-amber-300',
-            }
-        case 'STOPPED':
-            return {
-                label: 'Остановлен',
-                className: 'border-zinc-400/25 bg-zinc-500/15 text-zinc-300',
-            }
-        default:
-            return {
-                label: 'В очереди',
-                className: 'border-zinc-400/25 bg-zinc-500/15 text-zinc-300',
-            }
-    }
-})
-
 const heroStyle = {
     background:
         'linear-gradient(135deg, var(--track-hero-from), rgb(9 9 11 / 0.78) 46%, var(--track-hero-to)), radial-gradient(75% 95% at 100% 0%, var(--track-accent-glow), transparent 62%)',
@@ -168,12 +128,6 @@ function onToggle() {
 
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span
-                            class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide"
-                            :class="statusInfo.className"
-                        >
-                            {{ statusInfo.label }}
-                        </span>
                         <span
                             v-if="track.explicitLyrics"
                             class="rounded-md bg-zinc-100/90 px-1.5 py-0.5 text-[11px] font-bold text-zinc-950"

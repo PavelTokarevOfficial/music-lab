@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { TrackDetailHeader, TrackLyrics, TrackStatus } from '@/entities/track'
+import type { DeezerTrack } from '@/shared/api'
+import { ChartTrackList, TrackDetailHeader, TrackStatus } from '@/entities/track'
 import { usePlayerStore } from '@/widgets/player'
 import { useCoverPalette } from '../model/use-cover-palette'
+import { useDeezerTrackActions } from '../model/use-deezer-track-actions'
+import { useTrackAlbum } from '../model/use-track-album'
 import { useTrackDetail } from '../model/use-track-detail'
 import { useTrackLyrics } from '../model/use-track-lyrics'
 import { useTrackStatus } from '../model/use-track-status'
 import TrackInfoPanel from './TrackInfoPanel.vue'
+import TrackLyricsPanel from './TrackLyricsPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,6 +32,33 @@ const {
     loading: lyricsLoading,
     error: lyricsError,
 } = useTrackLyrics(() => track.value?.publicTextAnalysisUrl)
+const {
+    tracks: albumTracks,
+    loading: albumTracksLoading,
+    error: albumTracksError,
+} = useTrackAlbum(() => track.value)
+const {
+    favoriteIds: albumFavoriteIds,
+    downloadedIds: albumDownloadedIds,
+    pendingFavoriteIds: albumPendingFavoriteIds,
+    actionError: albumActionError,
+    currentTrackId: albumCurrentTrackId,
+    isPlaying: albumIsPlaying,
+    playTrack: playDeezerAlbumTrack,
+    pauseTrack: pauseAlbumTrack,
+    toggleFavorite: toggleAlbumFavorite,
+} = useDeezerTrackActions()
+
+const albumSectionTitle = computed(() => {
+    const albumTitle = track.value?.albumTitle?.trim()
+    return albumTitle
+        ? `Другие треки из альбома ${albumTitle}`
+        : 'Другие треки из альбома'
+})
+
+function playAlbumTrack(selected: DeezerTrack) {
+    playDeezerAlbumTrack(selected, albumTracks.value)
+}
 
 const coverUrl = computed(() => {
     const current = track.value
@@ -47,6 +78,90 @@ const isCurrentTrack = computed(
 )
 const isPlaying = computed(() => isCurrentTrack.value && player.isPlaying)
 const isLoading = computed(() => isCurrentTrack.value && player.isLoading)
+
+const lyricsExpanded = ref(false)
+const lyricsClosing = ref(false)
+const lyricsSection = ref<HTMLElement | null>(null)
+const lyricsExpandStyle = ref<Record<string, string>>({})
+let lyricsCloseTimer: number | null = null
+
+function clearLyricsCloseTimer() {
+    if (lyricsCloseTimer !== null) {
+        window.clearTimeout(lyricsCloseTimer)
+        lyricsCloseTimer = null
+    }
+}
+
+function resetLyricsExpanded() {
+    clearLyricsCloseTimer()
+    lyricsClosing.value = false
+    lyricsExpanded.value = false
+}
+
+function openLyricsExpanded() {
+    const rect = lyricsSection.value?.getBoundingClientRect()
+    if (rect) {
+        lyricsExpandStyle.value = {
+            '--lyrics-origin-top': `${Math.max(0, rect.top)}px`,
+            '--lyrics-origin-right': `${Math.max(0, window.innerWidth - rect.right)}px`,
+            '--lyrics-origin-bottom': `${Math.max(0, window.innerHeight - rect.bottom)}px`,
+            '--lyrics-origin-left': `${Math.max(0, rect.left)}px`,
+        }
+    }
+    lyricsClosing.value = false
+    lyricsExpanded.value = true
+}
+
+function closeLyricsExpanded() {
+    if (!lyricsExpanded.value || lyricsClosing.value) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        resetLyricsExpanded()
+        return
+    }
+    lyricsClosing.value = true
+    lyricsCloseTimer = window.setTimeout(() => {
+        lyricsExpanded.value = false
+        lyricsClosing.value = false
+        lyricsCloseTimer = null
+    }, 240)
+}
+
+function toggleLyricsExpanded() {
+    if (lyricsExpanded.value) closeLyricsExpanded()
+    else openLyricsExpanded()
+}
+
+function onWindowKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && lyricsExpanded.value && !lyricsClosing.value) {
+        closeLyricsExpanded()
+    }
+}
+
+onMounted(() => {
+    window.addEventListener('keydown', onWindowKeydown)
+})
+
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onWindowKeydown)
+    resetLyricsExpanded()
+    document.body.classList.remove('overflow-hidden')
+})
+
+watch(lyricsExpanded, (expanded) => {
+    document.body.classList.toggle('overflow-hidden', expanded)
+})
+
+watch(
+    () => track.value?.deezerId,
+    () => resetLyricsExpanded()
+)
+
+watch(
+    () => track.value?.publicTextAnalysisUrl,
+    (url) => {
+        if (!url) resetLyricsExpanded()
+    }
+)
 
 function playTrack() {
     const current = track.value
@@ -114,16 +229,62 @@ async function onRemoveTrack() {
                 <div class="space-y-5">
                     <section
                         v-if="track.publicTextAnalysisUrl"
-                        class="rounded-3xl border border-white/10 bg-zinc-950/45 p-5 backdrop-blur-xl sm:p-6"
+                        ref="lyricsSection"
+                        :style="lyricsExpanded ? lyricsExpandStyle : undefined"
+                        :class="[
+                            lyricsExpanded
+                                ? 'lyrics-card-expanded fixed inset-0 z-50 overflow-hidden rounded-none border-0 bg-zinc-950'
+                                : 'relative overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/45 backdrop-blur-xl',
+                            lyricsClosing ? 'lyrics-card-closing' : '',
+                        ]"
                     >
-                        <TrackLyrics
+                        <TrackLyricsPanel
+                            :track-id="track.deezerId"
                             :url="track.publicTextAnalysisUrl"
                             :lines="lines"
                             :loading="lyricsLoading"
                             :error="lyricsError"
-                            :current-time="isCurrentTrack ? player.currentTime : null"
+                            :playing="isPlaying"
+                            :expanded="lyricsExpanded"
+                            @toggle-expanded="toggleLyricsExpanded"
                         />
                     </section>
+
+                    <template
+                        v-if="
+                            track.albumDeezerId ||
+                            albumTracks.length ||
+                            albumTracksLoading ||
+                            albumTracksError
+                        "
+                    >
+                        <p
+                            v-if="albumActionError"
+                            class="rounded-xl bg-red-950 px-4 py-3 text-red-200"
+                        >
+                            {{ albumActionError }}
+                        </p>
+                        <ChartTrackList
+                            :title="albumSectionTitle"
+                            :tracks="albumTracks"
+                            :loading="albumTracksLoading"
+                            :error="albumTracksError"
+                            :favorite-ids="albumFavoriteIds"
+                            :downloaded-ids="albumDownloadedIds"
+                            :pending-favorite-ids="albumPendingFavoriteIds"
+                            :columns="1"
+                            :current-track-id="albumCurrentTrackId"
+                            :is-playing="albumIsPlaying"
+                            empty-text="В альбоме нет треков."
+                            @play="playAlbumTrack"
+                            @pause="pauseAlbumTrack"
+                            @toggle-favorite="toggleAlbumFavorite"
+                        />
+                    </template>
+                </div>
+
+                <div class="space-y-5">
+                    <TrackInfoPanel :track="track" />
 
                     <section
                         class="rounded-3xl border border-white/10 bg-zinc-950/45 p-5 backdrop-blur-xl sm:p-6"
@@ -140,9 +301,59 @@ async function onRemoveTrack() {
                         />
                     </section>
                 </div>
-
-                <TrackInfoPanel :track="track" />
             </div>
         </div>
     </main>
 </template>
+
+<style scoped>
+.lyrics-card-expanded {
+    margin: 0;
+    animation: lyrics-card-expand 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lyrics-card-expanded.lyrics-card-closing {
+    animation: lyrics-card-collapse 220ms ease-in forwards;
+}
+
+@keyframes lyrics-card-expand {
+    from {
+        clip-path: inset(
+            var(--lyrics-origin-top, 0)
+            var(--lyrics-origin-right, 0)
+            var(--lyrics-origin-bottom, 0)
+            var(--lyrics-origin-left, 0)
+            round 1.5rem
+        );
+        opacity: 0.65;
+    }
+    to {
+        clip-path: inset(0 0 0 0 round 0);
+        opacity: 1;
+    }
+}
+
+@keyframes lyrics-card-collapse {
+    from {
+        clip-path: inset(0 0 0 0 round 0);
+        opacity: 1;
+    }
+    to {
+        clip-path: inset(
+            var(--lyrics-origin-top, 0)
+            var(--lyrics-origin-right, 0)
+            var(--lyrics-origin-bottom, 0)
+            var(--lyrics-origin-left, 0)
+            round 1.5rem
+        );
+        opacity: 0.55;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lyrics-card-expanded,
+    .lyrics-card-expanded.lyrics-card-closing {
+        animation: none;
+    }
+}
+</style>

@@ -143,6 +143,7 @@ export interface FavoriteTrackProgress {
     artistDeezerId?: string | null
     artistPicture?: string | null
     albumTitle?: string | null
+    albumDeezerId?: string | null
     albumCoverMedium?: string | null
     albumCover?: string | null
     albumCoverSmall?: string | null

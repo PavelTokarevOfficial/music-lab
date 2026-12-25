@@ -29,9 +29,19 @@ across route changes and ensures only one track plays at a time.
   button with an explanatory tooltip.
 - The track detail hero play button starts/pauses the track in the global
   player, shows a loading spinner while audio starts, and reflects the active
-  playing state of the current track. On the track detail page, when the track
-  is loaded in the player, the lyrics card highlights the line matching
-  `currentTime` and scrolls it to the center of the card.
+  playing state of the current track. On the track detail page, when this track
+  is playing, the lyrics card switches to an immersive centered mode: all lines
+  keep the same base font size and layout width (stable wrapping), while the
+  line matching `currentTime` is enlarged and centered via CSS
+  `transform: scale()`, neighboring lines shrink, fade and blur with distance
+  (opacity-only fade animation), vertical gaps are increased so scaled lines do
+  not overlap, and the active line scrolls to the vertical center of the card. Lyrics scroll inside the shared `ScrollArea` with a subtle custom
+  translucent thumb instead of native scrollbars, keeping the scrollbar
+  consistent across macOS, Windows, and browsers. When paused or not loaded,
+  lyrics remain a readable compact list. The
+  lyrics card can also be expanded fullscreen from its top-right button; the
+  same playing/paused lyric behavior is kept in the enlarged centered view, and
+  `Escape` or the same button collapses it back.
 - When a track is loaded, a centered floating bottom player bar appears with
   cover, title (linking to the track detail page), artist, previous/play/next
   controls with play centered and elapsed/total time next to them, a queue
@@ -89,7 +99,9 @@ across route changes and ensures only one track plays at a time.
   `publicUrl` is absent and the track is not the current playing track. The same
   play/pause hover behavior applies to Home chart tracks. While a track is
   playing, its row/card receives the amber active highlight in both library
-  (`TrackList`) and Deezer (`ChartTrackList`) lists.
+  (`TrackList`) and Deezer (`ChartTrackList`) lists. Deezer list rows for tracks
+  whose audio is not downloaded yet show a small «Предпросмотр» badge next to
+  the title.
 - Bottom bar: centered floating bar near the bottom of the viewport with the
   same translucent background (`bg-zinc-900/10`), subtle border, and backdrop
   blur as the header; visible only while a track is loaded.

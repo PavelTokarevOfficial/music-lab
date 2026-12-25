@@ -87,6 +87,7 @@ export function useArtistDetail(source: () => CatalogSource, artistId: () => str
         loading,
         error,
         favoriteIds: homeActions.favoriteIds,
+        downloadedIds: homeActions.downloadedIds,
         pendingFavoriteIds: homeActions.pendingFavoriteIds,
         actionError: homeActions.actionError,
         currentTrackId: homeActions.currentTrackId,

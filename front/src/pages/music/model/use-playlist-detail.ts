@@ -138,6 +138,7 @@ export function usePlaylistDetail(source: () => CatalogSource, playlistId: () =>
         playlistActionError,
         togglePlaylistFavorite,
         favoriteIds: actions.favoriteIds,
+        downloadedIds: actions.downloadedIds,
         pendingFavoriteIds: actions.pendingFavoriteIds,
         actionError: actions.actionError,
         currentTrackId: actions.currentTrackId,
