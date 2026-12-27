@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronLeft, LogOut } from '@lucide/vue'
+import { ChevronLeft, UserRound } from '@lucide/vue'
 import { useAuthStore } from '@/features/auth'
+import { pushBackWithScrollRestore } from '@/shared/lib/route-scroll'
 
 const route = useRoute()
 const router = useRouter()
@@ -19,11 +20,6 @@ const backTo = computed(() => route.meta.backTo ?? '')
 const backHistory = computed(() => route.meta.backHistory ?? false)
 const hideHeader = computed(() => route.meta.hideHeader ?? false)
 
-async function onLogout() {
-    await auth.logout()
-    await router.replace('/login')
-}
-
 function hasPreviousPage() {
     const state = window.history.state as { back?: unknown } | null
     return typeof state?.back === 'string' && state.back.length > 0
@@ -38,7 +34,7 @@ function onBackClick(event: MouseEvent) {
         router.back()
         return
     }
-    void router.push(backTo.value)
+    void pushBackWithScrollRestore(router, backTo.value)
 }
 </script>
 
@@ -83,23 +79,17 @@ function onBackClick(event: MouseEvent) {
             </div>
             <div
                 v-if="auth.user"
-                class="ml-1 flex items-center gap-1 border-l border-white/10 pl-1.5"
+                class="ml-1 flex items-center border-l border-white/10 pl-1.5"
             >
-                <span
-                    class="hidden px-2 text-xs text-zinc-400 sm:inline"
-                    :title="auth.user.role === 'ADMIN' ? 'Администратор' : 'Пользователь'"
-                >
-                    {{ auth.user.email }}
-                </span>
-                <button
-                    type="button"
+                <RouterLink
+                    to="/profile"
                     class="flex size-9 items-center justify-center rounded-full text-zinc-300 transition-colors duration-500 ease-out hover:bg-amber-400/15 hover:text-amber-300"
-                    aria-label="Выйти"
-                    title="Выйти"
-                    @click="onLogout"
+                    exact-active-class="bg-amber-500 text-zinc-950 hover:bg-amber-500 hover:text-zinc-950"
+                    aria-label="Профиль"
+                    title="Профиль"
                 >
-                    <LogOut :size="18" />
-                </button>
+                    <UserRound :size="18" />
+                </RouterLink>
             </div>
         </nav>
     </header>

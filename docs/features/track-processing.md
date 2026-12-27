@@ -82,6 +82,10 @@ number of downloader or analyzer service instances.
 - The API broadcasts `music-updated` (full favorites snapshot with queue stats)
   and `track-progress` (single track progress) over the Socket.IO namespace
   `/updates`.
+- The global queue stats block (Всего / Обработано / Осталось plus optional
+  breakdown) is shown in the admin `/settings/tracks` section (moved from the
+  Медиатека page), loaded from `GET /music/admin/tracks` and computed from all
+  shared tracks in PostgreSQL rather than from the currently loaded page.
 - Analysis reaches `100%` after genre ranking, and API startup reconciles
   `ANALYZING` tracks that already have a stored genre/payload result to
   `COMPLETED` so stale 95% states cannot remain stuck.
@@ -156,12 +160,16 @@ partition. Python consumers commit manually after a handler completes.
   `DOWNLOADED`/`QUEUED` track applies the current automatic-start flags.
 - `POST /music/favorites/tracks/:deezerId/retry` re-enqueues a failed or
   incomplete track. Tracks that already have `s3Key` go directly to analysis.
-- Analysis control routes (genre, text, vector) are documented in
-  [analysis-controls.md](./analysis-controls.md); the admin vector map is
-  documented in [vector-analysis.md](./vector-analysis.md).
+- Admin global retry/analysis routes for shared tracks (without user-library
+  linking) are documented in [analysis-controls.md](./analysis-controls.md);
+  the admin all-tracks list endpoint is documented in [music.md](./music.md);
+  the vector map is documented in [vector-analysis.md](./vector-analysis.md).
 - `GET /music/favorites` returns `{ artists, tracks, queue }`, where every track
   includes processing status and progress fields and `queue` contains counts by
-  status (including `stopped`).
+  status (including `stopped` and `remaining`). `queue` is computed from all
+  shared track rows for `GET /music/admin/tracks` and from the user's linked
+  tracks for favorites; main `COMPLETED` tracks with a `QUEUED`/`RUNNING` text
+  or vector analysis are counted in `remaining` rather than `completed`.
 - `GET /music/artists/:deezerId` returns `{ artist, tracks, topTracks, queue }`.
 - WebSocket `/updates`:
   - the client authenticates the Socket.IO handshake with the access token
@@ -223,9 +231,11 @@ partition. Python consumers commit manually after a handler completes.
   `front/src/pages/music/ui/Music.vue`,
   `front/src/pages/music/ui/MusicTrack.vue`,
   `front/src/pages/music/ui/MediaArtistPage.vue`,
-  `front/src/pages/settings/ui/VectorRepresentationPanel.vue`,
-  `front/src/pages/settings/ui/VectorMapChart.vue`,
-  `front/src/pages/settings/model/use-vector-map.ts`
+  `front/src/pages/settings/ui/SettingsAllTracksPage.vue`,
+  `front/src/pages/settings/model/use-admin-tracks.ts`,
+  `front/src/pages/home/ui/VectorRepresentationPanel.vue`,
+  `front/src/pages/home/ui/VectorMapChart.vue`,
+  `front/src/pages/home/model/use-vector-map.ts`
 - Prisma models:
   `back/prisma/schema.prisma` (`FavoriteTrack`, `TrackProcessingStatus`,
   `FeatureFlag`)
@@ -254,6 +264,9 @@ Manual:
 4. Verify analysis progress and genre badges appear.
 5. Stop the analyzer container while adding several tracks and confirm the
    tracks stay queued and are processed after it restarts.
+6. Open `/settings/tracks` as admin and verify «Всего / Обработано / Осталось»
+   reflects the global database queue (including active vector/text analyses in
+   «Осталось») and updates after retry/delete/search requests.
 
 ## Configuration
 

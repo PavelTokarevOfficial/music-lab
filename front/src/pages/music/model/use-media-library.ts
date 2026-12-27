@@ -13,7 +13,6 @@ import {
     type MusicSnapshot,
 } from '@/shared/api'
 import type { ArtistGridItem } from '@/entities/artist'
-import { computeTrackQueueStats, type TrackQueueStatsData } from '@/entities/track'
 import type { MediaGridItem } from '@/shared/ui/media-grid'
 import { usePlayerStore } from '@/widgets/player'
 import { useTrackAnalysisActions } from './use-track-analysis-actions'
@@ -39,7 +38,6 @@ export function useMediaLibrary() {
         deleteTrackPermanently: deleteFromDb,
     } = useTrackAnalysisActions()
 
-    const stats = computed<TrackQueueStatsData>(() => computeTrackQueueStats(tracks.value))
     const currentTrackId = computed(() => player.currentTrack?.deezerId ?? null)
     const isPlaying = computed(() => player.isPlaying)
 
@@ -164,7 +162,6 @@ export function useMediaLibrary() {
         tracks: previewTracks,
         loading,
         error,
-        stats,
         currentTrackId,
         isPlaying,
         albumItems,

@@ -28,9 +28,12 @@ managed directly in the database.
 - The frontend API client automatically attaches the access token and retries
   one failed (`401`) request after refreshing the token. If refresh fails, the
   session is cleared and the user is redirected to `/login`.
-- The header shows the signed-in email and a logout control. The «Настройки»
-  link and `/settings` route are available only to `ADMIN`; the feature-flags
-  API returns `403` for non-admin users.
+- The header shows an icon-only user button (no email, no logout) that opens
+  `/profile`. The profile page shows a basic user card with the signed-in
+  email, role, and the logout button. The «Настройки» link and nested
+  `/settings/*` routes are available only to `ADMIN`; the feature-flags and
+  admin all-tracks API routes return `403` for non-admin users. The
+  `GET /music/vector-map` endpoint is available to all authenticated users.
 - Real-time `/updates` WebSocket connections require the access token in the
   Socket.IO handshake (`auth.token`), and each client joins a personal room.
   Music snapshots and track progress are emitted only to users who own the
@@ -61,10 +64,16 @@ managed directly in the database.
 - Auth API helpers and token storage: `front/src/shared/api/auth.ts`,
   `front/src/shared/api/client.ts`
 - Login page: `front/src/pages/login/ui/LoginPage.vue`
-- Route guards and admin-only `/settings` meta: `front/src/app/routes/index.ts`
+- Route guards and admin-only `/settings` parent meta:
+  `front/src/app/routes/index.ts`
 - Unauthorized handler wiring: `front/src/app/app.ts`
-- Header user/logout controls and admin-only link:
+- Header user-icon link and admin-only «Настройки» link:
   `front/src/widgets/header/ui/Header.vue`
+- Profile page with user card and logout:
+  `front/src/pages/profile/ui/ProfilePage.vue`
+- Nested settings layout and pages:
+  `front/src/pages/settings/ui/SettingsLayout.vue`,
+  `SettingsFeatureFlagsPage.vue`, `SettingsAllTracksPage.vue`
 - WebSocket token handshake: `front/src/shared/api/music-realtime.ts`
 
 ## Backend implementation
@@ -78,6 +87,8 @@ managed directly in the database.
   `back/src/modules/music/internal-analysis.controller.ts`,
   `back/src/modules/music/internal-text-analysis.controller.ts`
 - Admin-only feature flags: `back/src/modules/feature-flags/feature-flags.controller.ts`
+- Admin all-tracks list, retry, analysis control, and permanent delete:
+  `back/src/modules/music/music.controller.ts` (`@Roles('ADMIN')` routes)
 - Schema models/enums: `User`, `UserRole`, `RefreshToken`,
   `back/prisma/schema.prisma`
 - Migration and seed: `back/prisma/migrations/20261225130000_add_auth_and_shared_tracks/migration.sql`,
@@ -92,11 +103,13 @@ managed directly in the database.
 - Verify `/login` rejects wrong credentials and signs in the two seeded
   accounts.
 - Verify unauthenticated API requests return `401` and `user@gmail.com` gets
-  `403` from `/feature-flags` while `admin@gmail.com` succeeds.
+  `403` from `/feature-flags` and `/music/admin/tracks` while `admin@gmail.com`
+  succeeds; `user@gmail.com` gets `200` from `/music/vector-map`.
 - Verify the access token refreshes transparently after expiry and logout
   invalidates the refresh token.
-- Verify `user@gmail.com` does not see «Настройки» and is redirected away from
-  `/settings`.
+- Verify the header user icon opens `/profile`, logout is only on the profile
+  page, and `user@gmail.com` does not see «Настройки» and is redirected away
+  from `/settings` and its child routes.
 
 ## Known limitations
 

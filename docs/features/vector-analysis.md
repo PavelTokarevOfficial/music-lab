@@ -4,8 +4,9 @@
 
 Compute and store a per-track audio embedding ("vector representation") using
 the bundled Discogs-EffNet extractor, and visualize all completed embeddings as
-a zoomable, draggable 2D point map on the admin settings page. Each point is a
-track; clicking a point plays the track in the global player.
+a zoomable, draggable 2D point map on the Home page as its first content block,
+available to all authenticated users. Each point is a track; clicking a point
+plays the track in the global player.
 
 Scope:
 
@@ -13,7 +14,7 @@ Scope:
   by the `auto_start_vector_analysis` feature flag, with manual per-track
   start/stop/reset controls;
 - persisted embedding and status fields on the shared `Track` row;
-- admin-only vector map endpoint and settings-page chart panel.
+- authenticated vector map endpoint and Home-page chart panel.
 
 Out of scope: using vector similarity for recommendations, searching, or
 automatic playlist generation; per-user maps.
@@ -63,14 +64,16 @@ automatic playlist generation; per-user maps.
 - Vector stage UI:
   - the track detail processing trace shows a `ChartScatter` vector stage with
     status/progress in the title and per-track start/pause/stop/reset/retry
-    round icon buttons; progress bar is only shown for the download stage;
+    round icon buttons; progress bar is only shown for the download stage; the
+    track detail information panel also shows a «Векторный анализ» row with
+    its completion date and processing duration when available;
   - compact track rows (Home chart favorites, Медиатека lists, and track detail
     album lists) show a `ChartScatter` status icon between text analysis and
     the done check. When audio is downloaded and the vector stage is pending or
     failed, clicking the icon starts/retries vector analysis; request errors
     are shown inline.
-- Admin settings page `/settings` renders the
-  «Векторное представление треков» panel below the feature-flags table:
+- Home page `/` renders the «Векторное представление треков» panel as its first
+  content block for all authenticated users (admins and regular users):
   - loads `GET /music/vector-map` and shows track count and explained variance
     ratios for the two principal components;
   - renders tracks as a Chart.js scatter plot (`vue-chartjs` `Scatter`,
@@ -96,7 +99,8 @@ automatic playlist generation; per-user maps.
   or with a different dimension than the first valid track, are skipped.
 - `GET /music/vector-map` includes all tracks with
   `vectorAnalysisStatus = COMPLETED` regardless of user library ownership and
-  resolves `publicUrl` from S3 when `s3Key` exists.
+  resolves `publicUrl` from S3 when `s3Key` exists. The endpoint requires
+  authentication but has no role restriction.
 
 ## API contract
 
@@ -108,8 +112,8 @@ automatic playlist generation; per-user maps.
   Each returns the updated public track row. Starting without downloaded audio
   or stopping an analysis that is not queued/running returns HTTP 400; a track
   not in the user's library returns HTTP 404.
-- `GET /music/vector-map` (requires authenticated `ADMIN`; other users get 403)
-  returns:
+- `GET /music/vector-map` (requires authentication; any authenticated role is
+  allowed, anonymous requests get 401) returns:
 
 ```json
 {
@@ -170,16 +174,19 @@ automatic playlist generation; per-user maps.
   `use-deezer-track-actions.ts`, `front/src/pages/home/model/use-home.ts`,
   `use-genre-detail.ts`, `use-artist-detail.ts`, `use-album-detail.ts`,
   `use-playlist-detail.ts`)
+- Admin per-track control API helpers: `front/src/shared/api/music.ts`
+  (`setAdminTrackAnalysis`, `retryAdminTrack`) for the settings «Все треки»
+  section
 - API types and helpers: `front/src/shared/api/music.ts`
   (`AnalysisKind` includes `'vector'`, vector fields on
   `FavoriteTrackProgress`, `VectorMapPoint`, `VectorMapNeighbor`,
   `VectorMapResult`, `fetchVectorMap`), exported from
   `front/src/shared/api/index.ts`
-- Settings panel and chart:
-  `front/src/pages/settings/ui/VectorRepresentationPanel.vue`,
-  `front/src/pages/settings/ui/VectorMapChart.vue`,
-  `front/src/pages/settings/model/use-vector-map.ts`,
-  rendered by `front/src/pages/settings/ui/Settings.vue`
+- Home panel and chart:
+  `front/src/pages/home/ui/VectorRepresentationPanel.vue`,
+  `front/src/pages/home/ui/VectorMapChart.vue`,
+  `front/src/pages/home/model/use-vector-map.ts`,
+  rendered by `front/src/pages/home/ui/Home.vue`
 - Dependencies in `front/package.json`: `chart.js`, `vue-chartjs`,
   `chartjs-plugin-zoom`
 
@@ -189,7 +196,7 @@ automatic playlist generation; per-user maps.
   `back/src/modules/music/vector-map.ts` and `vector-map.spec.ts`
 - Processing/queue/status/workers and recovery:
   `back/src/modules/music/track-processing.service.ts`
-- Endpoints and admin vector map service:
+- Endpoints and vector map service:
   `back/src/modules/music/music.controller.ts`,
   `back/src/modules/music/music.service.ts`
 - Public track serialization without embedding:
@@ -245,17 +252,18 @@ Manual:
 3. Stop a running vector analysis and verify it becomes `STOPPED`; press reset
    and verify the embedding/status are cleared while downloaded audio remains;
    start again to re-run.
-4. Open `/settings` as admin; verify the chart shows points, tooltips, zoom
-   with wheel/pinch, pan by dragging, and reset zoom. Click a point and verify
-   the track plays in the bottom player and the selected card shows track info
-   and nearest tracks. Verify non-admin users cannot open `/settings` or call
-   `/music/vector-map` (403).
+4. Open `/`; verify the vector panel is the first content block for both admin
+   and regular user accounts, the chart shows points, tooltips, zoom with
+   wheel/pinch, pan by dragging, and reset zoom. Click a point and verify the
+   track plays in the bottom player and the selected card shows track info and
+   nearest tracks. Verify non-admin users can call `/music/vector-map` (200)
+   while anonymous requests get 401.
 5. Verify `GET /music/favorites` responses do not contain `vectorEmbedding`.
 
 ## Known limitations
 
-- The vector map is global across all users' completed tracks and is
-  admin-only; it is not filtered by the current user's library.
+- The vector map is global across all users' completed tracks and visible to
+  every authenticated user; it is not filtered by the current user's library.
 - Embeddings are stored as JSON arrays on the `Track` row and projection /
   neighbor computation runs synchronously in the API request
   (`O(n²)` Gram matrix and cosine comparisons); there is no caching or

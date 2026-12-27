@@ -12,10 +12,11 @@ Provide the shared page layout and navigation between the main application pages
   (see [player.md](./player.md)).
 - A fixed, centered, translucent header floats at the top of the viewport with
   backdrop blur and rounded pill shape. It contains text links without icons:
-  Главная, Медиатека, and (for `ADMIN` users only) Настройки, plus the signed-in
-  email and a logout control.
-- On pages other than the main sections (`/`, `/music`, `/settings`), the
-  header shows an accent-colored back-arrow link on the left. Its destination
+  Главная, Медиатека, and (for `ADMIN` users only) Настройки, plus an
+  icon-only user button (round `UserRound` icon, no email) that navigates to
+  `/profile`. Logout lives on the profile page, not in the header.
+- On pages other than the main sections (`/`, `/music`, `/settings`), including
+  `/profile`, the header shows an accent-colored back-arrow link on the left. Its destination
   is defined by route `meta.backTo`; when the route also sets
   `meta.backHistory`, the arrow returns to the previous in-app history entry
   (for example, from one track to the previously opened track or album) and
@@ -31,8 +32,32 @@ Provide the shared page layout and navigation between the main application pages
 - The application uses a zinc dark-gray background with no shadows anywhere in
   the interface, with amber as the accent color. Borders, rings, background
   tints, and color highlights provide separation and active states.
-- `/` renders the Home page with the global search button, Deezer chart sections (tracks, artists, albums, charts, genres), 30-second track previews, and favorite hearts on chart tracks. Home catalog list/detail pages are nested under this parent route.
+- `/` renders the Home page with the global search button, the «Векторное
+  представление треков» map panel as the first content block (available to all
+  authenticated users), Deezer chart sections (tracks, artists, albums, charts,
+  genres), 30-second track previews, and favorite hearts on chart tracks. Home
+  catalog list/detail pages are nested under this parent route.
 - `/music` renders the Медиатека overview, and all media-library catalog list/detail pages are nested under the `/music` parent route.
+- `/profile` renders a basic user card (avatar icon, email, role) with a
+  «Выйти» logout button.
+- `/settings` is an admin-only nested section rendered in a full-height
+  full-screen container with a left navigation sidebar. The sidebar contains
+  «Фичефлаги» (`/settings/feature-flags`) and «Все треки»
+  (`/settings/tracks`); `/settings` redirects to `/settings/feature-flags`.
+  The right content pane scrolls independently inside the container and
+  smoothly scrolls to top when the selected section changes.
+- Navigating forward to another page smooth-scrolls the window to top
+  (`prefers-reduced-motion` makes it instant). Navigating back via browser
+  history, the header back arrow, or `router.back()` restores the previous
+  scroll position for the target page instead; restoration keeps retrying as
+  asynchronously loaded page content grows, and stops if the user scrolls or
+  after a short timeout. The initial page load always starts at top.
+- After the window is scrolled by at least one viewport height, a subtle
+  scroll-to-top icon button appears in the bottom-right corner above the global
+  player bar. It uses muted zinc styling without the amber accent so it stays
+  unobtrusive, and smooth-scrolls to top (`prefers-reduced-motion` makes it
+  instant). The same button works inside the independently scrolling settings
+  content pane.
 - Vue Router changes the page displayed below the header.
 - Routes are lazy-loaded.
 - The old Music Lab testing page and its header tab were removed.
@@ -42,7 +67,8 @@ Provide the shared page layout and navigation between the main application pages
 | URL | Page | UI behavior |
 | --- | --- | --- |
 | `/login` | Login | Email/password sign-in form; header is hidden |
-| `/` | Home | Global Deezer search button, Deezer chart sections (12 tracks, 10 artists/albums/charts/genres), section «Смотреть все» links, track preview playback and add-to-favorites |
+| `/` | Home | Global Deezer search button, vector representation map panel as the first block, Deezer chart sections (12 tracks, 10 artists/albums/charts/genres), section «Смотреть все» links, track preview playback and add-to-favorites |
+| `/profile` | Profile | Basic user card with avatar icon, email, role, and logout button |
 | `/tracks` | Home tracks list | Deezer chart tracks with preview play/pause, hearts, paginated loading on scroll |
 | `/artists` | Home artists list | Deezer chart artists with paginated loading on scroll |
 | `/artists/:id` | Home artist detail | Deezer artist and top tracks with preview playback and hearts |
@@ -52,7 +78,7 @@ Provide the shared page layout and navigation between the main application pages
 | `/charts/:id` | Home chart detail | Deezer playlist tracks with preview playback, hearts, and add/remove from Медиатека |
 | `/genres` | Home genres list | Deezer genres with paginated loading on scroll |
 | `/genres/:id` | Home genre detail | Deezer genre metadata, top tracks with preview playback and hearts, and genre artists |
-| `/music` | Медиатека | Stats pill + search button, 12 favorite tracks in two columns, artists/albums/playlists previews with «Смотреть все» links |
+| `/music` | Медиатека | Search button, 12 favorite tracks in two columns, artists/albums/playlists previews with «Смотреть все» links |
 | `/music/tracks` | Library tracks list | Paginated favorite tracks in two columns with status icons, remove and play controls |
 | `/music/tracks/:deezerId` | Track detail | Cover hero with play/pause and cover-derived palette, track metadata, status trace, analysis results, and lyrics; playback is handled by the global bottom player |
 | `/music/artists` | Library artists list | Paginated favorite artists with remove controls |
@@ -61,11 +87,13 @@ Provide the shared page layout and navigation between the main application pages
 | `/music/albums/:albumId` | Library album detail | Shows album metadata and its saved tracks from the media library |
 | `/music/playlists` | Library playlists list | Paginated saved playlists from PostgreSQL |
 | `/music/playlists/:deezerId` | Library playlist detail | Shows a saved playlist and its Deezer track data |
-| `/settings` | Application settings (admin only) | Lists database-backed feature flags in an editable Data Table with search, sorting, typed values, create, edit, and delete, followed by the vector representation map/chart panel |
+| `/settings` | Application settings (admin only) | Redirects to `/settings/feature-flags` |
+| `/settings/feature-flags` | Settings → Фичефлаги | Lists database-backed feature flags in an editable Data Table with search, sorting, typed values, create, edit, and delete |
+| `/settings/tracks` | Settings → Все треки | Admin catalog of all shared tracks with server-side search, infinite-scroll pagination, global queue stats (Всего / Обработано / Осталось plus breakdown), status icons, analysis start/retry, playback, and permanent deletion |
 
 Home routes are children of `/` and Медиатека routes are children of `/music`;
 the same catalog list/detail pages are reused with a `source` prop that selects
-Deezer or PostgreSQL data.
+Deezer or PostgreSQL data. The two settings pages are children of `/settings`.
 
 Unknown routes use Vue Router's default behavior unless routing fallback logic
 is added later.
@@ -76,8 +104,11 @@ is added later.
 - App factory: `front/src/app/app.ts`
 - Root component: `front/src/app/App.vue`
 - Pinia registration: `front/src/app/app.ts`
-- Router with `meta.backTo` parent targets for the header back arrow:
-  `front/src/app/routes/index.ts`
+- Router with `meta.backTo` parent targets for the header back arrow and
+  route scroll behavior: `front/src/app/routes/index.ts`
+- Route scroll memory, smooth top navigation, and async scroll restoration:
+  `front/src/shared/lib/route-scroll.ts`
+- Scroll-to-top button: `front/src/shared/ui/scroll-to-top/ScrollToTopButton.vue`
 - Header widget: `front/src/widgets/header/ui/Header.vue`
 - Auth store and login page: `front/src/features/auth/`, `front/src/pages/login/`
 - Player provider widget: `front/src/widgets/player/`
@@ -97,8 +128,9 @@ is added later.
   `front/src/entities/artist/`, `front/src/shared/ui/media-grid/`
 - Paginated/infinite scroll helpers: `front/src/shared/lib/use-paginated-list.ts`,
   `front/src/shared/lib/use-infinite-scroll.ts`
-- Settings page and Data Table: `front/src/pages/settings/ui/Settings.vue`, `front/src/pages/settings/ui/FeatureFlagsPanel.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
-- Vector representation panel and chart: `front/src/pages/settings/ui/VectorRepresentationPanel.vue`, `front/src/pages/settings/ui/VectorMapChart.vue`, `front/src/pages/settings/model/use-vector-map.ts`
+- Profile page: `front/src/pages/profile/ui/ProfilePage.vue`
+- Settings layout, pages, and Data Table: `front/src/pages/settings/ui/SettingsLayout.vue`, `front/src/pages/settings/ui/SettingsFeatureFlagsPage.vue`, `front/src/pages/settings/ui/SettingsAllTracksPage.vue`, `front/src/pages/settings/model/use-admin-tracks.ts`, `front/src/pages/settings/ui/FeatureFlagsPanel.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
+- Vector representation panel and chart: `front/src/pages/home/ui/VectorRepresentationPanel.vue`, `front/src/pages/home/ui/VectorMapChart.vue`, `front/src/pages/home/model/use-vector-map.ts`
 - Feature flag API helpers: `front/src/pages/settings/api/feature-flags.ts`
 - Shared music search feature: `front/src/features/music-search/ui/MusicSearch.vue`
 
@@ -123,8 +155,9 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
 - Verify the header stays fixed, centered, content-width, and blurs content
   scrolling underneath it.
 - Verify the accent back-arrow link appears in the header on catalog list and
-  detail pages (including track detail), is absent on `/`, `/music`, and
-  `/settings`, and navigates to the expected parent route from `meta.backTo`.
+  detail pages (including track detail) and on `/profile`, is absent on `/`,
+  `/music`, and `/settings`, and navigates to the expected parent route from
+  `meta.backTo`.
   On track detail pages, verify navigating from one track to another and
   clicking the back arrow returns to the previously opened track, while a
   direct entry without in-app history falls back to `/music`.
@@ -135,10 +168,36 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
 - Start a track and verify the bottom player persists while navigating
   between pages.
 - Verify the zinc gray background and amber accents across pages.
-- Click the «Настройки» header link and verify `/settings` shows the feature flag Data Table with editable rows and the vector representation map panel below it.
+- Verify the header shows only a user icon (no email or logout button) and
+  clicking it opens `/profile` with the user card and logout button.
+- Verify `/` shows the vector representation map panel as its first content
+  block for both `ADMIN` and `USER` accounts.
+- Click the «Настройки» header link and verify `/settings` redirects to
+  `/settings/feature-flags`, shows the full-screen container with left
+  navigation «Фичефлаги» and «Все треки», and each section loads in the right
+  pane. Verify `/settings/tracks` shows global stats, search, track actions,
+  and infinite scroll.
+- Scroll down a long page (for example Home or a media list), open a deeper
+  detail page, and verify the new page smooth-scrolls to the top. Return with
+  browser back or the header back arrow and verify the previous scroll
+  position is restored after the page content loads. Verify switching settings
+  sections smooth-scrolls the right content pane to the top and reduced motion
+  makes scroll animations instant.
+- Scroll down at least one viewport on a long page (and in the settings content
+  pane) and verify the muted bottom-right scroll-to-top button appears above
+  the player bar, then scrolls smoothly to the top and hides. Verify it is
+  absent before scrolling one screen and with reduced motion it jumps instantly.
+
+## Known limitations
+
+- Remembered scroll positions are kept in memory per route path for the current
+  session; if a back target's data reloads with fewer items than before (for
+  example unloaded infinite-scroll pages), restoration stops at the available
+  content height.
 
 ## Out of scope
 
 - Authentication and protected routes.
 - 404 page.
-- Browser history state beyond Vue Router's default behavior.
+- Browser history UI or custom history entries beyond Vue Router's default
+  behavior.

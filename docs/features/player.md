@@ -27,11 +27,12 @@ across route changes and ensures only one track plays at a time.
 - Starting a track from the media library creates the queue from the favorite
   tracks list; starting a track from an artist page creates the queue from that
   artist's tracks. Only tracks with a `publicUrl` are added to the queue.
-- Clicking a point in the admin settings vector representation chart
-  (`/settings`) starts that track in the global player, using all map points
-  with a `publicUrl` as the queue; selecting a nearest-track neighbor does the
-  same, and points without `publicUrl` show a disabled play button and
-  explanation.
+- Clicking a point in the Home vector representation chart starts that track in
+  the global player, using all map points with a `publicUrl` as the queue;
+  selecting a nearest-track neighbor does the same, and points without
+  `publicUrl` show a disabled play button and explanation.
+- Starting a track row in the admin `/settings/tracks` list creates the queue
+  from the currently loaded all-tracks list items.
 - When a track ends, the next track in the queue starts automatically. When the
   last track ends, playback stops on that track.
 - Tracks whose audio is not ready (`publicUrl` is empty) show a disabled play
@@ -94,8 +95,9 @@ across route changes and ensures only one track plays at a time.
   `use-deezer-track-actions.ts`, `use-artist-detail.ts`, `use-album-detail.ts`,
   `use-playlist-detail.ts`, `use-genre-detail.ts`) calling
   `player.playFromQueue(queue, track)` with
-  the active list; the settings vector map panel uses
-  `front/src/pages/settings/model/use-vector-map.ts` to play map points;
+  the active list; the Home vector map panel uses
+  `front/src/pages/home/model/use-vector-map.ts` to play map points; the admin
+  all-tracks page uses `front/src/pages/settings/model/use-admin-tracks.ts`;
   Home/Deezer contexts map preview URLs and favorite
   public URLs through `use-deezer-track-actions.ts` (and `use-home.ts` on Home), which
   also subscribe to realtime track updates so favorite statuses and downloaded
@@ -174,10 +176,11 @@ music API as `publicUrl`.
   chart, or genre pages and verify the playing track row is highlighted with the
   amber active style and the highlight disappears when playback pauses or moves
   to another track.
-- Open `/settings` as admin, click a point in the vector map, and verify the
-  track starts in the bottom player with the map points as the queue; verify
-  the selected playing point is highlighted and its play/pause button toggles
-  playback.
+- Open `/` as any authenticated user, click a point in the vector map, and
+  verify the track starts in the bottom player with the map points as the
+  queue; verify the selected playing point is highlighted and its play/pause
+  button toggles playback. Verify the same on `/settings/tracks` row play
+  buttons for the admin all-tracks list.
 
 ## Known limitations
 

@@ -8,10 +8,12 @@ asynchronously through the Kafka processing pipeline.
 
 ## Current behavior
 
-- `/` (Главная) renders the global search button and the Deezer chart content
-  loaded from `GET /music/home`: «Треки» (12 chart tracks), «Артисты» (10),
-  «Альбомы» (10), «Чарты» (10), and «Жанры» (10 Deezer genres, excluding the
-  synthetic `All` genre).
+- `/` (Главная) renders the global search button, the
+  «Векторное представление треков» panel as its first content block (available
+  to all authenticated users; see [vector-analysis.md](./vector-analysis.md)),
+  and the Deezer chart content loaded from `GET /music/home`: «Треки» (12 chart
+  tracks), «Артисты» (10), «Альбомы» (10), «Чарты» (10), and «Жанры» (10 Deezer
+  genres, excluding the synthetic `All` genre).
 - Home and Медиатека sections use generous responsive vertical spacing
   (`mt-14`/`mt-16`) so blocks have clear visual separation and breathing room.
 - Every Home section header has a subtle «Смотреть все» pill button with a
@@ -53,8 +55,8 @@ asynchronously through the Kafka processing pipeline.
   playback, while the Deezer preview remains playable as a fallback during
   processing. Already-favorited tracks use their downloaded `publicUrl` when
   played, otherwise the Deezer preview is used.
-- `/music` (Медиатека) contains a stats pill (with rounded-full corners) and
-  search button in one row, followed by:
+- `/music` (Медиатека) contains a right-aligned search button (the processing
+  stats pill moved to the admin «Все треки» settings section), followed by:
   - «Избранное»: up to 12 favorite tracks shown in a two-column grid with a
     «Смотреть все» link to `/music/tracks`.
   - «Артисты»: up to 10 saved favorite artists with a link to
@@ -104,6 +106,32 @@ asynchronously through the Kafka processing pipeline.
 - Search results show available cover or artist images and primary metadata.
 - Users can add/remove artists and tracks from favorites.
 - Favorites are loaded from PostgreSQL when the page opens.
+- Admin settings `/settings` is a nested admin-only section in a full-screen
+  container with left navigation «Фичефлаги» (`/settings/feature-flags`) and
+  «Все треки» (`/settings/tracks`; `/settings` redirects to feature flags). The
+  «Все треки» section manages all shared tracks regardless of library links:
+  - a server-side search input filters by title, artist, album, or Deezer ID
+    (300 ms debounce) and resets infinite-scroll pagination;
+  - the global queue stats block from the Медиатека page (`Всего / Обработано /
+    Осталось`, plus optional queued/downloading/analyzing/failed/stopped
+    breakdown) is loaded with the track list from the database across all
+    shared tracks, not only the currently loaded page. `Обработано` counts
+    tracks whose main `status` is `COMPLETED` and which have no active
+    text/vector analysis; tracks with main `status = COMPLETED` but a
+    `QUEUED`/`RUNNING` text or vector analysis are counted in `Осталось`
+    instead. In the local seeded database this shows `132 / 132 / 0` while 130
+    tracks have a completed vector embedding, 1 has failed vector analysis, and
+    1 has not started it (terminal failed/stopped/not-started analyses do not
+    affect the main completed/remaining split);
+  - tracks load 20 per page with infinite scroll and show the same two-column
+    track rows with cover, title, artist/album, full status icons, play/pause,
+    analysis start/retry, download retry, and action menu with permanent
+    «Удалить из базы» (no per-user «Удалить» item);
+  - clicking pending/failed/stopped analysis icons starts the analysis for the
+    shared track through admin endpoints, even if the admin has not linked the
+    track to their own library;
+  - tracks are not linked to a detail page from this section (`linkTitles=false`)
+    and errors are shown inline with retry.
 - Media library track rows show cover, title, artist/album, compact inline
   status icons (download, genre analysis, text analysis, vector representation,
   done), and a compact
@@ -199,10 +227,10 @@ asynchronously through the Kafka processing pipeline.
   still be previewed in the global player. The right column shows
   the information panel followed by the processing card: the information panel
   lists available track metadata (duration, artist, album, Deezer rank,
-  added/downloaded dates, genre and text analysis completion date with their
-  durations combined on one row each, and Deezer ID), and the processing card
-  below it shows the processing trace with per-track controls. Rows without
-  data are hidden.
+  added/downloaded dates, genre, text, and vector analysis completion dates
+  and durations shown on separate lines within one row each, and Deezer ID),
+  and the processing card below it shows the processing trace with per-track
+  controls. Rows without data are hidden.
 - While the track detail page is loading, the hero block shows a neutral
   shadcn-vue `Skeleton` placeholder matching the hero layout (cover, metadata,
   title, genre badges, artist, action buttons), the left column shows a
@@ -235,10 +263,10 @@ asynchronously through the Kafka processing pipeline.
   progress bars are not shown for analysis stages; progress appears in the
   stage title.
 - Automatic starting of genre, text, and vector analyses is controlled by
-  feature flags on the `/settings` page (see
+  feature flags on the `/settings/feature-flags` page (see
   [feature-flags.md](./feature-flags.md)). Disabling automatic start does not
-  prevent starting that analysis manually for a specific track. The admin-only
-  `/settings` page also renders the vector map chart (see
+  prevent starting that analysis manually for a specific track. The vector map
+  chart lives on Home and is available to all users (see
   [vector-analysis.md](./vector-analysis.md)).
 - Removing a track from the current user's favorites
   (`DELETE /music/favorites/tracks/:deezerId`) removes only that user's
@@ -282,8 +310,9 @@ asynchronously through the Kafka processing pipeline.
   - Deezer track favorite/status actions in
     `use-deezer-track-actions.ts` subscribe to `/updates` WebSocket updates so
     added tracks keep realtime statuses and playback URLs across Deezer lists
-- Home page: `front/src/pages/home/ui/Home.vue`, `HomeLayout.vue` with
-  `front/src/pages/home/model/use-home.ts`.
+- Home page: `front/src/pages/home/ui/Home.vue`, `HomeLayout.vue`,
+  `VectorRepresentationPanel.vue`, `VectorMapChart.vue` with
+  `front/src/pages/home/model/use-home.ts` and `use-vector-map.ts`.
 - Presentational entity components:
   - track: `front/src/entities/track/ui/TrackList.vue`,
     `ChartTrackList.vue`, `TrackRow.vue` (shared track row used by both lists),
@@ -317,16 +346,17 @@ asynchronously through the Kafka processing pipeline.
     `/music/artists`, `/music/artists/:id`, `/music/albums`,
     `/music/albums/:albumId`, `/music/playlists`,
     `/music/playlists/:deezerId`
-- Settings page, feature flag helpers, and vector map panel:
-  `front/src/pages/settings/ui/Settings.vue`,
+- Settings nested layout, feature flag helpers, and all-tracks management:
+  `front/src/pages/settings/ui/SettingsLayout.vue`,
+  `front/src/pages/settings/ui/SettingsFeatureFlagsPage.vue`,
+  `front/src/pages/settings/ui/SettingsAllTracksPage.vue`,
   `front/src/pages/settings/ui/FeatureFlagsPanel.vue`,
   `front/src/pages/settings/ui/FeatureFlagRow.vue`,
-  `front/src/pages/settings/ui/VectorRepresentationPanel.vue`,
-  `front/src/pages/settings/ui/VectorMapChart.vue`,
   `front/src/pages/settings/model/use-feature-flags.ts`,
-  `front/src/pages/settings/model/use-vector-map.ts`,
+  `front/src/pages/settings/model/use-admin-tracks.ts`,
   `front/src/pages/settings/api/feature-flags.ts`
-- Header link: `front/src/widgets/header/ui/Header.vue`
+- Header link and profile page: `front/src/widgets/header/ui/Header.vue`,
+  `front/src/pages/profile/ui/ProfilePage.vue`
 - API base: `VITE_API_URL`, with `http://localhost:3000` as fallback.
 
 ## Backend implementation
@@ -360,14 +390,26 @@ asynchronously through the Kafka processing pipeline.
 - Admin permanent track deletion: `DELETE /music/tracks/:deezerId` removes the
   shared `Track` row and deletes its `s3Key` and `textAnalysisS3Key` objects
   from S3
+- Admin all-tracks API (all `@Roles('ADMIN')`):
+  - `GET /music/admin/tracks?index=&limit=&q=` returns
+    `{ items, index, limit, hasMore, queue }` over all shared `Track` rows,
+    default limit 20, optional case-insensitive substring search over title,
+    artist, album, and Deezer ID; `queue` is the global processing stats block;
+  - `POST /music/admin/tracks/:deezerId/retry` retries processing for any
+    shared track;
+  - `POST /music/admin/tracks/:deezerId/analysis/:kind/start|stop|reset` with
+    `kind` in `genre | text | vector` controls any shared track regardless of
+    user library links and returns the updated public track; unknown kind or
+    action returns 400 and an unknown track returns 404.
 - Retry track processing: `POST /music/favorites/tracks/:deezerId/retry`
 - Per-track analysis controls:
   `POST /music/favorites/tracks/:deezerId/analysis/genre/start|stop|reset`,
   `POST /music/favorites/tracks/:deezerId/analysis/text/start|stop|reset`,
   `POST /music/favorites/tracks/:deezerId/analysis/vector/start|stop|reset`
-- Admin vector map: `GET /music/vector-map` (all tracks with completed vector
-  analysis, PCA 2D coordinates, nearest neighbors by cosine similarity, and
-  explained variance ratios; see [vector-analysis.md](./vector-analysis.md))
+- Vector map: `GET /music/vector-map` (authenticated, any role; all tracks with
+  completed vector analysis, PCA 2D coordinates, nearest neighbors by cosine
+  similarity, and explained variance ratios; see
+  [vector-analysis.md](./vector-analysis.md))
 - Feature flags: `GET /feature-flags`, `POST /feature-flags`,
   `PATCH /feature-flags/:key`, `DELETE /feature-flags/:key`
 - Prisma models: `User`, `RefreshToken`, `UserTrack`, `Track` (mapped to the
@@ -388,7 +430,9 @@ Deezer. Favorites return `{ artists, tracks, playlists, queue }` from
 PostgreSQL and scoped to the authenticated user's track list; favorite artists
 and playlists remain shared. Favorite records are keyed by unique Deezer IDs;
 add operations upsert metadata rather than creating duplicates and link the
-track to the current user without duplicate processing.
+track to the current user without duplicate processing. Admin all-tracks
+returns `{ items, index, limit, hasMore, queue }` from all shared tracks with
+the same public track shape and global queue stats.
 
 Album detail responses return `{ album, tracks }`; playlist detail responses
 return `{ playlist, tracks }`; genre detail responses return
@@ -424,7 +468,10 @@ Each public track includes `title`, `titleShort`, `link`, `preview`,
 `vectorAnalysisRunId`, `vectorAnalysisProcessingTimeMs`, and
 `vectorAnalyzedAt`. The raw `vectorEmbedding` is never included in public track
 responses. `queue` contains counts for `total`, `queued`,
-`downloading`, `downloaded`, `analyzing`, `completed`, `failed`, and `stopped`.
+`downloading`, `downloaded`, `analyzing`, `completed`, `failed`, `stopped`,
+and `remaining`. `remaining` sums queued/downloading/downloaded/analyzing tracks
+plus main-completed tracks that still have a queued or running text or vector
+analysis; `completed` excludes those active-analysis tracks.
 `DELETE /music/favorites/tracks/:deezerId` unlinks the current user's track
 without deleting shared data; `DELETE /music/tracks/:deezerId` is admin-only
 and permanently deletes the shared track and its stored audio/text result.
@@ -440,8 +487,9 @@ WebSocket events are documented in
 
 - Run frontend `npm run build` and `npm run lint:fsd`.
 - Run backend `npm run build` and `npm test`.
-- Open `/` and verify «Треки» shows up to 12 tracks and «Артисты», «Альбомы»,
-  «Чарты», «Жанры» show up to 10 cards each, each with a «Смотреть все» link.
+- Open `/` and verify the vector map panel is the first block for both roles,
+  then «Треки» shows up to 12 tracks and «Артисты», «Альбомы», «Чарты», «Жанры»
+  show up to 10 cards each, each with a «Смотреть все» link.
 - Open each «Смотреть все» link and verify the nested list route loads more
   items while scrolling and shows retry on errors.
 - Click an artist, album, chart, or genre on Home and verify the detail page
@@ -456,9 +504,15 @@ WebSocket events are documented in
 - Search for an artist and track on `/` and verify Deezer result sections.
 - Use the search button on `/music` and verify only media-library favorites
   appear.
-- Verify the stats pill and search button share the top row of Медиатека,
+- Verify the stats pill is no longer on Медиатека (search button remains),
   «Избранное» shows up to 12 tracks in two columns with «Смотреть все», and the
   artists/albums/playlists blocks show PostgreSQL data with their links.
+- Open `/settings/tracks` as admin and verify the nested sidebar navigation,
+  the global stats block (`Всего / Обработано / Осталось`), debounced search by
+  title/artist/album/Deezer ID, infinite scroll of 20-track pages, analysis
+  start/retry icons, permanent delete with confirmation and list reload, and
+  the absence of the per-user «Удалить» action. Verify regular users cannot
+  open `/settings/tracks` and get 403 from `/music/admin/tracks`.
 - Open `/music/tracks`, `/music/artists`, `/music/albums`, and
   `/music/playlists` and verify paginated loading while scrolling.
 - Add and remove favorites, reopen the page, and verify PostgreSQL-backed local
@@ -470,9 +524,8 @@ WebSocket events are documented in
 - Open a track from the media library and verify the cover hero (without a
   processing status badge), cover-derived palette, play/pause button, lyrics,
   album tracks card, available metadata, and processing trace appear on
-  `/music/tracks/:deezerId`; genre and text analysis rows show the completion
-  date and duration together (vector status appears in the processing trace),
-  and the processing card sits below the
+  `/music/tracks/:deezerId`; genre, text, and vector analysis rows show the
+  completion date and duration on separate lines, and the processing card sits below the
   information panel in the right column. Verify «Другие треки из альбома» lists
   all Deezer album tracks (including the open track) in one column without a
   card frame, even when they are not in the library; while loading, verify the

@@ -4,6 +4,7 @@ import { ArtistGrid } from '@/entities/artist'
 import { ChartTrackList } from '@/entities/track'
 import { MediaGrid } from '@/shared/ui/media-grid'
 import { useHome } from '../model/use-home'
+import VectorRepresentationPanel from './VectorRepresentationPanel.vue'
 
 const {
     tracks,
@@ -40,6 +41,8 @@ const {
                 </div>
                 <MusicSearch scope="deezer" />
             </div>
+
+            <VectorRepresentationPanel />
 
             <p
                 v-if="error"

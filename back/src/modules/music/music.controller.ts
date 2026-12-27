@@ -55,6 +55,32 @@ export class MusicController {
     return this.musicService.getLibraryTracks(userId, index, limit);
   }
 
+  @Roles('ADMIN')
+  @Get('admin/tracks')
+  adminTracks(
+    @Query('index') index?: string,
+    @Query('limit') limit?: string,
+    @Query('q') query?: string,
+  ) {
+    return this.musicService.getAdminTracks(index, limit, query);
+  }
+
+  @Roles('ADMIN')
+  @Post('admin/tracks/:deezerId/retry')
+  adminRetryTrack(@Param('deezerId') deezerId: string) {
+    return this.musicService.retrySharedTrack(deezerId);
+  }
+
+  @Roles('ADMIN')
+  @Post('admin/tracks/:deezerId/analysis/:kind/:action')
+  adminTrackAnalysis(
+    @Param('deezerId') deezerId: string,
+    @Param('kind') kind: string,
+    @Param('action') action: string,
+  ) {
+    return this.musicService.setSharedTrackAnalysis(deezerId, kind, action);
+  }
+
   @Get('library/artists')
   libraryArtists(@Query('index') index?: string, @Query('limit') limit?: string) {
     return this.musicService.getLibraryArtists(index, limit);
@@ -211,7 +237,6 @@ export class MusicController {
     return this.musicService.removeTrack(userId, deezerId);
   }
 
-  @Roles('ADMIN')
   @Get('vector-map')
   vectorMap() {
     return this.musicService.getVectorMap();

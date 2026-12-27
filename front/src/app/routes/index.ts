@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/features/auth'
+import { rememberRouteScroll, routeScrollBehavior } from '@/shared/lib/route-scroll'
 
 declare module 'vue-router' {
     interface RouteMeta {
@@ -25,11 +26,17 @@ const MediaPlaylistsPage = () => import('@/pages/music').then((module) => module
 const MediaPlaylistPage = () => import('@/pages/music').then((module) => module.MediaPlaylistPage)
 const MediaGenresPage = () => import('@/pages/music').then((module) => module.MediaGenresPage)
 const MediaGenrePage = () => import('@/pages/music').then((module) => module.MediaGenrePage)
-const Settings = () => import('@/pages/settings').then((module) => module.Settings)
+const SettingsLayout = () => import('@/pages/settings').then((module) => module.SettingsLayout)
+const SettingsFeatureFlagsPage = () =>
+    import('@/pages/settings').then((module) => module.SettingsFeatureFlagsPage)
+const SettingsAllTracksPage = () =>
+    import('@/pages/settings').then((module) => module.SettingsAllTracksPage)
+const ProfilePage = () => import('@/pages/profile').then((module) => module.ProfilePage)
 const LoginPage = () => import('@/pages/login').then((module) => module.LoginPage)
 
 export const router = createRouter({
     history: createWebHistory(),
+    scrollBehavior: routeScrollBehavior,
     routes: [
         {
             path: '/',
@@ -177,11 +184,34 @@ export const router = createRouter({
             meta: { public: true, hideHeader: true },
         },
         {
+            path: '/profile',
+            component: ProfilePage,
+            meta: { backTo: '/' },
+        },
+        {
             path: '/settings',
-            component: Settings,
+            component: SettingsLayout,
             meta: { roles: ['ADMIN'] },
+            children: [
+                {
+                    path: '',
+                    redirect: '/settings/feature-flags',
+                },
+                {
+                    path: 'feature-flags',
+                    component: SettingsFeatureFlagsPage,
+                },
+                {
+                    path: 'tracks',
+                    component: SettingsAllTracksPage,
+                },
+            ],
         },
     ],
+})
+
+router.beforeEach((_to, from) => {
+    if (from.matched.length > 0) rememberRouteScroll(from.path)
 })
 
 router.beforeEach(async (to) => {

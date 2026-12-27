@@ -10,6 +10,7 @@ const rows = [
     { label: 'w-16', value: 'w-28' },
     { label: 'w-24', value: 'w-32' },
     { label: 'w-24', value: 'w-28' },
+    { label: 'w-28', value: 'w-32' },
 ]
 </script>
 

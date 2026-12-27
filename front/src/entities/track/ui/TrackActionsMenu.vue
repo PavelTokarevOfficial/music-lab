@@ -13,11 +13,13 @@ withDefaults(
         trackTitle: string
         disabled?: boolean
         isAdmin?: boolean
+        showRemove?: boolean
         triggerClass?: string
     }>(),
     {
         disabled: false,
         isAdmin: false,
+        showRemove: true,
         triggerClass: '',
     }
 )
@@ -49,6 +51,7 @@ const emit = defineEmits<{
             class="w-52 border-white/10 bg-zinc-900 text-zinc-100"
         >
             <DropdownMenuItem
+                v-if="showRemove"
                 variant="destructive"
                 @select="emit('remove')"
             >

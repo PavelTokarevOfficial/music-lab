@@ -135,6 +135,17 @@ Each per-track endpoint returns the updated public track row. Invalid states
 is downloaded) return HTTP 400; an unknown track or a track not in the user's
 library returns HTTP 404.
 
+Admin global controls (authenticated `ADMIN`, keyed by Deezer track ID,
+regardless of user library links, used by `/settings/tracks`):
+
+- `POST /music/admin/tracks/:deezerId/analysis/genre/start|stop|reset`
+- `POST /music/admin/tracks/:deezerId/analysis/text/start|stop|reset`
+- `POST /music/admin/tracks/:deezerId/analysis/vector/start|stop|reset`
+- `POST /music/admin/tracks/:deezerId/retry`
+
+Unknown analysis kind or action returns HTTP 400; an unknown track returns HTTP
+404; non-admin users get HTTP 403.
+
 Internal worker contract (requires `x-internal-token` when
 `INTERNAL_SERVICE_TOKEN` is configured):
 
@@ -151,7 +162,7 @@ not pause active jobs.
 ## Frontend implementation
 
 - API helpers: `front/src/shared/api/music.ts` (`setTrackAnalysis`, `retryTrack`,
-  `deleteTrackCompletely`)
+  `setAdminTrackAnalysis`, `retryAdminTrack`, `deleteTrackCompletely`)
 - Stage model and per-track actions: `front/src/pages/music/model/use-track-status.ts`,
   `front/src/pages/music/model/use-track-analysis-actions.ts`,
   `front/src/entities/track/model/track-stages.ts`
@@ -163,12 +174,17 @@ not pause active jobs.
   page models `use-media-library.ts`, `use-library-catalog.ts`,
   `use-deezer-track-actions.ts`, `use-home.ts`, `use-genre-detail.ts`,
   `use-artist-detail.ts`, `use-album-detail.ts`, `use-playlist-detail.ts`
-- Automatic-start settings and vector map: `front/src/pages/settings/ui/Settings.vue`,
+- Admin settings layout, feature flags, and all-tracks management:
+  `front/src/pages/settings/ui/SettingsLayout.vue`,
+  `front/src/pages/settings/ui/SettingsFeatureFlagsPage.vue`,
   `front/src/pages/settings/ui/FeatureFlagsPanel.vue`,
-  `front/src/pages/settings/api/feature-flags.ts`,
-  `front/src/pages/settings/ui/VectorRepresentationPanel.vue`,
-  `front/src/pages/settings/ui/VectorMapChart.vue`,
-  `front/src/pages/settings/model/use-vector-map.ts`
+  `front/src/pages/settings/ui/SettingsAllTracksPage.vue`,
+  `front/src/pages/settings/model/use-admin-tracks.ts`,
+  `front/src/pages/settings/api/feature-flags.ts`
+- Home vector map panel:
+  `front/src/pages/home/ui/VectorRepresentationPanel.vue`,
+  `front/src/pages/home/ui/VectorMapChart.vue`,
+  `front/src/pages/home/model/use-vector-map.ts`
 - Realtime composable and types: `front/src/shared/api/music-realtime.ts`,
   `front/src/shared/api/music.ts`
 
@@ -176,7 +192,8 @@ not pause active jobs.
 
 - Per-track control logic, run IDs, state checks, and worker HTTP calls:
   `back/src/modules/music/track-processing.service.ts`
-- Public routes: `back/src/modules/music/music.controller.ts`,
+- Public and admin-global control routes:
+  `back/src/modules/music/music.controller.ts`,
   `back/src/modules/music/music.service.ts`
 - Internal analysis state route:
   `back/src/modules/music/internal-analysis.controller.ts`
@@ -233,6 +250,10 @@ Manual:
 8. Turn off `auto_start_vector_analysis`, let genre analysis complete, and
    verify vector analysis stays `STOPPED`/`Не запущен`; press the vector icon in
    a track row (or start in the detail trace) and verify it runs.
+9. Open `/settings/tracks` as admin, click a pending/failed/stopped analysis
+   icon on a track not linked to the admin's library, and verify the admin
+   endpoint starts that analysis and updates the row; verify non-admin users
+   get `403` from `/music/admin/tracks/:deezerId/analysis/...`.
 
 ## Known limitations
 
@@ -245,6 +266,7 @@ Manual:
   analysis completes); changing a flag does not retroactively enqueue existing
   stopped tracks.
 - Downloading continues while analyses are stopped.
-- Track controls are authenticated and scoped to the current user's shared
-  track rows; the vector map endpoint is admin-only and global across all
-  tracks.
+- Regular track controls are authenticated and scoped to the current user's
+  shared track rows; admin global control routes bypass library links and
+  operate directly on shared tracks. The vector map endpoint is available to
+  all authenticated users and is global across all tracks.

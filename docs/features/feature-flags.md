@@ -14,21 +14,30 @@ start genre, text, and vector analyses automatically:
 Turning an automatic start setting off does not remove the ability to run that
 analysis manually for a specific track.
 
-The settings page is fully manageable: users can create, edit, and delete any
-flag, including its name, description, key, type, and value. Below the flags
-table, the page also shows the admin-only
-[vector representation map and chart](./vector-analysis.md).
+The flags page is fully manageable: admins can create, edit, and delete any
+flag, including its name, description, key, type, and value.
+
+Settings is an admin-only nested section rendered in a full-height container
+with a left navigation sidebar. It has two sections: «Фичефлаги»
+(`/settings/feature-flags`) and «Все треки» (`/settings/tracks`), with
+`/settings` redirecting to `/settings/feature-flags`. The all-tracks section
+lists, searches, plays, analyzes, and permanently deletes shared tracks and
+shows the global processing queue stats; see [music.md](./music.md). The vector
+representation map now lives on Home for all users; see
+[vector-analysis.md](./vector-analysis.md).
 
 ## Current behavior
 
 - The header shows the «Настройки» link only for `ADMIN` users; it navigates to
-  `/settings`. Non-admin users are redirected away from `/settings`, and all
-  `/feature-flags` API routes require an authenticated `ADMIN` token.
-- The settings page renders flags with the shadcn-vue Table primitives and
+  `/settings`. Non-admin users are redirected away from `/settings` and its
+  child routes, and all `/feature-flags` and `/music/admin/*` API routes require
+  an authenticated `ADMIN` token.
+- The settings layout renders a full-screen container with a left sidebar
+  containing «Фичефлаги» and «Все треки» links and a separately scrolling right
+  content pane.
+- The «Фичефлаги» page renders flags with the shadcn-vue Table primitives and
   TanStack Table (`@tanstack/vue-table`). It supports search, column sorting,
-  inline row editing, row deletion, and adding a new row. Below the table the
-  «Векторное представление треков» panel loads the vector map chart (see
-  [vector-analysis.md](./vector-analysis.md)).
+  inline row editing, row deletion, and adding a new row.
 - Each editable row exposes columns for name, description, key, type, and value.
   Changing the type changes the value editor:
   - `string` — text input;
@@ -94,12 +103,14 @@ Feature flag shape:
 
 - API helpers: `front/src/pages/settings/api/feature-flags.ts`
 - Settings state and CRUD logic: `front/src/pages/settings/model/use-feature-flags.ts`
-- Settings page layout: `front/src/pages/settings/ui/Settings.vue`
-- Feature flags table panel: `front/src/pages/settings/ui/FeatureFlagsPanel.vue`
-- Vector representation panel and chart:
-  `front/src/pages/settings/ui/VectorRepresentationPanel.vue`,
-  `front/src/pages/settings/ui/VectorMapChart.vue`,
-  `front/src/pages/settings/model/use-vector-map.ts`
+- Settings nested layout with left navigation:
+  `front/src/pages/settings/ui/SettingsLayout.vue`
+- Feature flags page and table panel:
+  `front/src/pages/settings/ui/SettingsFeatureFlagsPage.vue`,
+  `front/src/pages/settings/ui/FeatureFlagsPanel.vue`
+- All tracks page and state:
+  `front/src/pages/settings/ui/SettingsAllTracksPage.vue`,
+  `front/src/pages/settings/model/use-admin-tracks.ts`
 - Editable row component: `front/src/pages/settings/ui/FeatureFlagRow.vue`
 - Table primitives added via shadcn-vue CLI: `front/src/shared/ui/table/`
   (`@tanstack/vue-table` dependency in `front/package.json`)
@@ -133,25 +144,31 @@ npm run build
 
 Manual:
 
-1. Open `/settings` using the header gear icon and verify all three analyses
+1. Open `/settings` using the header «Настройки» link and verify it redirects
+   to `/settings/feature-flags`, the full-screen container shows the left
+   navigation with «Фичефлаги» and «Все треки», and all three analyses
    (genre, text, vector) appear in the table with name, description, key, type
-   `Чекбокс`, and a checked value, and the vector map chart panel appears below.
-2. Edit a row's name, description, key, and type; save and reload the page to
+   `Чекбокс`, and a checked value.
+2. Switch to «Все треки» and verify the global queue stats block, search,
+   track status icons, analysis actions, and permanent delete are available;
+   return to «Фичефлаги» and confirm the left navigation active state follows
+   the section.
+3. Edit a row's name, description, key, and type; save and reload the page to
    verify persistence, including renaming the key.
-3. Press «Добавить поле», choose each type, verify the value control changes
+4. Press «Добавить поле», choose each type, verify the value control changes
    (text, number, checkbox), save, and verify the new row appears after reload.
-4. Delete a field and verify it stays deleted after reloading and restarting
+5. Delete a field and verify it stays deleted after reloading and restarting
    the backend.
-5. Change `auto_start_genre_analysis` to off and reopen the page; verify the
+6. Change `auto_start_genre_analysis` to off and reopen the page; verify the
    checkbox is unchecked.
-6. Add a new favorite track while auto genre analysis is off and auto text
+7. Add a new favorite track while auto genre analysis is off and auto text
    analysis is on; verify the track starts with genre analysis stopped and text
    analysis running automatically.
-7. Press the per-track start button for genre analysis and verify it runs even
+8. Press the per-track start button for genre analysis and verify it runs even
    though automatic start is disabled.
-8. Turn off `auto_start_vector_analysis`, add a track, wait for genre analysis,
+9. Turn off `auto_start_vector_analysis`, add a track, wait for genre analysis,
    and verify vector representation stays stopped until started manually; verify
-   the vector map chart below the flags updates after vector analysis completes.
+   the vector map on Home updates after vector analysis completes.
 
 ## Known limitations
 

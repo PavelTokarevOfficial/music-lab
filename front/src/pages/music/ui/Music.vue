@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { MusicSearch } from '@/features/music-search'
 import { ArtistGrid } from '@/entities/artist'
-import { TrackList, TrackQueueStats } from '@/entities/track'
+import { TrackList } from '@/entities/track'
 import { MediaGrid } from '@/shared/ui/media-grid'
 import { useMediaLibrary } from '../model/use-media-library'
 
@@ -10,7 +10,6 @@ const {
     tracks,
     loading,
     error,
-    stats,
     currentTrackId,
     isPlaying,
     albumItems,
@@ -33,8 +32,7 @@ const {
     <main class="min-h-screen bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100">
         <div class="mx-auto max-w-6xl">
             <section>
-                <div class="mb-10 flex flex-wrap items-center justify-between gap-3 sm:mb-12">
-                    <TrackQueueStats :stats="stats" />
+                <div class="mb-10 flex flex-wrap items-center justify-end gap-3 sm:mb-12">
                     <MusicSearch
                         scope="library"
                         @favorites-changed="onFavoritesChanged"

@@ -219,6 +219,11 @@ export interface QueueStats {
     completed: number
     failed: number
     stopped?: number
+    remaining: number
+}
+
+export interface AdminTracksResponse extends PagedResult<FavoriteTrackProgress> {
+    queue: QueueStats
 }
 
 export interface FavoritesResponse {
@@ -315,6 +320,21 @@ export function fetchLibraryTracks(params: {
     return requestPaged('/music/library/tracks', params)
 }
 
+export function fetchAdminTracks(params: {
+    index?: number
+    limit?: number
+    q?: string
+}): Promise<AdminTracksResponse> {
+    const search = new URLSearchParams()
+    if (params.index !== undefined) search.set('index', String(params.index))
+    if (params.limit !== undefined) search.set('limit', String(params.limit))
+    if (params.q) search.set('q', params.q)
+    const query = search.toString()
+    return request<AdminTracksResponse>(
+        `/music/admin/tracks${query ? `?${query}` : ''}`
+    )
+}
+
 export function fetchLibraryArtists(params: {
     index?: number
     limit?: number
@@ -408,6 +428,24 @@ export async function retryTrack(deezerId: string): Promise<void> {
     await request<unknown>(`/music/favorites/tracks/${encodeURIComponent(deezerId)}/retry`, {
         method: 'POST',
     })
+}
+
+export function setAdminTrackAnalysis(
+    deezerId: string,
+    kind: AnalysisKind,
+    action: AnalysisAction
+): Promise<FavoriteTrackProgress> {
+    return request<FavoriteTrackProgress>(
+        `/music/admin/tracks/${encodeURIComponent(deezerId)}/analysis/${kind}/${action}`,
+        { method: 'POST' }
+    )
+}
+
+export function retryAdminTrack(deezerId: string): Promise<FavoriteTrackProgress> {
+    return request<FavoriteTrackProgress>(
+        `/music/admin/tracks/${encodeURIComponent(deezerId)}/retry`,
+        { method: 'POST' }
+    )
 }
 
 export async function deleteTrackCompletely(deezerId: string): Promise<unknown> {

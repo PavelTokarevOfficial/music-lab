@@ -15,6 +15,8 @@ const props = withDefaults(
         showStatus?: boolean
         showRemove?: boolean
         isAdmin?: boolean
+        showLibraryRemove?: boolean
+        linkTitles?: boolean
         showArtist?: boolean
         showAlbum?: boolean
         columns?: 1 | 2
@@ -31,6 +33,8 @@ const props = withDefaults(
         showStatus: false,
         showRemove: false,
         isAdmin: false,
+        showLibraryRemove: true,
+        linkTitles: true,
         showArtist: true,
         showAlbum: true,
         columns: 1,
@@ -138,7 +142,7 @@ function playAriaLabel(track: FavoriteTrackProgress): string {
                     :play-disabled="!track.publicUrl && !isCurrentTrack(track)"
                     :play-title="playTitle(track)"
                     :play-aria-label="playAriaLabel(track)"
-                    :title-to="`/music/tracks/${track.deezerId}`"
+                    :title-to="linkTitles ? `/music/tracks/${track.deezerId}` : ''"
                     @play="emit('play', track)"
                     @pause="emit('pause')"
                 >
@@ -158,6 +162,7 @@ function playAriaLabel(track: FavoriteTrackProgress): string {
                             v-if="showRemove"
                             :track-title="track.title"
                             :is-admin="isAdmin"
+                            :show-remove="showLibraryRemove"
                             @remove="emit('remove', track)"
                             @delete-permanently="emit('deletePermanently', track)"
                         />

@@ -36,6 +36,7 @@ export interface DeezerGenre {
 
 const HOME_TRACK_LIMIT = 12;
 const HOME_SECTION_LIMIT = 10;
+const ADMIN_TRACK_LIMIT = 20;
 const HOME_SECTION_KEYS: Record<string, 'tracks' | 'albums' | 'artists' | 'playlists'> = {
   tracks: 'tracks',
   albums: 'albums',
@@ -214,6 +215,19 @@ export class MusicService {
   async getLibraryTracks(userId: string, index?: string, limit?: string) {
     const pagination = this.parsePagination(index, limit, HOME_TRACK_LIMIT);
     return this.library.listTracks(userId, pagination.index, pagination.limit);
+  }
+
+  async getAdminTracks(index?: string, limit?: string, query?: string) {
+    const pagination = this.parsePagination(index, limit, ADMIN_TRACK_LIMIT);
+    const [result, queue] = await Promise.all([
+      this.library.listAllTracks(
+        pagination.index,
+        pagination.limit,
+        query,
+      ),
+      this.library.getQueueStats(),
+    ]);
+    return { ...result, queue };
   }
 
   async getLibraryArtists(index?: string, limit?: string) {
@@ -572,6 +586,40 @@ export class MusicService {
     return this.library.toPublicTrack(await this.processing.resetTrackVector(track));
   }
 
+  async retrySharedTrack(deezerId: string) {
+    const track = await this.requireSharedTrack(deezerId);
+    return this.library.toPublicTrack(await this.processing.retry(track));
+  }
+
+  async setSharedTrackAnalysis(
+    deezerId: string,
+    kind: string,
+    action: string,
+  ) {
+    if (kind !== 'genre' && kind !== 'text' && kind !== 'vector') {
+      throw new BadRequestException('Unknown analysis kind');
+    }
+    if (action !== 'start' && action !== 'stop' && action !== 'reset') {
+      throw new BadRequestException('Unknown analysis action');
+    }
+    const track = await this.requireSharedTrack(deezerId);
+    let updated: Awaited<ReturnType<TrackProcessingService['retry']>>;
+    if (kind === 'genre') {
+      if (action === 'start') updated = await this.processing.startTrackGenre(track);
+      else if (action === 'stop') updated = await this.processing.stopTrackGenre(track);
+      else updated = await this.processing.resetTrackGenre(track);
+    } else if (kind === 'text') {
+      if (action === 'start') updated = await this.processing.startTrackText(track);
+      else if (action === 'stop') updated = await this.processing.stopTrackText(track);
+      else updated = await this.processing.resetTrackText(track);
+    } else {
+      if (action === 'start') updated = await this.processing.startTrackVector(track);
+      else if (action === 'stop') updated = await this.processing.stopTrackVector(track);
+      else updated = await this.processing.resetTrackVector(track);
+    }
+    return this.library.toPublicTrack(updated);
+  }
+
   async getVectorMap() {
     const tracks = await this.prisma.track.findMany({
       where: { vectorAnalysisStatus: 'COMPLETED' },
@@ -636,6 +684,12 @@ export class MusicService {
     const track = await this.prisma.track.findFirst({
       where: { deezerId, users: { some: { userId } } },
     });
+    if (!track) throw new NotFoundException('Track not found');
+    return track;
+  }
+
+  private async requireSharedTrack(deezerId: string) {
+    const track = await this.prisma.track.findUnique({ where: { deezerId } });
     if (!track) throw new NotFoundException('Track not found');
     return track;
   }

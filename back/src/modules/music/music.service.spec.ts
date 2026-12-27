@@ -1,4 +1,4 @@
-import { BadGatewayException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MusicService } from './music.service.js';
 
@@ -356,5 +356,87 @@ describe('MusicService.removeTrackCompletely', () => {
     expect(s3.delete).toHaveBeenCalledWith('tracks/42/lyrics.json');
     expect(prisma.track.deleteMany).toHaveBeenCalledWith({ where: { id: 'track-1' } });
     expect(library.broadcast).toHaveBeenCalled();
+  });
+});
+
+describe('MusicService admin tracks', () => {
+  it('returns a paginated shared track list with global queue stats', async () => {
+    const queue = {
+      total: 132,
+      queued: 0,
+      downloading: 0,
+      downloaded: 0,
+      analyzing: 0,
+      completed: 132,
+      failed: 0,
+      stopped: 0,
+      remaining: 0,
+    };
+    const library = {
+      listAllTracks: vi.fn(async () => ({
+        items: [{ deezerId: '42' }],
+        index: 20,
+        limit: 20,
+        hasMore: true,
+      })),
+      getQueueStats: vi.fn(async () => queue),
+    };
+    const service = new MusicService(
+      {} as never,
+      library as never,
+      {} as never,
+      {} as never,
+    );
+
+    const result = await service.getAdminTracks('20', '20', 'artist');
+
+    expect(library.listAllTracks).toHaveBeenCalledWith(20, 20, 'artist');
+    expect(library.getQueueStats).toHaveBeenCalledWith();
+    expect(result).toEqual({
+      items: [{ deezerId: '42' }],
+      index: 20,
+      limit: 20,
+      hasMore: true,
+      queue,
+    });
+  });
+
+  it('runs analysis for any shared track without library ownership', async () => {
+    const track = { id: 'track-1', deezerId: '42' };
+    const prisma = {
+      track: { findUnique: vi.fn(async () => track) },
+    };
+    const processing = {
+      startTrackVector: vi.fn(async () => ({ ...track, vectorAnalysisStatus: 'QUEUED' })),
+    };
+    const library = { toPublicTrack: vi.fn((value: unknown) => value) };
+    const service = new MusicService(
+      prisma as never,
+      library as never,
+      processing as never,
+      {} as never,
+    );
+
+    const result = await service.setSharedTrackAnalysis('42', 'vector', 'start');
+
+    expect(prisma.track.findUnique).toHaveBeenCalledWith({ where: { deezerId: '42' } });
+    expect(processing.startTrackVector).toHaveBeenCalledWith(track);
+    expect(result).toMatchObject({ vectorAnalysisStatus: 'QUEUED' });
+  });
+
+  it('rejects invalid admin analysis kinds and actions', async () => {
+    const service = new MusicService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(service.setSharedTrackAnalysis('42', 'unknown', 'start')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(service.setSharedTrackAnalysis('42', 'genre', 'unknown')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 });

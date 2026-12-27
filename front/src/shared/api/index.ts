@@ -28,6 +28,7 @@ export {
     addFavoritePlaylist,
     addFavoriteTrack,
     deleteTrackCompletely,
+    fetchAdminTracks,
     fetchArtistDetail,
     fetchDeezerAlbum,
     fetchDeezerGenre,
@@ -45,11 +46,14 @@ export {
     removeFavoriteArtist,
     removeFavoritePlaylist,
     removeFavoriteTrack,
+    retryAdminTrack,
     retryTrack,
     searchMusic,
+    setAdminTrackAnalysis,
     setTrackAnalysis,
 } from './music'
 export type {
+    AdminTracksResponse,
     AnalysisAction,
     AnalysisKind,
     ArtistDetailResponse,

@@ -10,7 +10,6 @@ export { default as TrackStatusIcons } from './ui/TrackStatusIcons.vue'
 export { default as TrackStatusSkeleton } from './ui/TrackStatusSkeleton.vue'
 export { resolveActiveLyricIndex } from './model/lyrics'
 export type { LyricsLine } from './model/lyrics'
-export { computeTrackQueueStats } from './model/track-stats'
 export type { TrackQueueStatsData } from './model/track-stats'
 export {
     formatProcessingTime,

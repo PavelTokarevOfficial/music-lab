@@ -105,8 +105,7 @@ const table = useVueTable({
         </p>
 
         <template v-else>
-            <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
-                <h2 class="text-lg font-semibold">Фича-флаги</h2>
+            <div class="mt-6 flex flex-wrap items-center justify-end gap-3">
                 <div class="relative w-full max-w-sm">
                     <Search
                         :size="16"

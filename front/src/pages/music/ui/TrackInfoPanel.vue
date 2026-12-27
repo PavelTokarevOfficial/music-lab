@@ -16,21 +16,19 @@ const props = defineProps<{
 function formatAnalysis(
     completedAt?: string | null,
     durationMs?: number | null,
-): string {
-    return [formatTrackDateTime(completedAt), formatProcessingTime(durationMs)]
-        .filter(Boolean)
-        .join(' · ')
+): string[] {
+    return [formatTrackDateTime(completedAt), formatProcessingTime(durationMs)].filter(Boolean)
 }
 
 const rows = computed(() => {
     const track = props.track
     return [
-        { label: 'Длительность', value: formatTrackDuration(track.duration) },
-        { label: 'Артист', value: track.artistName || '' },
-        { label: 'Альбом', value: track.albumTitle || '' },
-        { label: 'Рейтинг Deezer', value: formatTrackRank(track.rank) },
-        { label: 'Добавлен', value: formatTrackDate(track.createdAt) },
-        { label: 'Скачан', value: formatTrackDateTime(track.downloadedAt) },
+        { label: 'Длительность', value: [formatTrackDuration(track.duration)] },
+        { label: 'Артист', value: [track.artistName || ''] },
+        { label: 'Альбом', value: [track.albumTitle || ''] },
+        { label: 'Рейтинг Deezer', value: [formatTrackRank(track.rank)] },
+        { label: 'Добавлен', value: [formatTrackDate(track.createdAt)] },
+        { label: 'Скачан', value: [formatTrackDateTime(track.downloadedAt)] },
         {
             label: 'Анализ жанра',
             value: formatAnalysis(track.analyzedAt, track.processingTimeMs),
@@ -42,8 +40,15 @@ const rows = computed(() => {
                 track.textAnalysisProcessingTimeMs,
             ),
         },
-        { label: 'Deezer ID', value: track.deezerId },
-    ].filter((row) => row.value)
+        {
+            label: 'Векторный анализ',
+            value: formatAnalysis(
+                track.vectorAnalyzedAt,
+                track.vectorAnalysisProcessingTimeMs,
+            ),
+        },
+        { label: 'Deezer ID', value: [track.deezerId] },
+    ].filter((row) => row.value.some((line) => line.length > 0))
 })
 </script>
 
@@ -62,7 +67,12 @@ const rows = computed(() => {
             >
                 <dt class="shrink-0 font-medium text-zinc-400">{{ row.label }}</dt>
                 <dd class="min-w-0 break-words text-right font-normal text-zinc-400">
-                    {{ row.value }}
+                    <template
+                        v-for="(line, lineIndex) in row.value"
+                        :key="lineIndex"
+                    >
+                        <br v-if="lineIndex > 0" />{{ line }}
+                    </template>
                 </dd>
             </div>
         </dl>

@@ -13,6 +13,7 @@ export interface QueueStats {
   completed: number;
   failed: number;
   stopped: number;
+  remaining: number;
 }
 
 export type PublicFavoriteTrack = Omit<Track, 'vectorEmbedding'> & {
@@ -91,6 +92,36 @@ export class MusicLibraryService {
       index,
       limit,
       hasMore: links.length > limit,
+    };
+  }
+
+  async listAllTracks(
+    index: number,
+    limit: number,
+    query?: string,
+  ): Promise<PagedResult<PublicFavoriteTrack>> {
+    const term = query?.trim();
+    const where: Prisma.TrackWhereInput | undefined = term
+      ? {
+          OR: [
+            { title: { contains: term, mode: 'insensitive' } },
+            { artistName: { contains: term, mode: 'insensitive' } },
+            { albumTitle: { contains: term, mode: 'insensitive' } },
+            { deezerId: { contains: term, mode: 'insensitive' } },
+          ],
+        }
+      : undefined;
+    const tracks = await this.prisma.track.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: index,
+      take: limit + 1,
+    });
+    return {
+      items: tracks.slice(0, limit).map((track) => this.toPublicTrack(track)),
+      index,
+      limit,
+      hasMore: tracks.length > limit,
     };
   }
 
@@ -227,7 +258,7 @@ export class MusicLibraryService {
 
   async getQueueStats(userId?: string): Promise<QueueStats> {
     const groups = await this.prisma.track.groupBy({
-      by: ['status'],
+      by: ['status', 'textAnalysisStatus', 'vectorAnalysisStatus'],
       where: userId
         ? { users: { some: { userId } } }
         : undefined,
@@ -242,34 +273,51 @@ export class MusicLibraryService {
       completed: 0,
       failed: 0,
       stopped: 0,
+      remaining: 0,
     };
+    let activeAdditionalAnalyses = 0;
     for (const group of groups) {
       const count = group._count._all;
       stats.total += count;
       switch (group.status) {
         case 'QUEUED':
-          stats.queued = count;
+          stats.queued += count;
           break;
         case 'DOWNLOADING':
-          stats.downloading = count;
+          stats.downloading += count;
           break;
         case 'DOWNLOADED':
-          stats.downloaded = count;
+          stats.downloaded += count;
           break;
         case 'ANALYZING':
-          stats.analyzing = count;
+          stats.analyzing += count;
           break;
         case 'COMPLETED':
-          stats.completed = count;
+          if (
+            group.textAnalysisStatus === 'QUEUED' ||
+            group.textAnalysisStatus === 'RUNNING' ||
+            group.vectorAnalysisStatus === 'QUEUED' ||
+            group.vectorAnalysisStatus === 'RUNNING'
+          ) {
+            activeAdditionalAnalyses += count;
+          } else {
+            stats.completed += count;
+          }
           break;
         case 'FAILED':
-          stats.failed = count;
+          stats.failed += count;
           break;
         case 'STOPPED':
-          stats.stopped = count;
+          stats.stopped += count;
           break;
       }
     }
+    stats.remaining =
+      stats.queued +
+      stats.downloading +
+      stats.downloaded +
+      stats.analyzing +
+      activeAdditionalAnalyses;
     return stats;
   }
 
