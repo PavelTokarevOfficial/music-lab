@@ -23,8 +23,9 @@ storage via MinIO, plus a reusable Prisma setup.
 - The `music-lab` bucket is created by the backend on startup.
 - The backend applies the Prisma schema with `prisma db push` and runs
   `npm run prisma:seed` before listening to insert default feature flags when
-  the table is empty, create the seeded accounts (`admin@gmail.com` / `admin`,
-  `user@gmail.com` / `user`), and link existing tracks to both accounts.
+  the table is empty and create the seeded accounts (`admin@gmail.com` /
+  `admin`, `user@gmail.com` / `user`). The seed does not assign tracks to
+  accounts.
 - JWT secrets and token TTLs are configured through `JWT_ACCESS_SECRET`,
   `JWT_REFRESH_SECRET`, `JWT_ACCESS_TTL_SECONDS`, and `JWT_REFRESH_TTL_SECONDS`.
 - The frontend source is bind-mounted into the Vite container; edits are applied

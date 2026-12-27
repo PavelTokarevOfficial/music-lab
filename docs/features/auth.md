@@ -38,8 +38,8 @@ managed directly in the database.
 - Music library endpoints and per-user track lists are scoped to the
   authenticated user. Tracks themselves are shared: downloading and analysis
   metadata live once per Deezer track, while each user has their own list of
-  tracks. Existing tracks from before authentication are linked to both seeded
-  accounts.
+  tracks. Seeding does not assign existing tracks to accounts; a track is
+  linked to a user only when that user adds it to their library.
 
 ## API contract
 

@@ -252,9 +252,8 @@ asynchronously through the Kafka processing pipeline.
   stored once per Deezer track, while each user has their own `UserTrack` list.
   Adding a track already present in the shared catalog only links it to the
   current user's library without re-downloading or re-analyzing it.
-- Existing tracks that predated authentication are linked to both seeded
-  accounts (`admin@gmail.com` and `user@gmail.com`) by the migration and seed
-  script.
+- Seeding and deployment do not link existing tracks to any account. Each user
+  links tracks to their own library only by adding them.
 - Home and catalog list pages show loading, error with retry, empty states,
   and a load-more indicator/error retry at the scroll sentinel. Favorite toggle
   errors are shown inline without hiding content.
