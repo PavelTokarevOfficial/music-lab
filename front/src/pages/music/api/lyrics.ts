@@ -5,6 +5,10 @@ interface LyricsDocument {
     text?: string
 }
 
+export function lyricsQueryKey(url: string) {
+    return ['lyrics', url] as const
+}
+
 export async function fetchLyrics(url: string): Promise<LyricsLine[]> {
     const response = await fetch(url)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)

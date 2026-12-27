@@ -1,10 +1,12 @@
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
 import {
-    addFavoritePlaylist,
     fetchDeezerPlaylist,
-    fetchFavorites,
     fetchLibraryPlaylist,
-    removeFavoritePlaylist,
+    musicKeys,
+    queryErrorMessage,
+    useFavoritePlaylistMutation,
+    useFavoritesQuery,
     type DeezerChartPlaylist,
     type DeezerTrack,
     type FavoritePlaylist,
@@ -20,78 +22,79 @@ export interface PlaylistDetailHeader {
 
 export function usePlaylistDetail(source: () => CatalogSource, playlistId: () => string) {
     const actions = useDeezerTrackActions()
-    const header = ref<PlaylistDetailHeader | null>(null)
-    const tracks = ref<DeezerTrack[]>([])
-    const loading = ref(true)
-    const error = ref('')
-    const payload = ref<DeezerChartPlaylist | FavoritePlaylist | null>(null)
-    const favoritePlaylistIds = ref<string[]>([])
+    const favoritesQuery = useFavoritesQuery()
+    const favoritePlaylistMutation = useFavoritePlaylistMutation()
     const playlistPending = ref(false)
     const playlistActionError = ref('')
-    const isPlaylistFavorite = computed(() => favoritePlaylistIds.value.includes(playlistId()))
-    let requestId = 0
+    const enabled = computed(() => Boolean(playlistId()))
+    const homeQuery = useQuery({
+        queryKey: computed(() => musicKeys.deezerPlaylist(playlistId())),
+        queryFn: () => fetchDeezerPlaylist(playlistId()),
+        enabled: computed(() => enabled.value && source() === 'home'),
+    })
+    const libraryQuery = useQuery({
+        queryKey: computed(() => musicKeys.libraryPlaylist(playlistId())),
+        queryFn: () => fetchLibraryPlaylist(playlistId()),
+        enabled: computed(() => enabled.value && source() === 'library'),
+    })
 
-    async function refreshFavoritePlaylists() {
-        const favorites = await fetchFavorites()
-        favoritePlaylistIds.value = (favorites.playlists ?? []).map((playlist) => playlist.deezerId)
-    }
+    const favoritePlaylistIds = computed(
+        () =>
+            new Set(
+                (favoritesQuery.data.value?.playlists ?? []).map((playlist) => playlist.deezerId)
+            )
+    )
+    const isPlaylistFavorite = computed(() => favoritePlaylistIds.value.has(playlistId()))
 
-    async function load() {
-        const current = ++requestId
-        loading.value = true
-        error.value = ''
-        header.value = null
-        payload.value = null
-        tracks.value = []
-        try {
-            if (source() === 'home') {
-                const result = await fetchDeezerPlaylist(playlistId())
-                if (current !== requestId) return
-                const creator = result.playlist.user?.name || result.playlist.creator?.name
-                header.value = {
-                    title: result.playlist.title,
-                    subtitle: [
-                        creator,
-                        result.playlist.nb_tracks
-                            ? `${result.playlist.nb_tracks} треков`
-                            : undefined,
-                    ]
-                        .filter(Boolean)
-                        .join(' · '),
-                    image:
-                        result.playlist.picture_big ||
-                        result.playlist.picture_medium ||
-                        result.playlist.picture ||
-                        null,
-                }
-                payload.value = result.playlist
-                tracks.value = result.tracks ?? []
-            } else {
-                const result = await fetchLibraryPlaylist(playlistId())
-                if (current !== requestId) return
-                header.value = {
-                    title: result.playlist.title,
-                    subtitle: result.playlist.nbTracks
-                        ? `${result.playlist.nbTracks} треков`
-                        : 'Плейлист',
-                    image:
-                        result.playlist.pictureBig ||
-                        result.playlist.pictureMedium ||
-                        result.playlist.picture ||
-                        result.playlist.pictureSmall ||
-                        null,
-                }
-                payload.value = result.playlist
-                tracks.value = result.tracks ?? []
+    const payload = computed<DeezerChartPlaylist | FavoritePlaylist | null>(() => {
+        if (source() === 'home') return homeQuery.data.value?.playlist ?? null
+        return libraryQuery.data.value?.playlist ?? null
+    })
+    const tracks = computed<DeezerTrack[]>(() => {
+        if (source() === 'home') return homeQuery.data.value?.tracks ?? []
+        return libraryQuery.data.value?.tracks ?? []
+    })
+    const header = computed<PlaylistDetailHeader | null>(() => {
+        if (source() === 'home') {
+            const result = homeQuery.data.value
+            if (!result) return null
+            const creator = result.playlist.user?.name || result.playlist.creator?.name
+            return {
+                title: result.playlist.title,
+                subtitle: [
+                    creator,
+                    result.playlist.nb_tracks ? `${result.playlist.nb_tracks} треков` : undefined,
+                ]
+                    .filter(Boolean)
+                    .join(' · '),
+                image:
+                    result.playlist.picture_big ||
+                    result.playlist.picture_medium ||
+                    result.playlist.picture ||
+                    null,
             }
-        } catch (reason) {
-            if (current !== requestId) return
-            error.value =
-                reason instanceof Error ? reason.message : 'Не удалось загрузить плейлист'
-        } finally {
-            if (current === requestId) loading.value = false
         }
-    }
+        const result = libraryQuery.data.value
+        if (!result) return null
+        return {
+            title: result.playlist.title,
+            subtitle: result.playlist.nbTracks ? `${result.playlist.nbTracks} треков` : 'Плейлист',
+            image:
+                result.playlist.pictureBig ||
+                result.playlist.pictureMedium ||
+                result.playlist.picture ||
+                result.playlist.pictureSmall ||
+                null,
+        }
+    })
+    const loading = computed(() => {
+        if (!enabled.value) return false
+        return source() === 'home' ? homeQuery.isPending.value : libraryQuery.isPending.value
+    })
+    const error = computed(() => {
+        const reason = source() === 'home' ? homeQuery.error.value : libraryQuery.error.value
+        return reason ? queryErrorMessage(reason, 'Не удалось загрузить плейлист') : ''
+    })
 
     function playTrack(track: DeezerTrack) {
         actions.playTrack(track, tracks.value)
@@ -105,28 +108,22 @@ export function usePlaylistDetail(source: () => CatalogSource, playlistId: () =>
         playlistActionError.value = ''
         try {
             if (wasFavorite) {
-                await removeFavoritePlaylist(id)
+                await favoritePlaylistMutation.mutateAsync({
+                    action: 'remove',
+                    deezerId: id,
+                })
             } else {
-                await addFavoritePlaylist(payload.value)
+                await favoritePlaylistMutation.mutateAsync({
+                    action: 'add',
+                    playlist: payload.value,
+                })
             }
-            await refreshFavoritePlaylists()
         } catch (reason) {
-            playlistActionError.value =
-                reason instanceof Error ? reason.message : 'Не удалось изменить избранное'
+            playlistActionError.value = queryErrorMessage(reason, 'Не удалось изменить избранное')
         } finally {
             playlistPending.value = false
         }
     }
-
-    onMounted(() => {
-        void load()
-        void refreshFavoritePlaylists().catch(() => {
-            // The detail page stays usable if favorite playlists cannot be loaded.
-        })
-    })
-    watch([source, playlistId], () => {
-        void load()
-    })
 
     return {
         header,

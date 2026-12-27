@@ -47,6 +47,11 @@ representation map now lives on Home for all users; see
   Saving creates the flag; cancelling removes the row.
 - Editing the key renames the primary key through `PATCH /feature-flags/:key`.
   Deleting removes the row through `DELETE /feature-flags/:key`.
+- Feature flags and the admin all-tracks list are loaded through cached
+  Vue Query requests; mutations patch the cached feature-flag list/drafts and
+  the admin list reloads after permanent deletion to refresh queue stats.
+  Revisiting either settings section within the cache lifetime reuses cached
+  data (see [request-caching.md](./request-caching.md)).
 - Flag values are stored as strings. Boolean values are normalized to `true` or
   `false`; boolean consumer flags currently treat `true` and `1` as enabled and
   other values as disabled.
@@ -101,8 +106,9 @@ Feature flag shape:
 
 ## Frontend implementation
 
-- API helpers: `front/src/pages/settings/api/feature-flags.ts`
-- Settings state and CRUD logic: `front/src/pages/settings/model/use-feature-flags.ts`
+- API helpers and query keys: `front/src/pages/settings/api/feature-flags.ts`
+- Settings state and cached query/mutation CRUD logic:
+  `front/src/pages/settings/model/use-feature-flags.ts`
 - Settings nested layout with left navigation:
   `front/src/pages/settings/ui/SettingsLayout.vue`
 - Feature flags page and table panel:
@@ -160,7 +166,9 @@ Manual:
 5. Delete a field and verify it stays deleted after reloading and restarting
    the backend.
 6. Change `auto_start_genre_analysis` to off and reopen the page; verify the
-   checkbox is unchecked.
+   checkbox is unchecked. Switch between «Фичефлаги» and «Все треки» within the
+   cache lifetime and verify no duplicate list requests are sent, while edits,
+   create, and delete update the table immediately.
 7. Add a new favorite track while auto genre analysis is off and auto text
    analysis is on; verify the track starts with genre analysis stopped and text
    analysis running automatically.
@@ -178,3 +186,6 @@ Manual:
 - Settings are global and admin-only; there is no per-user ownership.
 - Defaults are inserted only when the table is empty; deleting every flag and
   restarting the backend will recreate the three defaults.
+- The frontend flag and admin-track caches live in memory per tab; external
+  changes made outside the current tab may remain cached for up to the
+  5-minute `staleTime`, and the cache is cleared on logout/login.

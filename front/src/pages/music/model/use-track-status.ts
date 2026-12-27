@@ -1,5 +1,13 @@
 import { computed, ref, type Component } from 'vue'
-import { AudioLines, ChartScatter, Check, CircleAlert, Clock3, Download, FileText } from '@lucide/vue'
+import {
+    AudioLines,
+    ChartScatter,
+    Check,
+    CircleAlert,
+    Clock3,
+    Download,
+    FileText,
+} from '@lucide/vue'
 import type { FavoriteTrackProgress } from '@/shared/api'
 import {
     doneStageState,
@@ -12,11 +20,13 @@ import {
     type StageAction,
     type TrackStage,
 } from '@/entities/track'
-import { retryTrack, setTrackAnalysis } from '@/shared/api'
+import { queryErrorMessage, useRetryTrackMutation, useTrackAnalysisMutation } from '@/shared/api'
 
 type TrackStageView = TrackStage & { icon: Component }
 
 export function useTrackStatus(track: () => FavoriteTrackProgress | null) {
+    const analysisMutation = useTrackAnalysisMutation()
+    const retryMutation = useRetryTrackMutation()
     const pendingAction = ref<string | null>(null)
     const actionError = ref('')
 
@@ -203,13 +213,16 @@ export function useTrackStatus(track: () => FavoriteTrackProgress | null) {
         actionError.value = ''
         try {
             if (action.type === 'retry') {
-                await retryTrack(current.deezerId)
+                await retryMutation.mutateAsync(current.deezerId)
             } else {
-                await setTrackAnalysis(current.deezerId, action.kind, action.mode)
+                await analysisMutation.mutateAsync({
+                    deezerId: current.deezerId,
+                    kind: action.kind,
+                    action: action.mode,
+                })
             }
         } catch (reason) {
-            actionError.value =
-                reason instanceof Error ? reason.message : 'Не удалось изменить состояние анализа'
+            actionError.value = queryErrorMessage(reason, 'Не удалось изменить состояние анализа')
         } finally {
             pendingAction.value = null
         }

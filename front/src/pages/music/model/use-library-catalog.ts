@@ -4,16 +4,19 @@ import {
     fetchLibraryArtists,
     fetchLibraryPlaylists,
     fetchLibraryTracks,
-    removeFavoriteArtist,
-    removeFavoriteTrack,
-    useMusicRealtime,
+    musicKeys,
+    queryErrorMessage,
+    useFavoriteArtistMutation,
+    useFavoriteTrackMutation,
     type FavoriteArtist,
+    type FavoritePlaylist,
     type FavoriteTrackProgress,
-    type MusicSnapshot,
+    type LibraryAlbum,
+    type PagedResult,
 } from '@/shared/api'
 import type { ArtistGridItem } from '@/entities/artist'
 import type { MediaGridItem } from '@/shared/ui/media-grid'
-import { usePaginatedList } from '@/shared/lib/use-paginated-list'
+import { usePaginatedQuery } from '@/shared/lib/use-paginated-query'
 import { usePlayerStore } from '@/widgets/player'
 import { useTrackAnalysisActions } from './use-track-analysis-actions'
 
@@ -22,10 +25,13 @@ const SECTION_PAGE_LIMIT = 10
 
 export function useLibraryTracksList(enabled: () => boolean = () => true) {
     const player = usePlayerStore()
-    const list = usePaginatedList<FavoriteTrackProgress>(
-        (offset) => fetchLibraryTracks({ index: offset, limit: TRACK_PAGE_LIMIT }),
-        { errorMessage: 'Не удалось загрузить треки', enabled }
-    )
+    const list = usePaginatedQuery<PagedResult<FavoriteTrackProgress>>({
+        queryKey: musicKeys.libraryTracks(TRACK_PAGE_LIMIT),
+        fetchPage: (offset) => fetchLibraryTracks({ index: offset, limit: TRACK_PAGE_LIMIT }),
+        errorMessage: 'Не удалось загрузить треки',
+        enabled,
+    })
+    const favoriteTrackMutation = useFavoriteTrackMutation()
     const actionError = ref('')
     const {
         pendingActionKey: pendingAnalysisKey,
@@ -39,20 +45,6 @@ export function useLibraryTracksList(enabled: () => boolean = () => true) {
     const currentTrackId = computed(() => player.currentTrack?.deezerId ?? null)
     const isPlaying = computed(() => player.isPlaying)
 
-    useMusicRealtime({
-        onSnapshot(snapshot: MusicSnapshot) {
-            const byId = new Map(snapshot.tracks.map((track) => [track.deezerId, track]))
-            list.items.value = list.items.value
-                .filter((track) => byId.has(track.deezerId))
-                .map((track) => byId.get(track.deezerId) ?? track)
-        },
-        onTrack(track: FavoriteTrackProgress) {
-            list.items.value = list.items.value.map((item) =>
-                item.deezerId === track.deezerId ? { ...item, ...track } : item
-            )
-        },
-    })
-
     function playTrack(track: FavoriteTrackProgress) {
         player.playFromQueue(list.items.value, track)
     }
@@ -64,17 +56,17 @@ export function useLibraryTracksList(enabled: () => boolean = () => true) {
     async function removeTrack(track: FavoriteTrackProgress) {
         actionError.value = ''
         try {
-            await removeFavoriteTrack(track.deezerId)
-            list.items.value = list.items.value.filter((item) => item.deezerId !== track.deezerId)
+            await favoriteTrackMutation.mutateAsync({
+                action: 'remove',
+                deezerId: track.deezerId,
+            })
         } catch (reason) {
-            actionError.value =
-                reason instanceof Error ? reason.message : 'Не удалось удалить трек'
+            actionError.value = queryErrorMessage(reason, 'Не удалось удалить трек')
         }
     }
 
     async function deleteTrackPermanently(track: FavoriteTrackProgress) {
-        if (!(await deleteFromDb(track))) return
-        list.items.value = list.items.value.filter((item) => item.deezerId !== track.deezerId)
+        await deleteFromDb(track)
     }
 
     return {
@@ -95,10 +87,13 @@ export function useLibraryTracksList(enabled: () => boolean = () => true) {
 }
 
 export function useLibraryArtistsList(enabled: () => boolean = () => true) {
-    const list = usePaginatedList<FavoriteArtist>(
-        (offset) => fetchLibraryArtists({ index: offset, limit: SECTION_PAGE_LIMIT }),
-        { errorMessage: 'Не удалось загрузить артистов', enabled }
-    )
+    const list = usePaginatedQuery<PagedResult<FavoriteArtist>>({
+        queryKey: musicKeys.libraryArtists(SECTION_PAGE_LIMIT),
+        fetchPage: (offset) => fetchLibraryArtists({ index: offset, limit: SECTION_PAGE_LIMIT }),
+        errorMessage: 'Не удалось загрузить артистов',
+        enabled,
+    })
+    const favoriteArtistMutation = useFavoriteArtistMutation()
     const actionError = ref('')
 
     const artists = computed<ArtistGridItem[]>(() =>
@@ -113,11 +108,12 @@ export function useLibraryArtistsList(enabled: () => boolean = () => true) {
     async function removeArtist(artist: ArtistGridItem) {
         actionError.value = ''
         try {
-            await removeFavoriteArtist(artist.id)
-            list.items.value = list.items.value.filter((item) => item.deezerId !== artist.id)
+            await favoriteArtistMutation.mutateAsync({
+                action: 'remove',
+                deezerId: artist.id,
+            })
         } catch (reason) {
-            actionError.value =
-                reason instanceof Error ? reason.message : 'Не удалось удалить артиста'
+            actionError.value = queryErrorMessage(reason, 'Не удалось удалить артиста')
         }
     }
 
@@ -125,18 +121,18 @@ export function useLibraryArtistsList(enabled: () => boolean = () => true) {
 }
 
 export function useLibraryAlbumsList(enabled: () => boolean = () => true) {
-    const list = usePaginatedList(
-        (offset) => fetchLibraryAlbums({ index: offset, limit: SECTION_PAGE_LIMIT }),
-        { errorMessage: 'Не удалось загрузить альбомы', enabled }
-    )
+    const list = usePaginatedQuery<PagedResult<LibraryAlbum>>({
+        queryKey: musicKeys.libraryAlbums(SECTION_PAGE_LIMIT),
+        fetchPage: (offset) => fetchLibraryAlbums({ index: offset, limit: SECTION_PAGE_LIMIT }),
+        errorMessage: 'Не удалось загрузить альбомы',
+        enabled,
+    })
 
     const albumItems = computed<MediaGridItem[]>(() =>
         list.items.value.map((album) => ({
             id: album.id,
             title: album.title,
-            subtitle: [album.artistName, `${album.trackCount} треков`]
-                .filter(Boolean)
-                .join(' · '),
+            subtitle: [album.artistName, `${album.trackCount} треков`].filter(Boolean).join(' · '),
             image: album.coverBig || album.coverMedium,
             to: `/music/albums/${album.id}`,
         }))
@@ -146,10 +142,12 @@ export function useLibraryAlbumsList(enabled: () => boolean = () => true) {
 }
 
 export function useLibraryPlaylistsList(enabled: () => boolean = () => true) {
-    const list = usePaginatedList(
-        (offset) => fetchLibraryPlaylists({ index: offset, limit: SECTION_PAGE_LIMIT }),
-        { errorMessage: 'Не удалось загрузить плейлисты', enabled }
-    )
+    const list = usePaginatedQuery<PagedResult<FavoritePlaylist>>({
+        queryKey: musicKeys.libraryPlaylists(SECTION_PAGE_LIMIT),
+        fetchPage: (offset) => fetchLibraryPlaylists({ index: offset, limit: SECTION_PAGE_LIMIT }),
+        errorMessage: 'Не удалось загрузить плейлисты',
+        enabled,
+    })
 
     const playlistItems = computed<MediaGridItem[]>(() =>
         list.items.value.map((playlist) => ({
@@ -157,7 +155,10 @@ export function useLibraryPlaylistsList(enabled: () => boolean = () => true) {
             title: playlist.title,
             subtitle: playlist.nbTracks ? `${playlist.nbTracks} треков` : 'Плейлист',
             image:
-                playlist.pictureBig || playlist.pictureMedium || playlist.picture || playlist.pictureSmall,
+                playlist.pictureBig ||
+                playlist.pictureMedium ||
+                playlist.picture ||
+                playlist.pictureSmall,
             to: `/music/playlists/${playlist.deezerId}`,
         }))
     )

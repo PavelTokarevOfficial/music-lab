@@ -1,30 +1,24 @@
-import { ref, watch } from 'vue'
+import { computed } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
 import type { LyricsLine } from '@/entities/track'
-import { fetchLyrics } from '../api/lyrics'
+import { queryErrorMessage } from '@/shared/api'
+import { fetchLyrics, lyricsQueryKey } from '../api/lyrics'
 
 export function useTrackLyrics(url: () => string | null | undefined) {
-    const lines = ref<LyricsLine[]>([])
-    const loading = ref(false)
-    const error = ref('')
+    const target = computed(() => url() ?? null)
+    const enabled = computed(() => Boolean(target.value))
+    const query = useQuery({
+        queryKey: computed(() => lyricsQueryKey(target.value ?? '')),
+        queryFn: () => fetchLyrics(target.value as string),
+        enabled,
+    })
 
-    watch(
-        url,
-        async (value) => {
-            lines.value = []
-            error.value = ''
-            if (!value) return
-
-            loading.value = true
-            try {
-                lines.value = await fetchLyrics(value)
-            } catch (reason) {
-                error.value =
-                    reason instanceof Error ? reason.message : 'Не удалось загрузить текст'
-            } finally {
-                loading.value = false
-            }
-        },
-        { immediate: true }
+    const lines = computed<LyricsLine[]>(() => (enabled.value ? (query.data.value ?? []) : []))
+    const loading = computed(() => enabled.value && query.isPending.value)
+    const error = computed(() =>
+        enabled.value && query.error.value
+            ? queryErrorMessage(query.error.value, 'Не удалось загрузить текст')
+            : ''
     )
 
     return { lines, loading, error }

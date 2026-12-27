@@ -81,7 +81,9 @@ number of downloader or analyzer service instances.
   before starting a job so superseded jobs left in Kafka are skipped.
 - The API broadcasts `music-updated` (full favorites snapshot with queue stats)
   and `track-progress` (single track progress) over the Socket.IO namespace
-  `/updates`.
+  `/updates`. The frontend keeps one global authenticated subscription in
+  `App.vue` that patches the shared Vue Query cache from those events (see
+  [request-caching.md](./request-caching.md)).
 - The global queue stats block (Всего / Обработано / Осталось plus optional
   breakdown) is shown in the admin `/settings/tracks` section (moved from the
   Медиатека page), loaded from `GET /music/admin/tracks` and computed from all
@@ -213,10 +215,14 @@ partition. Python consumers commit manually after a handler completes.
   Discogs-EffNet extractor from this directory at build time)
 - Downloader Kafka consumer and yt-dlp progress parser:
   `track-downloader/app/main.py`
-- Frontend API client, realtime, progress UI, and analysis controls:
+- Frontend API client, realtime cache updates, progress UI, and analysis
+  controls:
   `front/src/shared/api/client.ts`,
   `front/src/shared/api/music.ts`,
   `front/src/shared/api/music-realtime.ts`,
+  `front/src/shared/api/music-cache.ts`,
+  `front/src/shared/api/music-mutations.ts`,
+  `front/src/app/App.vue`,
   `front/src/pages/music/model/use-media-library.ts`,
   `front/src/pages/music/model/use-artist-detail.ts`,
   `front/src/pages/music/model/use-track-detail.ts`,

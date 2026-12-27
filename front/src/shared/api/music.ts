@@ -330,9 +330,7 @@ export function fetchAdminTracks(params: {
     if (params.limit !== undefined) search.set('limit', String(params.limit))
     if (params.q) search.set('q', params.q)
     const query = search.toString()
-    return request<AdminTracksResponse>(
-        `/music/admin/tracks${query ? `?${query}` : ''}`
-    )
+    return request<AdminTracksResponse>(`/music/admin/tracks${query ? `?${query}` : ''}`)
 }
 
 export function fetchLibraryArtists(params: {
@@ -383,8 +381,8 @@ export function searchMusic(query: string): Promise<MusicSearchResponse> {
     return request<MusicSearchResponse>(`/music/search?q=${encodeURIComponent(query)}`)
 }
 
-export function addFavoriteArtist(artist: DeezerArtist | FavoriteArtist): Promise<unknown> {
-    return jsonRequest<unknown>('/music/favorites/artists', 'POST', artist)
+export function addFavoriteArtist(artist: DeezerArtist | FavoriteArtist): Promise<FavoriteArtist> {
+    return jsonRequest<FavoriteArtist>('/music/favorites/artists', 'POST', artist)
 }
 
 export function removeFavoriteArtist(deezerId: string): Promise<unknown> {
@@ -393,8 +391,10 @@ export function removeFavoriteArtist(deezerId: string): Promise<unknown> {
     })
 }
 
-export function addFavoritePlaylist(playlist: DeezerChartPlaylist | FavoritePlaylist): Promise<unknown> {
-    return jsonRequest<unknown>('/music/favorites/playlists', 'POST', playlist)
+export function addFavoritePlaylist(
+    playlist: DeezerChartPlaylist | FavoritePlaylist
+): Promise<FavoritePlaylist> {
+    return jsonRequest<FavoritePlaylist>('/music/favorites/playlists', 'POST', playlist)
 }
 
 export function removeFavoritePlaylist(deezerId: string): Promise<unknown> {
@@ -403,8 +403,10 @@ export function removeFavoritePlaylist(deezerId: string): Promise<unknown> {
     })
 }
 
-export function addFavoriteTrack(track: DeezerTrack | FavoriteTrackProgress): Promise<unknown> {
-    return jsonRequest<unknown>('/music/favorites/tracks', 'POST', track)
+export function addFavoriteTrack(
+    track: DeezerTrack | FavoriteTrackProgress
+): Promise<FavoriteTrackProgress> {
+    return jsonRequest<FavoriteTrackProgress>('/music/favorites/tracks', 'POST', track)
 }
 
 export function removeFavoriteTrack(deezerId: string): Promise<unknown> {
@@ -413,21 +415,22 @@ export function removeFavoriteTrack(deezerId: string): Promise<unknown> {
     })
 }
 
-export async function setTrackAnalysis(
+export function setTrackAnalysis(
     deezerId: string,
     kind: AnalysisKind,
     action: AnalysisAction
-): Promise<void> {
-    await request<unknown>(
+): Promise<FavoriteTrackProgress> {
+    return request<FavoriteTrackProgress>(
         `/music/favorites/tracks/${encodeURIComponent(deezerId)}/analysis/${kind}/${action}`,
         { method: 'POST' }
     )
 }
 
-export async function retryTrack(deezerId: string): Promise<void> {
-    await request<unknown>(`/music/favorites/tracks/${encodeURIComponent(deezerId)}/retry`, {
-        method: 'POST',
-    })
+export function retryTrack(deezerId: string): Promise<FavoriteTrackProgress> {
+    return request<FavoriteTrackProgress>(
+        `/music/favorites/tracks/${encodeURIComponent(deezerId)}/retry`,
+        { method: 'POST' }
+    )
 }
 
 export function setAdminTrackAnalysis(

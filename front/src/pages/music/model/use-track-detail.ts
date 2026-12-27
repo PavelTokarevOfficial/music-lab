@@ -1,19 +1,18 @@
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
-    fetchFavorites,
-    removeFavoriteTrack,
-    useMusicRealtime,
+    queryErrorMessage,
+    useFavoriteTrackMutation,
+    useFavoritesQuery,
     type FavoriteTrackProgress,
-    type MusicSnapshot,
 } from '@/shared/api'
 import { useTrackAnalysisActions } from './use-track-analysis-actions'
 
 export function useTrackDetail(trackId: () => string) {
-    const track = ref<FavoriteTrackProgress | null>(null)
-    const loading = ref(true)
-    const error = ref('')
+    const favoritesQuery = useFavoritesQuery()
+    const favoriteMutation = useFavoriteTrackMutation()
     const removing = ref(false)
     const actionError = ref('')
+    const removedLocalId = ref<string | null>(null)
     const {
         error: analysisActionError,
         isAdmin,
@@ -21,38 +20,23 @@ export function useTrackDetail(trackId: () => string) {
         deleteTrackPermanently: deleteFromDb,
     } = useTrackAnalysisActions()
 
-    function applyTrack(updated: FavoriteTrackProgress) {
-        if (track.value && updated.deezerId === track.value.deezerId) {
-            track.value = { ...track.value, ...updated }
-        }
-    }
-
-    function applySnapshot(snapshot: MusicSnapshot) {
-        const found = snapshot.tracks.find((item) => item.deezerId === trackId())
-        if (found) track.value = found
-    }
-
-    useMusicRealtime({
-        onSnapshot: applySnapshot,
-        onTrack: applyTrack,
+    const track = computed<FavoriteTrackProgress | null>(() => {
+        const id = trackId()
+        return (
+            (favoritesQuery.data.value?.tracks ?? []).find((item) => item.deezerId === id) ?? null
+        )
     })
-
-    async function load() {
-        loading.value = true
-        error.value = ''
-        actionError.value = ''
-        track.value = null
-        try {
-            const result = await fetchFavorites()
-            const found = (result.tracks ?? []).find((item) => item.deezerId === trackId())
-            if (!found) throw new Error('Трек не найден')
-            track.value = found
-        } catch (reason) {
-            error.value = reason instanceof Error ? reason.message : 'Не удалось загрузить трек'
-        } finally {
-            loading.value = false
+    const loading = computed(() => favoritesQuery.isPending.value)
+    const error = computed(() => {
+        if (favoritesQuery.error.value) {
+            return queryErrorMessage(favoritesQuery.error.value, 'Не удалось загрузить трек')
         }
-    }
+        if (loading.value) return ''
+        if (!track.value && removedLocalId.value !== trackId()) {
+            return 'Трек не найден'
+        }
+        return ''
+    })
 
     async function removeTrack(): Promise<boolean> {
         const current = track.value
@@ -60,11 +44,14 @@ export function useTrackDetail(trackId: () => string) {
         removing.value = true
         actionError.value = ''
         try {
-            await removeFavoriteTrack(current.deezerId)
+            await favoriteMutation.mutateAsync({
+                action: 'remove',
+                deezerId: current.deezerId,
+            })
+            removedLocalId.value = current.deezerId
             return true
         } catch (reason) {
-            actionError.value =
-                reason instanceof Error ? reason.message : 'Не удалось удалить трек'
+            actionError.value = queryErrorMessage(reason, 'Не удалось удалить трек')
             return false
         } finally {
             removing.value = false
@@ -75,14 +62,14 @@ export function useTrackDetail(trackId: () => string) {
         const current = track.value
         if (!current) return false
         const deleted = await deleteFromDb(current)
-        if (deleted) track.value = null
+        if (deleted) removedLocalId.value = current.deezerId
         return deleted
     }
 
-    onMounted(() => {
-        void load()
+    watch(trackId, () => {
+        actionError.value = ''
+        removedLocalId.value = null
     })
-    watch(trackId, load)
 
     return {
         track,

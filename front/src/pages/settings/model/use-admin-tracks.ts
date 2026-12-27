@@ -1,16 +1,18 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import {
-    deleteTrackCompletely,
     fetchAdminTracks,
-    retryAdminTrack,
-    setAdminTrackAnalysis,
+    musicKeys,
+    queryErrorMessage,
+    useAdminTrackAnalysisMutation,
+    useDeleteTrackMutation,
+    useRetryAdminTrackMutation,
+    type AdminTracksResponse,
     type AnalysisKind,
     type FavoriteTrackProgress,
-    type QueueStats,
 } from '@/shared/api'
 import type { TrackQueueStatsData } from '@/entities/track'
 import { useInfiniteScroll } from '@/shared/lib/use-infinite-scroll'
-import { usePaginatedList } from '@/shared/lib/use-paginated-list'
+import { usePaginatedQuery } from '@/shared/lib/use-paginated-query'
 import { usePlayerStore } from '@/widgets/player'
 
 const PAGE_LIMIT = 20
@@ -19,24 +21,25 @@ const SEARCH_DEBOUNCE_MS = 300
 export function useAdminTracks() {
     const player = usePlayerStore()
     const search = ref('')
-    const queue = ref<QueueStats | null>(null)
+    const appliedSearch = ref('')
     const actionError = ref('')
     const pendingAnalysisKey = ref<string | null>(null)
     const deletingKey = ref<string | null>(null)
     const sentinel = ref<HTMLElement | null>(null)
+    const analysisMutation = useAdminTrackAnalysisMutation()
+    const retryMutation = useRetryAdminTrackMutation()
+    const deleteMutation = useDeleteTrackMutation()
 
-    const list = usePaginatedList<FavoriteTrackProgress>(
-        async (offset) => {
-            const response = await fetchAdminTracks({
+    const list = usePaginatedQuery<AdminTracksResponse>({
+        queryKey: computed(() => musicKeys.adminTracks(PAGE_LIMIT, appliedSearch.value)),
+        fetchPage: (offset) =>
+            fetchAdminTracks({
                 index: offset,
                 limit: PAGE_LIMIT,
-                q: search.value.trim() || undefined,
-            })
-            queue.value = response.queue
-            return { items: response.items, hasMore: response.hasMore }
-        },
-        { errorMessage: 'Не удалось загрузить треки' }
-    )
+                q: appliedSearch.value || undefined,
+            }),
+        errorMessage: 'Не удалось загрузить треки',
+    })
 
     useInfiniteScroll(
         sentinel,
@@ -52,11 +55,11 @@ export function useAdminTracks() {
     )
 
     let searchTimer: ReturnType<typeof setTimeout> | null = null
-    watch(search, () => {
+    watch(search, (value) => {
         if (searchTimer) clearTimeout(searchTimer)
         searchTimer = setTimeout(() => {
             searchTimer = null
-            void list.reload()
+            appliedSearch.value = value.trim()
         }, SEARCH_DEBOUNCE_MS)
     })
     onBeforeUnmount(() => {
@@ -68,7 +71,7 @@ export function useAdminTracks() {
     }
 
     const stats = computed<TrackQueueStatsData | null>(() => {
-        const current = queue.value
+        const current = list.lastPage.value?.queue ?? null
         if (!current) return null
         return {
             total: current.total,
@@ -85,12 +88,6 @@ export function useAdminTracks() {
     const currentTrackId = computed(() => player.currentTrack?.deezerId ?? null)
     const isPlaying = computed(() => player.isPlaying)
 
-    function updateTrackLocal(updated: FavoriteTrackProgress) {
-        list.items.value = list.items.value.map((item) =>
-            item.deezerId === updated.deezerId ? { ...item, ...updated } : item
-        )
-    }
-
     function playTrack(track: FavoriteTrackProgress) {
         player.playFromQueue(list.items.value, track)
     }
@@ -104,10 +101,13 @@ export function useAdminTracks() {
         pendingAnalysisKey.value = `${track.deezerId}:${kind}`
         actionError.value = ''
         try {
-            updateTrackLocal(await setAdminTrackAnalysis(track.deezerId, kind, 'start'))
+            await analysisMutation.mutateAsync({
+                deezerId: track.deezerId,
+                kind,
+                action: 'start',
+            })
         } catch (reason) {
-            actionError.value =
-                reason instanceof Error ? reason.message : 'Не удалось запустить анализ'
+            actionError.value = queryErrorMessage(reason, 'Не удалось запустить анализ')
         } finally {
             pendingAnalysisKey.value = null
         }
@@ -118,10 +118,9 @@ export function useAdminTracks() {
         pendingAnalysisKey.value = `${track.deezerId}:download`
         actionError.value = ''
         try {
-            updateTrackLocal(await retryAdminTrack(track.deezerId))
+            await retryMutation.mutateAsync(track.deezerId)
         } catch (reason) {
-            actionError.value =
-                reason instanceof Error ? reason.message : 'Не удалось повторить скачивание'
+            actionError.value = queryErrorMessage(reason, 'Не удалось повторить скачивание')
         } finally {
             pendingAnalysisKey.value = null
         }
@@ -139,14 +138,10 @@ export function useAdminTracks() {
         deletingKey.value = track.deezerId
         actionError.value = ''
         try {
-            await deleteTrackCompletely(track.deezerId)
-            list.items.value = list.items.value.filter(
-                (item) => item.deezerId !== track.deezerId
-            )
+            await deleteMutation.mutateAsync(track.deezerId)
             await list.reload()
         } catch (reason) {
-            actionError.value =
-                reason instanceof Error ? reason.message : 'Не удалось удалить трек из базы'
+            actionError.value = queryErrorMessage(reason, 'Не удалось удалить трек из базы')
         } finally {
             deletingKey.value = null
         }

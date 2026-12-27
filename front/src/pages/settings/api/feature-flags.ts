@@ -13,6 +13,10 @@ export interface FeatureFlag {
 
 export type FeatureFlagInput = FeatureFlag
 
+export const featureFlagKeys = {
+    all: () => ['feature-flags'] as const,
+}
+
 export function fetchFeatureFlags(): Promise<FeatureFlag[]> {
     return request<FeatureFlag[]>('/feature-flags')
 }

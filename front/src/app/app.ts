@@ -1,8 +1,9 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { VueQueryPlugin } from '@tanstack/vue-query'
 import App from '@/app/App.vue'
 import { router } from '@/app/routes'
-import { setUnauthorizedHandler } from '@/shared/api'
+import { queryClient, setUnauthorizedHandler } from '@/shared/api'
 import { useAuthStore } from '@/features/auth'
 import '@/app/styles/style.css'
 
@@ -11,6 +12,7 @@ export function createAppInstance() {
 
     const pinia = createPinia()
     app.use(pinia)
+    app.use(VueQueryPlugin, { queryClient })
 
     setUnauthorizedHandler(() => {
         useAuthStore(pinia).clearSession()

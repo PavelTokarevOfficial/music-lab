@@ -1,19 +1,21 @@
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
-    fetchFavorites,
     fetchLibraryAlbums,
     fetchLibraryPlaylists,
-    removeFavoriteArtist,
-    removeFavoriteTrack,
-    useMusicRealtime,
+    musicKeys,
+    queryErrorMessage,
+    useFavoriteArtistMutation,
+    useFavoriteTrackMutation,
+    useFavoritesQuery,
     type FavoriteArtist,
     type FavoritePlaylist,
     type FavoriteTrackProgress,
     type LibraryAlbum,
-    type MusicSnapshot,
+    type PagedResult,
 } from '@/shared/api'
 import type { ArtistGridItem } from '@/entities/artist'
 import type { MediaGridItem } from '@/shared/ui/media-grid'
+import { usePaginatedQuery } from '@/shared/lib/use-paginated-query'
 import { usePlayerStore } from '@/widgets/player'
 import { useTrackAnalysisActions } from './use-track-analysis-actions'
 
@@ -22,12 +24,37 @@ const SECTION_PREVIEW_LIMIT = 10
 
 export function useMediaLibrary() {
     const player = usePlayerStore()
-    const artists = ref<FavoriteArtist[]>([])
-    const tracks = ref<FavoriteTrackProgress[]>([])
-    const albums = ref<LibraryAlbum[]>([])
-    const playlists = ref<FavoritePlaylist[]>([])
-    const loading = ref(true)
-    const error = ref('')
+    const favoritesQuery = useFavoritesQuery()
+    const albumsList = usePaginatedQuery<PagedResult<LibraryAlbum>>({
+        queryKey: musicKeys.libraryAlbums(SECTION_PREVIEW_LIMIT),
+        fetchPage: (offset) => fetchLibraryAlbums({ index: offset, limit: SECTION_PREVIEW_LIMIT }),
+        errorMessage: 'Ошибка загрузки',
+    })
+    const playlistsList = usePaginatedQuery<PagedResult<FavoritePlaylist>>({
+        queryKey: musicKeys.libraryPlaylists(SECTION_PREVIEW_LIMIT),
+        fetchPage: (offset) =>
+            fetchLibraryPlaylists({ index: offset, limit: SECTION_PREVIEW_LIMIT }),
+        errorMessage: 'Ошибка загрузки',
+    })
+    const favoriteTrackMutation = useFavoriteTrackMutation()
+    const favoriteArtistMutation = useFavoriteArtistMutation()
+    const actionError = ref('')
+
+    const loading = computed(
+        () =>
+            favoritesQuery.isPending.value ||
+            albumsList.loading.value ||
+            playlistsList.loading.value
+    )
+    const error = computed(() => {
+        if (actionError.value) return actionError.value
+        if (favoritesQuery.error.value) {
+            return queryErrorMessage(favoritesQuery.error.value, 'Ошибка загрузки')
+        }
+        if (albumsList.error.value) return albumsList.error.value
+        if (playlistsList.error.value) return playlistsList.error.value
+        return ''
+    })
     const {
         pendingActionKey: pendingAnalysisKey,
         error: analysisError,
@@ -37,6 +64,11 @@ export function useMediaLibrary() {
         deletingKey,
         deleteTrackPermanently: deleteFromDb,
     } = useTrackAnalysisActions()
+
+    const artists = computed<FavoriteArtist[]>(() => favoritesQuery.data.value?.artists ?? [])
+    const tracks = computed<FavoriteTrackProgress[]>(() => favoritesQuery.data.value?.tracks ?? [])
+    const albums = computed<LibraryAlbum[]>(() => albumsList.items.value)
+    const playlists = computed<FavoritePlaylist[]>(() => playlistsList.items.value)
 
     const currentTrackId = computed(() => player.currentTrack?.deezerId ?? null)
     const isPlaying = computed(() => player.isPlaying)
@@ -57,9 +89,7 @@ export function useMediaLibrary() {
         albums.value.slice(0, SECTION_PREVIEW_LIMIT).map((album) => ({
             id: album.id,
             title: album.title,
-            subtitle: [album.artistName, `${album.trackCount} треков`]
-                .filter(Boolean)
-                .join(' · '),
+            subtitle: [album.artistName, `${album.trackCount} треков`].filter(Boolean).join(' · '),
             image: album.coverBig || album.coverMedium,
             to: `/music/albums/${album.id}`,
         }))
@@ -79,46 +109,8 @@ export function useMediaLibrary() {
         }))
     )
 
-    function applySnapshot(snapshot: MusicSnapshot) {
-        tracks.value = snapshot.tracks
-    }
-
-    function applyTrack(track: FavoriteTrackProgress) {
-        const index = tracks.value.findIndex((item) => item.deezerId === track.deezerId)
-        if (index >= 0) {
-            tracks.value[index] = { ...tracks.value[index], ...track }
-        } else {
-            tracks.value.unshift(track)
-        }
-    }
-
-    useMusicRealtime({
-        onSnapshot: applySnapshot,
-        onTrack: applyTrack,
-    })
-
-    async function load(options: { silent?: boolean } = {}) {
-        if (!options.silent) loading.value = true
-        error.value = ''
-        try {
-            const [result, albumsResult, playlistsResult] = await Promise.all([
-                fetchFavorites(),
-                fetchLibraryAlbums({ index: 0, limit: SECTION_PREVIEW_LIMIT }),
-                fetchLibraryPlaylists({ index: 0, limit: SECTION_PREVIEW_LIMIT }),
-            ])
-            artists.value = result.artists ?? []
-            tracks.value = result.tracks ?? []
-            albums.value = albumsResult.items
-            playlists.value = playlistsResult.items
-        } catch (reason) {
-            error.value = reason instanceof Error ? reason.message : 'Ошибка загрузки'
-        } finally {
-            if (!options.silent) loading.value = false
-        }
-    }
-
     function onFavoritesChanged() {
-        void load({ silent: true })
+        // Search mutations patch and invalidate the shared query cache directly.
     }
 
     function playTrack(track: FavoriteTrackProgress) {
@@ -130,32 +122,32 @@ export function useMediaLibrary() {
     }
 
     async function removeTrack(track: FavoriteTrackProgress) {
+        actionError.value = ''
         try {
-            await removeFavoriteTrack(track.deezerId)
-            await load({ silent: true })
+            await favoriteTrackMutation.mutateAsync({
+                action: 'remove',
+                deezerId: track.deezerId,
+            })
         } catch (reason) {
-            error.value = reason instanceof Error ? reason.message : 'Не удалось удалить трек'
+            actionError.value = queryErrorMessage(reason, 'Не удалось удалить трек')
         }
     }
 
     async function deleteTrackPermanently(track: FavoriteTrackProgress) {
-        if (!(await deleteFromDb(track))) return
-        tracks.value = tracks.value.filter((item) => item.deezerId !== track.deezerId)
-        await load({ silent: true })
+        await deleteFromDb(track)
     }
 
     async function removeArtist(artist: ArtistGridItem) {
+        actionError.value = ''
         try {
-            await removeFavoriteArtist(artist.id)
-            await load({ silent: true })
+            await favoriteArtistMutation.mutateAsync({
+                action: 'remove',
+                deezerId: artist.id,
+            })
         } catch (reason) {
-            error.value = reason instanceof Error ? reason.message : 'Не удалось удалить артиста'
+            actionError.value = queryErrorMessage(reason, 'Не удалось удалить артиста')
         }
     }
-
-    onMounted(() => {
-        void load()
-    })
 
     return {
         artistItems: previewArtistItems,

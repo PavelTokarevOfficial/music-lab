@@ -1,5 +1,6 @@
-import { computed, onMounted, ref } from 'vue'
-import { fetchVectorMap, type VectorMapPoint, type VectorMapResult } from '@/shared/api'
+import { computed, ref, watch } from 'vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { fetchVectorMap, musicKeys, queryErrorMessage, type VectorMapPoint } from '@/shared/api'
 import { usePlayerStore, type PlayerTrack } from '@/widgets/player'
 
 function percent(value: number | undefined): string {
@@ -9,12 +10,24 @@ function percent(value: number | undefined): string {
 
 export function useVectorMap() {
     const player = usePlayerStore()
-    const result = ref<VectorMapResult | null>(null)
-    const loading = ref(true)
-    const error = ref('')
+    const queryClient = useQueryClient()
+    const query = useQuery({
+        queryKey: musicKeys.vectorMap(),
+        queryFn: fetchVectorMap,
+    })
     const playbackError = ref('')
     const selectedId = ref<string | null>(null)
 
+    const result = computed(() => query.data.value ?? null)
+    const loading = computed(() => query.isPending.value)
+    const error = computed(() =>
+        query.error.value
+            ? queryErrorMessage(
+                  query.error.value,
+                  'Не удалось загрузить карту векторного представления'
+              )
+            : ''
+    )
     const points = computed(() => result.value?.points ?? [])
     const summary = computed(
         () =>
@@ -50,24 +63,7 @@ export function useVectorMap() {
     )
 
     async function load() {
-        loading.value = true
-        error.value = ''
-        try {
-            result.value = await fetchVectorMap()
-            if (
-                selectedId.value &&
-                !result.value.points.some((point) => point.deezerId === selectedId.value)
-            ) {
-                selectedId.value = null
-            }
-        } catch (reason) {
-            error.value =
-                reason instanceof Error
-                    ? reason.message
-                    : 'Не удалось загрузить карту векторного представления'
-        } finally {
-            loading.value = false
-        }
+        await queryClient.resetQueries({ queryKey: musicKeys.vectorMap() })
     }
 
     function playPoint(point: VectorMapPoint) {
@@ -90,8 +86,10 @@ export function useVectorMap() {
         if (point) playPoint(point)
     }
 
-    onMounted(() => {
-        void load()
+    watch(points, (list) => {
+        if (selectedId.value && !list.some((point) => point.deezerId === selectedId.value)) {
+            selectedId.value = null
+        }
     })
 
     return {

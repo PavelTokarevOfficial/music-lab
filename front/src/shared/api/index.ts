@@ -18,11 +18,7 @@ export {
     refreshTokenRequest,
     revokeRefreshTokenRequest,
 } from './auth'
-export type {
-    AuthTokensResponse,
-    AuthUser,
-    UserRole,
-} from './auth'
+export type { AuthTokensResponse, AuthUser, UserRole } from './auth'
 export {
     addFavoriteArtist,
     addFavoritePlaylist,
@@ -86,5 +82,25 @@ export type {
     VectorMapPoint,
     VectorMapResult,
 } from './music'
-export { useMusicRealtime } from './music-realtime'
+export { useMusicCacheRealtime, useMusicRealtime } from './music-realtime'
 export type { MusicRealtimeHandlers, MusicRealtimeOptions } from './music-realtime'
+export { musicKeys } from './query-keys'
+export { queryClient, resetQueryCache } from './query-client'
+export { queryErrorMessage } from './query-error'
+export { useFavoritesQuery } from './music-queries'
+export {
+    useAdminTrackAnalysisMutation,
+    useDeleteTrackMutation,
+    useFavoriteArtistMutation,
+    useFavoritePlaylistMutation,
+    useFavoriteTrackMutation,
+    useRetryAdminTrackMutation,
+    useRetryTrackMutation,
+    useTrackAnalysisMutation,
+} from './music-mutations'
+export type {
+    FavoriteArtistMutationInput,
+    FavoritePlaylistMutationInput,
+    FavoriteTrackMutationInput,
+    TrackAnalysisMutationInput,
+} from './music-mutations'

@@ -1,20 +1,16 @@
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
-    addFavoriteTrack,
-    fetchFavorites,
     fetchHome,
-    removeFavoriteTrack,
-    retryTrack,
-    setTrackAnalysis,
-    useMusicRealtime,
+    musicKeys,
+    queryErrorMessage,
+    useFavoriteTrackMutation,
+    useFavoritesQuery,
+    useRetryTrackMutation,
+    useTrackAnalysisMutation,
     type AnalysisKind,
-    type DeezerAlbum,
-    type DeezerArtist,
-    type DeezerChartPlaylist,
-    type DeezerGenre,
     type DeezerTrack,
     type FavoriteTrackProgress,
-    type MusicSnapshot,
 } from '@/shared/api'
 import type { ArtistGridItem } from '@/entities/artist'
 import type { MediaGridItem } from '@/shared/ui/media-grid'
@@ -22,18 +18,38 @@ import { usePlayerStore, type PlayerTrack } from '@/widgets/player'
 
 export function useHome() {
     const player = usePlayerStore()
-    const tracks = ref<DeezerTrack[]>([])
-    const albums = ref<DeezerAlbum[]>([])
-    const artists = ref<DeezerArtist[]>([])
-    const charts = ref<DeezerChartPlaylist[]>([])
-    const genres = ref<DeezerGenre[]>([])
-    const favoriteTracks = ref<FavoriteTrackProgress[]>([])
+    const queryClient = useQueryClient()
+    const homeQuery = useQuery({
+        queryKey: musicKeys.home(),
+        queryFn: fetchHome,
+    })
+    const favoritesQuery = useFavoritesQuery()
+    const favoriteMutation = useFavoriteTrackMutation()
+    const analysisMutation = useTrackAnalysisMutation()
+    const retryMutation = useRetryTrackMutation()
     const pendingFavoriteIds = ref<string[]>([])
-    const loading = ref(true)
-    const error = ref('')
     const toggleError = ref('')
     const pendingAnalysisKey = ref<string | null>(null)
     const analysisError = ref('')
+
+    const tracks = computed(() => (homeQuery.data.value?.tracks ?? []).slice(0, 12))
+    const albums = computed(() => (homeQuery.data.value?.albums ?? []).slice(0, 10))
+    const artists = computed(() => (homeQuery.data.value?.artists ?? []).slice(0, 10))
+    const charts = computed(() => (homeQuery.data.value?.charts ?? []).slice(0, 10))
+    const genres = computed(() => (homeQuery.data.value?.genres ?? []).slice(0, 10))
+    const favoriteTracks = computed<FavoriteTrackProgress[]>(
+        () => favoritesQuery.data.value?.tracks ?? []
+    )
+    const loading = computed(() => homeQuery.isPending.value || favoritesQuery.isPending.value)
+    const error = computed(() => {
+        if (homeQuery.error.value) {
+            return queryErrorMessage(homeQuery.error.value, 'Не удалось загрузить главную')
+        }
+        if (favoritesQuery.error.value) {
+            return queryErrorMessage(favoritesQuery.error.value, 'Не удалось загрузить главную')
+        }
+        return ''
+    })
 
     const artistItems = computed<ArtistGridItem[]>(() =>
         artists.value.map((artist) => ({
@@ -78,40 +94,11 @@ export function useHome() {
     const currentTrackId = computed(() => player.currentTrack?.deezerId ?? null)
     const isPlaying = computed(() => player.isPlaying)
 
-    function applySnapshot(snapshot: MusicSnapshot) {
-        favoriteTracks.value = snapshot.tracks
-    }
-
-    function applyTrack(updated: FavoriteTrackProgress) {
-        const index = favoriteTracks.value.findIndex((item) => item.deezerId === updated.deezerId)
-        if (index >= 0) {
-            favoriteTracks.value[index] = { ...favoriteTracks.value[index], ...updated }
-        } else {
-            favoriteTracks.value.unshift(updated)
-        }
-    }
-
-    useMusicRealtime({
-        onSnapshot: applySnapshot,
-        onTrack: applyTrack,
-    })
-
     async function load() {
-        loading.value = true
-        error.value = ''
-        try {
-            const [home, favorites] = await Promise.all([fetchHome(), fetchFavorites()])
-            tracks.value = (home.tracks ?? []).slice(0, 12)
-            albums.value = (home.albums ?? []).slice(0, 10)
-            artists.value = (home.artists ?? []).slice(0, 10)
-            charts.value = (home.charts ?? []).slice(0, 10)
-            genres.value = (home.genres ?? []).slice(0, 10)
-            favoriteTracks.value = favorites.tracks ?? []
-        } catch (reason) {
-            error.value = reason instanceof Error ? reason.message : 'Не удалось загрузить главную'
-        } finally {
-            loading.value = false
-        }
+        await Promise.all([
+            queryClient.resetQueries({ queryKey: musicKeys.home() }),
+            queryClient.resetQueries({ queryKey: musicKeys.favorites() }),
+        ])
     }
 
     function toPlayerTrack(track: DeezerTrack): PlayerTrack {
@@ -153,15 +140,12 @@ export function useHome() {
         toggleError.value = ''
         try {
             if (favoriteIds.value.includes(id)) {
-                await removeFavoriteTrack(id)
+                await favoriteMutation.mutateAsync({ action: 'remove', deezerId: id })
             } else {
-                await addFavoriteTrack(track)
+                await favoriteMutation.mutateAsync({ action: 'add', track })
             }
-            const favorites = await fetchFavorites()
-            favoriteTracks.value = favorites.tracks ?? []
         } catch (reason) {
-            toggleError.value =
-                reason instanceof Error ? reason.message : 'Не удалось изменить избранное'
+            toggleError.value = queryErrorMessage(reason, 'Не удалось изменить избранное')
         } finally {
             pendingFavoriteIds.value = pendingFavoriteIds.value.filter((item) => item !== id)
         }
@@ -172,10 +156,13 @@ export function useHome() {
         pendingAnalysisKey.value = `${track.deezerId}:${kind}`
         analysisError.value = ''
         try {
-            await setTrackAnalysis(track.deezerId, kind, 'start')
+            await analysisMutation.mutateAsync({
+                deezerId: track.deezerId,
+                kind,
+                action: 'start',
+            })
         } catch (reason) {
-            analysisError.value =
-                reason instanceof Error ? reason.message : 'Не удалось запустить анализ'
+            analysisError.value = queryErrorMessage(reason, 'Не удалось запустить анализ')
         } finally {
             pendingAnalysisKey.value = null
         }
@@ -186,18 +173,13 @@ export function useHome() {
         pendingAnalysisKey.value = `${track.deezerId}:download`
         analysisError.value = ''
         try {
-            await retryTrack(track.deezerId)
+            await retryMutation.mutateAsync(track.deezerId)
         } catch (reason) {
-            analysisError.value =
-                reason instanceof Error ? reason.message : 'Не удалось повторить скачивание'
+            analysisError.value = queryErrorMessage(reason, 'Не удалось повторить скачивание')
         } finally {
             pendingAnalysisKey.value = null
         }
     }
-
-    onMounted(() => {
-        void load()
-    })
 
     return {
         tracks,

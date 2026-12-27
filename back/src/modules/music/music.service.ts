@@ -156,10 +156,33 @@ export class MusicService {
   }
 
   async getDeezerAlbum(deezerId: string) {
-    const payload = await this.fetchDeezerJson(
+    const requestedId = String(deezerId);
+    let payload = await this.fetchDeezerJson(
       `https://api.deezer.com/album/${encodeURIComponent(deezerId)}`,
       'Album not found',
     );
+    let rawTracks = (payload.tracks?.data ?? []) as Array<Record<string, any>>;
+    if (String(payload.id) !== requestedId) {
+      const tracksPayload = await this.fetchDeezerJson(
+        `https://api.deezer.com/album/${encodeURIComponent(deezerId)}/tracks?limit=500`,
+        'Album not found',
+      );
+      rawTracks = (tracksPayload.data ?? []) as Array<Record<string, any>>;
+      const firstTrackId = rawTracks[0]?.id;
+      if (firstTrackId !== undefined && firstTrackId !== null) {
+        const trackPayload = await this.fetchDeezerJson(
+          `https://api.deezer.com/track/${encodeURIComponent(String(firstTrackId))}`,
+          'Album not found',
+        );
+        if (trackPayload.album && String(trackPayload.album.id) === requestedId) {
+          payload = {
+            ...trackPayload.album,
+            artist: trackPayload.artist,
+            nb_tracks: tracksPayload.total ?? rawTracks.length,
+          };
+        }
+      }
+    }
     const album = {
       id: payload.id,
       title: payload.title,
@@ -173,7 +196,6 @@ export class MusicService {
         ? { id: payload.artist.id, name: payload.artist.name }
         : undefined,
     };
-    const rawTracks = (payload.tracks?.data ?? []) as Array<Record<string, any>>;
     const tracks = rawTracks.map((track) => ({
       ...track,
       album: track.album ?? {

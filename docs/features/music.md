@@ -49,12 +49,13 @@ asynchronously through the Kafka processing pipeline.
   download/analysis pipeline; removing calls
   `DELETE /music/favorites/tracks/:deezerId`, which only removes that user's
   favorite link (the shared track, its audio, and analysis results stay in the
-  database). After adding, the row immediately
-  shows processing statuses and loses the «Предпросмотр» badge; realtime updates
-  refresh statuses and make the downloaded `publicUrl` available for full
-  playback, while the Deezer preview remains playable as a fallback during
-  processing. Already-favorited tracks use their downloaded `publicUrl` when
-  played, otherwise the Deezer preview is used.
+  database). After adding, the mutation patches the cached favorites
+  immediately so the row shows processing statuses and loses the
+  «Предпросмотр» badge; realtime updates refresh statuses and make the
+  downloaded `publicUrl` available for full playback, while the Deezer preview
+  remains playable as a fallback during processing. Already-favorited tracks
+  use their downloaded `publicUrl` when played, otherwise the Deezer preview is
+  used.
 - `/music` (Медиатека) contains a right-aligned search button (the processing
   stats pill moved to the admin «Все треки» settings section), followed by:
   - «Избранное»: up to 12 favorite tracks shown in a two-column grid with a
@@ -101,11 +102,15 @@ asynchronously through the Kafka processing pipeline.
   below, then tracks below in a single-column list.
 - Search artist and track results include heart controls for adding/removing
   favorites.
-- Opening search focuses its input. Favorite changes emit `favoritesChanged`;
-  the Медиатека page reloads its favorites data in response.
+- Opening search focuses its input. Favorite changes patch the shared cached
+  favorites query (and still emit `favoritesChanged`); the Медиатека page
+  updates from the same cache without a manual reload.
 - Search results show available cover or artist images and primary metadata.
 - Users can add/remove artists and tracks from favorites.
-- Favorites are loaded from PostgreSQL when the page opens.
+- Favorites are loaded from PostgreSQL through the shared Vue Query cache;
+  navigation within `staleTime` reuses cached data, mutations patch it, and
+  realtime updates keep it current (see
+  [request-caching.md](./request-caching.md)).
 - Admin settings `/settings` is a nested admin-only section in a full-screen
   container with left navigation «Фичефлаги» (`/settings/feature-flags`) and
   «Все треки» (`/settings/tracks`; `/settings` redirects to feature flags). The
@@ -252,8 +257,9 @@ asynchronously through the Kafka processing pipeline.
   page; vector representation analysis is queued automatically after genre
   analysis completes when its own flag is enabled (see
   [vector-analysis.md](./vector-analysis.md)).
-- Media library and detail pages subscribe to the `/updates` WebSocket
-  namespace and show download progress, analysis progress/stage, genre results,
+- A single global `/updates` WebSocket subscription (registered while
+  authenticated) patches the shared query cache so media library and detail
+  pages show download progress, analysis progress/stage, genre results,
   processed/remaining counts, and a round icon retry button on the failed
   download stage (clickable in compact rows as well).
 - Each track stage card has per-track round icon play, pause, stop (remove
@@ -299,17 +305,23 @@ asynchronously through the Kafka processing pipeline.
     `MediaPlaylistPage.vue`
   - Home-only Deezer genre pages: `MediaGenresPage.vue`, `MediaGenrePage.vue`
   - shared page UI helpers: `CatalogListShell.vue`, `MediaDetailHeader.vue`
-  - page model composables: `use-media-library.ts`,
+  - cached page model composables: `use-media-library.ts`,
     `use-home-catalog.ts`, `use-library-catalog.ts`,
     `use-deezer-track-actions.ts`, `use-track-analysis-actions.ts`,
     `use-artist-detail.ts`,
     `use-album-detail.ts`, `use-playlist-detail.ts`, `use-genre-detail.ts`,
     `use-track-detail.ts`, `use-track-status.ts`, `use-track-lyrics.ts`,
     `use-track-album.ts`, `use-cover-palette.ts`
-  - slice-specific API helpers: `front/src/pages/music/api/lyrics.ts`
-  - Deezer track favorite/status actions in
-    `use-deezer-track-actions.ts` subscribe to `/updates` WebSocket updates so
-    added tracks keep realtime statuses and playback URLs across Deezer lists
+  - slice-specific API helpers/query keys:
+    `front/src/pages/music/api/lyrics.ts`
+  - shared cached mutations/cache helpers used by these pages:
+    `front/src/shared/api/music-mutations.ts`,
+    `front/src/shared/api/music-cache.ts`,
+    `front/src/shared/api/music-queries.ts`,
+    `front/src/shared/api/query-keys.ts`
+  - global `/updates` WebSocket subscription in `front/src/app/App.vue`
+    through `useMusicCacheRealtime` patches the query cache, so added tracks
+    keep realtime statuses and playback URLs across Deezer and library lists
 - Home page: `front/src/pages/home/ui/Home.vue`, `HomeLayout.vue`,
   `VectorRepresentationPanel.vue`, `VectorMapChart.vue` with
   `front/src/pages/home/model/use-home.ts` and `use-vector-map.ts`.
@@ -331,13 +343,16 @@ asynchronously through the Kafka processing pipeline.
 - Shared shadcn-vue UI primitives live in `front/src/shared/ui/`; track action
   menus use `front/src/shared/ui/dropdown-menu/`, and loading skeletons use
   `front/src/shared/ui/skeleton/`.
-- Shared pagination helpers: `front/src/shared/lib/use-paginated-list.ts`,
+- Shared pagination helpers: `front/src/shared/lib/use-paginated-query.ts`,
   `front/src/shared/lib/use-infinite-scroll.ts`
 - Shared music search feature: `front/src/features/music-search/`
   (`ui/MusicSearch.vue`, `model/use-music-search.ts`)
 - Shared HTTP client, music API endpoints/DTOs, and realtime composable:
   `front/src/shared/api/client.ts`, `front/src/shared/api/music.ts`,
   `front/src/shared/api/music-realtime.ts`
+- Shared query client/defaults and error helper:
+  `front/src/shared/api/query-client.ts`,
+  `front/src/shared/api/query-error.ts`
 - Routes: `front/src/app/routes/index.ts` with nested Home (`/`) and
   Медиатека (`/music`) route trees:
   - Home: `/`, `/tracks`, `/artists`, `/artists/:id`, `/albums`,
@@ -373,6 +388,10 @@ asynchronously through the Kafka processing pipeline.
   `GET /music/deezer/playlists/:deezerId`,
   `GET /music/deezer/genres/:deezerId` (genre metadata, top tracks from
   `/chart/:id/tracks?limit=50`, and up to 10 artists from `/genre/:id/artists`).
+  If Deezer's `/album/:id` payload has a different album ID than requested, the
+  album endpoint reloads tracks from `/album/:id/tracks?limit=500` and recovers
+  the requested album metadata from the first track, so detail pages and
+  «Другие треки из альбома» show the correct album's tracks.
 - Library pagination: `GET /music/library/tracks?index=&limit=` (default 12),
   `GET /music/library/artists`, `GET /music/library/albums`,
   `GET /music/library/playlists` (default 10).
@@ -510,9 +529,10 @@ WebSocket events are documented in
 - Open `/settings/tracks` as admin and verify the nested sidebar navigation,
   the global stats block (`Всего / Обработано / Осталось`), debounced search by
   title/artist/album/Deezer ID, infinite scroll of 20-track pages, analysis
-  start/retry icons, permanent delete with confirmation and list reload, and
-  the absence of the per-user «Удалить» action. Verify regular users cannot
-  open `/settings/tracks` and get 403 from `/music/admin/tracks`.
+  start/retry icons, permanent delete with confirmation and queue-stats
+  refresh, and the absence of the per-user «Удалить» action. Verify regular
+  users cannot open `/settings/tracks` and get 403 from
+  `/music/admin/tracks`.
 - Open `/music/tracks`, `/music/artists`, `/music/albums`, and
   `/music/playlists` and verify paginated loading while scrolling.
 - Add and remove favorites, reopen the page, and verify PostgreSQL-backed local
@@ -550,6 +570,13 @@ WebSocket events are documented in
 - Hover a favorite track cover on `/music` or an artist page, start playback,
   and verify the global bottom player persists across routes and only one track
   plays at a time.
+- Navigate between Home, Медиатека, media list/detail pages, and admin
+  settings within `staleTime`; verify cached data renders immediately without
+  repeated `/api/music/*` requests, while mutations and WebSocket updates patch
+  the shared cache.
+- Add/remove a favorite and verify the UI updates immediately from the mutation
+  response and derived counts/lists refresh; deny or fail a request and verify
+  the existing inline error and retry behavior remains.
 - Add a track favorite and verify progress updates over the WebSocket, the MP3
   appears in S3, `FavoriteTrack.s3Key` is populated, and analysis results are
   stored on the track row.

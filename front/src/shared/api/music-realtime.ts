@@ -1,7 +1,9 @@
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch, type WatchStopHandle } from 'vue'
+import { useQueryClient } from '@tanstack/vue-query'
 import { io, type Socket } from 'socket.io-client'
 import type { FavoriteTrackProgress, MusicSnapshot } from './music'
 import { getAccessToken } from './client'
+import { applyMusicSnapshot, applyMusicTrack } from './music-cache'
 
 export interface MusicRealtimeHandlers {
     onSnapshot?: (snapshot: MusicSnapshot) => void
@@ -18,9 +20,16 @@ export function useMusicRealtime(
 ) {
     const connected = ref(false)
     let socket: Socket | undefined
+    let stopEnabledWatch: WatchStopHandle | undefined
 
-    onMounted(() => {
-        if (!(options.enabled?.() ?? true)) return
+    function disconnect() {
+        socket?.disconnect()
+        socket = undefined
+        connected.value = false
+    }
+
+    function connect() {
+        if (socket) return
         const websocketUrl =
             import.meta.env.VITE_WS_URL ||
             (import.meta.env.VITE_API_URL?.startsWith('http')
@@ -28,7 +37,7 @@ export function useMusicRealtime(
                 : window.location.origin)
         socket = io(`${websocketUrl}/updates`, {
             transports: ['websocket'],
-            auth: { token: getAccessToken() ?? '' },
+            auth: (callback) => callback({ token: getAccessToken() ?? '' }),
         })
         socket.on('connect', () => {
             connected.value = true
@@ -43,11 +52,34 @@ export function useMusicRealtime(
             handlers.onTrack?.(track)
         })
         socket.emit('subscribe-music')
+    }
+
+    onMounted(() => {
+        stopEnabledWatch = watch(
+            () => options.enabled?.() ?? true,
+            (enabled) => {
+                if (enabled) connect()
+                else disconnect()
+            },
+            { immediate: true }
+        )
     })
 
     onUnmounted(() => {
-        socket?.disconnect()
+        stopEnabledWatch?.()
+        disconnect()
     })
 
     return { connected }
+}
+
+export function useMusicCacheRealtime(options: MusicRealtimeOptions = {}) {
+    const queryClient = useQueryClient()
+    return useMusicRealtime(
+        {
+            onSnapshot: (snapshot) => applyMusicSnapshot(queryClient, snapshot),
+            onTrack: (track) => applyMusicTrack(queryClient, track),
+        },
+        options
+    )
 }

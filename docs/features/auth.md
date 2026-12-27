@@ -28,6 +28,9 @@ managed directly in the database.
 - The frontend API client automatically attaches the access token and retries
   one failed (`401`) request after refreshing the token. If refresh fails, the
   session is cleared and the user is redirected to `/login`.
+- The frontend query cache is cleared on login, logout, explicit session clear,
+  failed session restore, and unauthorized-triggered session clear, so cached
+  data never leaks between accounts (see [request-caching.md](./request-caching.md)).
 - The header shows an icon-only user button (no email, no logout) that opens
   `/profile`. The profile page shows a basic user card with the signed-in
   email, role, and the logout button. The «Настройки» link and nested
@@ -75,6 +78,7 @@ managed directly in the database.
   `front/src/pages/settings/ui/SettingsLayout.vue`,
   `SettingsFeatureFlagsPage.vue`, `SettingsAllTracksPage.vue`
 - WebSocket token handshake: `front/src/shared/api/music-realtime.ts`
+- Query cache client and reset helper: `front/src/shared/api/query-client.ts`
 
 ## Backend implementation
 
@@ -110,6 +114,9 @@ managed directly in the database.
 - Verify the header user icon opens `/profile`, logout is only on the profile
   page, and `user@gmail.com` does not see «Настройки» and is redirected away
   from `/settings` and its child routes.
+- Log out and sign in as another account; verify cached favorites, settings,
+  and pages from the previous session are cleared and the new account requests
+  its own data.
 
 ## Known limitations
 
@@ -118,7 +125,8 @@ managed directly in the database.
 - No registration, email confirmation, or password recovery flows exist.
 - Access tokens are stateless and remain valid until expiry after logout;
   refresh tokens are revoked.
-- Realtime sockets authenticate once on connection and are not automatically
-  reconnected with a refreshed access token.
+- Realtime sockets authenticate on connection/reconnection; an already
+  connected socket is not reauthenticated when the access token refreshes, but
+  a reconnect performs the handshake with the latest stored access token.
 - Favorite artists and playlists remain global; only track lists are
   per-user.

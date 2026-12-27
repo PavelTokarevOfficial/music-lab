@@ -1,30 +1,30 @@
 import { computed } from 'vue'
 import {
     fetchHomeSection,
+    musicKeys,
     type DeezerAlbum,
     type DeezerArtist,
     type DeezerChartPlaylist,
     type DeezerGenre,
     type DeezerTrack,
     type HomeSectionKey,
+    type PagedResult,
 } from '@/shared/api'
 import type { ArtistGridItem } from '@/entities/artist'
 import type { MediaGridItem } from '@/shared/ui/media-grid'
-import { usePaginatedList } from '@/shared/lib/use-paginated-list'
+import { usePaginatedQuery } from '@/shared/lib/use-paginated-query'
 import { useDeezerTrackActions } from './use-deezer-track-actions'
 
 const HOME_TRACK_PAGE_LIMIT = 12
 const HOME_SECTION_PAGE_LIMIT = 10
 
-function useHomeSectionList<T>(
-    section: HomeSectionKey,
-    limit: number,
-    enabled: () => boolean
-) {
-    return usePaginatedList<T>(
-        (offset) => fetchHomeSection<T>(section, { index: offset, limit }),
-        { errorMessage: 'Не удалось загрузить данные Deezer', enabled }
-    )
+function useHomeSectionList<T>(section: HomeSectionKey, limit: number, enabled: () => boolean) {
+    return usePaginatedQuery<PagedResult<T>>({
+        queryKey: musicKeys.homeSection(section, limit),
+        fetchPage: (offset) => fetchHomeSection<T>(section, { index: offset, limit }),
+        errorMessage: 'Не удалось загрузить данные Deezer',
+        enabled,
+    })
 }
 
 export function useHomeTracksList(enabled: () => boolean = () => true) {
@@ -39,11 +39,7 @@ export function useHomeTracksList(enabled: () => boolean = () => true) {
 }
 
 export function useHomeArtistsList(enabled: () => boolean = () => true) {
-    const list = useHomeSectionList<DeezerArtist>(
-        'artists',
-        HOME_SECTION_PAGE_LIMIT,
-        enabled
-    )
+    const list = useHomeSectionList<DeezerArtist>('artists', HOME_SECTION_PAGE_LIMIT, enabled)
     const artists = computed<ArtistGridItem[]>(() =>
         list.items.value.map((artist) => ({
             id: String(artist.id),
@@ -69,11 +65,7 @@ export function useHomeAlbumsList(enabled: () => boolean = () => true) {
 }
 
 export function useHomeChartsList(enabled: () => boolean = () => true) {
-    const list = useHomeSectionList<DeezerChartPlaylist>(
-        'charts',
-        HOME_SECTION_PAGE_LIMIT,
-        enabled
-    )
+    const list = useHomeSectionList<DeezerChartPlaylist>('charts', HOME_SECTION_PAGE_LIMIT, enabled)
     const chartItems = computed<MediaGridItem[]>(() =>
         list.items.value.map((chart) => ({
             id: `chart-${chart.id}`,
@@ -86,13 +78,8 @@ export function useHomeChartsList(enabled: () => boolean = () => true) {
     return { ...list, chartItems }
 }
 
-
 export function useHomeGenresList(enabled: () => boolean = () => true) {
-    const list = useHomeSectionList<DeezerGenre>(
-        'genres',
-        HOME_SECTION_PAGE_LIMIT,
-        enabled
-    )
+    const list = useHomeSectionList<DeezerGenre>('genres', HOME_SECTION_PAGE_LIMIT, enabled)
     const genreItems = computed<MediaGridItem[]>(() =>
         list.items.value.map((genre) => ({
             id: `genre-${genre.id}`,

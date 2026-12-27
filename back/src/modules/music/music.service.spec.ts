@@ -162,6 +162,68 @@ describe('MusicService Deezer details', () => {
     expect(result.tracks[0].album).toMatchObject({ id: 10, title: 'Album', cover_medium: 'cover' });
   });
 
+  it('recovers the requested album details when Deezer returns another album payload', async () => {
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url === 'https://api.deezer.com/album/331818647/tracks?limit=500') {
+        return {
+          ok: true,
+          json: async () => ({
+            total: 32,
+            data: [{ id: 1809158117, title: 'Ferris Wheel', artist: { id: 416239, name: 'Imagine Dragons' } }],
+          }),
+        };
+      }
+      if (url === 'https://api.deezer.com/track/1809158117') {
+        return {
+          ok: true,
+          json: async () => ({
+            id: 1809158117,
+            title: 'Ferris Wheel',
+            artist: { id: 416239, name: 'Imagine Dragons' },
+            album: {
+              id: 331818647,
+              title: 'Mercury - Acts 1 & 2',
+              cover_medium: 'mercury-cover',
+            },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          id: 591799552,
+          title: 'Arcane League of Legends',
+          artist: { id: 563816, name: 'Arcane' },
+          tracks: { data: [{ id: 2817563312, title: 'Playground' }] },
+        }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await createService().getDeezerAlbum('331818647');
+
+    expect(result.album).toMatchObject({
+      id: 331818647,
+      title: 'Mercury - Acts 1 & 2',
+      nb_tracks: 32,
+      artist: { id: 416239, name: 'Imagine Dragons' },
+    });
+    expect(result.tracks).toEqual([
+      expect.objectContaining({
+        id: 1809158117,
+        title: 'Ferris Wheel',
+        album: expect.objectContaining({
+          id: 331818647,
+          title: 'Mercury - Acts 1 & 2',
+          cover_medium: 'mercury-cover',
+        }),
+      }),
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith('https://api.deezer.com/album/331818647');
+    expect(fetchMock).toHaveBeenCalledWith('https://api.deezer.com/album/331818647/tracks?limit=500');
+    expect(fetchMock).toHaveBeenCalledWith('https://api.deezer.com/track/1809158117');
+  });
+
   it('returns Deezer genre details with top tracks and artists', async () => {
     const artists = Array.from({ length: 12 }, (_, index) => ({
       id: index + 1,

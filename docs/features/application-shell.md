@@ -60,6 +60,11 @@ Provide the shared page layout and navigation between the main application pages
   content pane.
 - Vue Router changes the page displayed below the header.
 - Routes are lazy-loaded.
+- API data is cached in memory through `@tanstack/vue-query` (see
+  [request-caching.md](./request-caching.md)), so navigating between pages
+  within `staleTime` reuses cached data instead of repeating requests. The
+  cache is cleared on login/logout/session loss, and global realtime updates
+  patch cached music data directly.
 - The old Music Lab testing page and its header tab were removed.
 
 ## Routes
@@ -126,8 +131,13 @@ is added later.
   `TrackInfoPanel.vue`, and `front/src/pages/music/model/use-cover-palette.ts`
 - Presentational media components: `front/src/entities/track/`,
   `front/src/entities/artist/`, `front/src/shared/ui/media-grid/`
-- Paginated/infinite scroll helpers: `front/src/shared/lib/use-paginated-list.ts`,
+- Paginated/infinite scroll helpers:
+  `front/src/shared/lib/use-paginated-query.ts`,
   `front/src/shared/lib/use-infinite-scroll.ts`
+- Shared request cache, query keys, and cache helpers:
+  `front/src/shared/api/query-client.ts`,
+  `front/src/shared/api/query-keys.ts`,
+  `front/src/shared/api/music-cache.ts`
 - Profile page: `front/src/pages/profile/ui/ProfilePage.vue`
 - Settings layout, pages, and Data Table: `front/src/pages/settings/ui/SettingsLayout.vue`, `front/src/pages/settings/ui/SettingsFeatureFlagsPage.vue`, `front/src/pages/settings/ui/SettingsAllTracksPage.vue`, `front/src/pages/settings/model/use-admin-tracks.ts`, `front/src/pages/settings/ui/FeatureFlagsPanel.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
 - Vector representation panel and chart: `front/src/pages/home/ui/VectorRepresentationPanel.vue`, `front/src/pages/home/ui/VectorMapChart.vue`, `front/src/pages/home/model/use-vector-map.ts`
@@ -165,6 +175,9 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
   appears or disappears between main and inner pages. Verify no page renders a
   «← Назад ...» link in its content.
 - Verify that page navigation does not require a full reload.
+- Navigate between Home and Медиатека (and between settings sections) within
+  the cache lifetime and verify cached data renders without repeated requests;
+  see [request-caching.md](./request-caching.md).
 - Start a track and verify the bottom player persists while navigating
   between pages.
 - Verify the zinc gray background and amber accents across pages.
@@ -194,6 +207,9 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
   session; if a back target's data reloads with fewer items than before (for
   example unloaded infinite-scroll pages), restoration stops at the available
   content height.
+- The in-memory request cache is per browser tab and is not persisted across
+  full page reloads; non-realtime external data may be served from cache for up
+  to the 5-minute `staleTime` (see [request-caching.md](./request-caching.md)).
 
 ## Out of scope
 

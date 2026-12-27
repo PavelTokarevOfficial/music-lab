@@ -1,8 +1,9 @@
 import { computed, ref } from 'vue'
 import {
-    deleteTrackCompletely,
-    retryTrack,
-    setTrackAnalysis,
+    queryErrorMessage,
+    useDeleteTrackMutation,
+    useRetryTrackMutation,
+    useTrackAnalysisMutation,
     type AnalysisKind,
     type FavoriteTrackProgress,
 } from '@/shared/api'
@@ -10,6 +11,9 @@ import { useAuthStore } from '@/features/auth'
 
 export function useTrackAnalysisActions() {
     const auth = useAuthStore()
+    const analysisMutation = useTrackAnalysisMutation()
+    const retryMutation = useRetryTrackMutation()
+    const deleteMutation = useDeleteTrackMutation()
     const pendingActionKey = ref<string | null>(null)
     const deletingKey = ref<string | null>(null)
     const error = ref('')
@@ -20,10 +24,13 @@ export function useTrackAnalysisActions() {
         pendingActionKey.value = `${track.deezerId}:${kind}`
         error.value = ''
         try {
-            await setTrackAnalysis(track.deezerId, kind, 'start')
+            await analysisMutation.mutateAsync({
+                deezerId: track.deezerId,
+                kind,
+                action: 'start',
+            })
         } catch (reason) {
-            error.value =
-                reason instanceof Error ? reason.message : 'Не удалось запустить анализ'
+            error.value = queryErrorMessage(reason, 'Не удалось запустить анализ')
         } finally {
             pendingActionKey.value = null
         }
@@ -34,18 +41,15 @@ export function useTrackAnalysisActions() {
         pendingActionKey.value = `${track.deezerId}:download`
         error.value = ''
         try {
-            await retryTrack(track.deezerId)
+            await retryMutation.mutateAsync(track.deezerId)
         } catch (reason) {
-            error.value =
-                reason instanceof Error ? reason.message : 'Не удалось повторить скачивание'
+            error.value = queryErrorMessage(reason, 'Не удалось повторить скачивание')
         } finally {
             pendingActionKey.value = null
         }
     }
 
-    async function deleteTrackPermanently(
-        track: FavoriteTrackProgress
-    ): Promise<boolean> {
+    async function deleteTrackPermanently(track: FavoriteTrackProgress): Promise<boolean> {
         if (!isAdmin.value || deletingKey.value) return false
         if (
             !window.confirm(
@@ -57,11 +61,10 @@ export function useTrackAnalysisActions() {
         deletingKey.value = track.deezerId
         error.value = ''
         try {
-            await deleteTrackCompletely(track.deezerId)
+            await deleteMutation.mutateAsync(track.deezerId)
             return true
         } catch (reason) {
-            error.value =
-                reason instanceof Error ? reason.message : 'Не удалось удалить трек из базы'
+            error.value = queryErrorMessage(reason, 'Не удалось удалить трек из базы')
             return false
         } finally {
             deletingKey.value = null

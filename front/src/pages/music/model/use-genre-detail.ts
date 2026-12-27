@@ -1,6 +1,9 @@
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
 import {
     fetchDeezerGenre,
+    musicKeys,
+    queryErrorMessage,
     type DeezerArtist,
     type DeezerGenre,
     type DeezerTrack,
@@ -10,19 +13,23 @@ import { useDeezerTrackActions } from './use-deezer-track-actions'
 
 export function useGenreDetail(genreId: () => string) {
     const actions = useDeezerTrackActions()
-    const genre = ref<DeezerGenre | null>(null)
-    const tracks = ref<DeezerTrack[]>([])
-    const artists = ref<DeezerArtist[]>([])
-    const loading = ref(true)
-    const error = ref('')
-    let requestId = 0
+    const enabled = computed(() => Boolean(genreId()))
+    const query = useQuery({
+        queryKey: computed(() => musicKeys.deezerGenre(genreId())),
+        queryFn: () => fetchDeezerGenre(genreId()),
+        enabled,
+    })
 
+    const genre = computed<DeezerGenre | null>(() => query.data.value?.genre ?? null)
+    const tracks = computed<DeezerTrack[]>(() => query.data.value?.tracks ?? [])
+    const artists = computed<DeezerArtist[]>(() => query.data.value?.artists ?? [])
+    const loading = computed(() => enabled.value && query.isPending.value)
+    const error = computed(() =>
+        query.error.value ? queryErrorMessage(query.error.value, 'Не удалось загрузить жанр') : ''
+    )
     const headerImage = computed(
         () =>
-            genre.value?.picture_big ||
-            genre.value?.picture_medium ||
-            genre.value?.picture ||
-            null
+            genre.value?.picture_big || genre.value?.picture_medium || genre.value?.picture || null
     )
     const artistItems = computed<ArtistGridItem[]>(() =>
         artists.value.map((artist) => ({
@@ -32,38 +39,9 @@ export function useGenreDetail(genreId: () => string) {
         }))
     )
 
-    async function load() {
-        const current = ++requestId
-        loading.value = true
-        error.value = ''
-        genre.value = null
-        tracks.value = []
-        artists.value = []
-        try {
-            const result = await fetchDeezerGenre(genreId())
-            if (current !== requestId) return
-            genre.value = result.genre
-            tracks.value = result.tracks ?? []
-            artists.value = result.artists ?? []
-        } catch (reason) {
-            if (current !== requestId) return
-            error.value =
-                reason instanceof Error ? reason.message : 'Не удалось загрузить жанр'
-        } finally {
-            if (current === requestId) loading.value = false
-        }
-    }
-
     function playTrack(track: DeezerTrack) {
         actions.playTrack(track, tracks.value)
     }
-
-    onMounted(() => {
-        void load()
-    })
-    watch(genreId, () => {
-        void load()
-    })
 
     return {
         genre,

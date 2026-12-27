@@ -1,11 +1,12 @@
-import { onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
 import {
     fetchDeezerAlbum,
     fetchLibraryAlbum,
-    useMusicRealtime,
+    musicKeys,
+    queryErrorMessage,
     type DeezerTrack,
     type FavoriteTrackProgress,
-    type MusicSnapshot,
 } from '@/shared/api'
 import { usePlayerStore } from '@/widgets/player'
 import { useDeezerTrackActions } from './use-deezer-track-actions'
@@ -20,75 +21,56 @@ export interface AlbumDetailHeader {
 export function useAlbumDetail(source: () => CatalogSource, albumId: () => string) {
     const player = usePlayerStore()
     const homeActions = useDeezerTrackActions()
-    const header = ref<AlbumDetailHeader | null>(null)
-    const homeTracks = ref<DeezerTrack[]>([])
-    const libraryTracks = ref<FavoriteTrackProgress[]>([])
-    const loading = ref(true)
-    const error = ref('')
-    let requestId = 0
-
-    function applyTrack(track: FavoriteTrackProgress) {
-        if (source() !== 'library') return
-        const index = libraryTracks.value.findIndex((item) => item.deezerId === track.deezerId)
-        if (index >= 0) {
-            libraryTracks.value[index] = { ...libraryTracks.value[index], ...track }
-        }
-    }
-
-    function applySnapshot(snapshot: MusicSnapshot) {
-        if (source() !== 'library') return
-        const byDeezerId = new Map(snapshot.tracks.map((track) => [track.deezerId, track]))
-        libraryTracks.value = libraryTracks.value.map(
-            (track) => byDeezerId.get(track.deezerId) ?? track
-        )
-    }
-
-    useMusicRealtime({
-        onSnapshot: applySnapshot,
-        onTrack: applyTrack,
+    const enabled = computed(() => Boolean(albumId()))
+    const homeQuery = useQuery({
+        queryKey: computed(() => musicKeys.deezerAlbum(albumId())),
+        queryFn: () => fetchDeezerAlbum(albumId()),
+        enabled: computed(() => enabled.value && source() === 'home'),
+    })
+    const libraryQuery = useQuery({
+        queryKey: computed(() => musicKeys.libraryAlbum(albumId())),
+        queryFn: () => fetchLibraryAlbum(albumId()),
+        enabled: computed(() => enabled.value && source() === 'library'),
     })
 
-    async function load() {
-        const current = ++requestId
-        loading.value = true
-        error.value = ''
-        header.value = null
-        homeTracks.value = []
-        libraryTracks.value = []
-        try {
-            if (source() === 'home') {
-                const result = await fetchDeezerAlbum(albumId())
-                if (current !== requestId) return
-                header.value = {
-                    title: result.album.title,
-                    subtitle: result.album.artist?.name,
-                    image:
-                        result.album.cover_big ||
-                        result.album.cover_medium ||
-                        result.album.cover ||
-                        null,
-                }
-                homeTracks.value = result.tracks ?? []
-            } else {
-                const result = await fetchLibraryAlbum(albumId())
-                if (current !== requestId) return
-                header.value = {
-                    title: result.album.title,
-                    subtitle: [result.album.artistName, `${result.album.trackCount} треков`]
-                        .filter(Boolean)
-                        .join(' · '),
-                    image: result.album.coverBig || result.album.coverMedium || null,
-                }
-                libraryTracks.value = result.tracks ?? []
+    const header = computed<AlbumDetailHeader | null>(() => {
+        if (source() === 'home') {
+            const result = homeQuery.data.value
+            if (!result) return null
+            return {
+                title: result.album.title,
+                subtitle: result.album.artist?.name,
+                image:
+                    result.album.cover_big ||
+                    result.album.cover_medium ||
+                    result.album.cover ||
+                    null,
             }
-        } catch (reason) {
-            if (current !== requestId) return
-            error.value =
-                reason instanceof Error ? reason.message : 'Не удалось загрузить альбом'
-        } finally {
-            if (current === requestId) loading.value = false
         }
-    }
+        const result = libraryQuery.data.value
+        if (!result) return null
+        return {
+            title: result.album.title,
+            subtitle: [result.album.artistName, `${result.album.trackCount} треков`]
+                .filter(Boolean)
+                .join(' · '),
+            image: result.album.coverBig || result.album.coverMedium || null,
+        }
+    })
+    const homeTracks = computed<DeezerTrack[]>(() =>
+        source() === 'home' ? (homeQuery.data.value?.tracks ?? []) : []
+    )
+    const libraryTracks = computed<FavoriteTrackProgress[]>(() =>
+        source() === 'library' ? (libraryQuery.data.value?.tracks ?? []) : []
+    )
+    const loading = computed(() => {
+        if (!enabled.value) return false
+        return source() === 'home' ? homeQuery.isPending.value : libraryQuery.isPending.value
+    })
+    const error = computed(() => {
+        const reason = source() === 'home' ? homeQuery.error.value : libraryQuery.error.value
+        return reason ? queryErrorMessage(reason, 'Не удалось загрузить альбом') : ''
+    })
 
     function playHomeTrack(track: DeezerTrack) {
         homeActions.playTrack(track, homeTracks.value)
@@ -97,13 +79,6 @@ export function useAlbumDetail(source: () => CatalogSource, albumId: () => strin
     function playLibraryTrack(track: FavoriteTrackProgress) {
         player.playFromQueue(libraryTracks.value, track)
     }
-
-    onMounted(() => {
-        void load()
-    })
-    watch([source, albumId], () => {
-        void load()
-    })
 
     return {
         header,

@@ -1,11 +1,12 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
 import {
-    addFavoriteArtist,
-    addFavoriteTrack,
-    fetchFavorites,
-    removeFavoriteArtist,
-    removeFavoriteTrack,
+    musicKeys,
+    queryErrorMessage,
     searchMusic,
+    useFavoriteArtistMutation,
+    useFavoriteTrackMutation,
+    useFavoritesQuery,
     type DeezerArtist,
     type DeezerTrack,
     type FavoriteArtist,
@@ -40,16 +41,21 @@ export interface MusicSearchOptions {
 
 export function useMusicSearch(options: MusicSearchOptions) {
     const query = ref('')
-    const searching = ref(false)
-    const loadingFavorites = ref(false)
-    const favoritesLoaded = ref(false)
-    const error = ref('')
-    const deezerArtists = ref<DeezerArtist[]>([])
-    const deezerTracks = ref<DeezerTrack[]>([])
-    const favoriteArtists = ref<FavoriteArtist[]>([])
-    const favoriteTracks = ref<FavoriteTrackProgress[]>([])
+    const displayQuery = ref('')
+    const actionError = ref('')
+    const favoritesQuery = useFavoritesQuery()
+    const favoriteArtistMutation = useFavoriteArtistMutation()
+    const favoriteTrackMutation = useFavoriteTrackMutation()
     let searchTimer: ReturnType<typeof setTimeout> | undefined
-    let searchRequest = 0
+
+    const searchEnabled = computed(
+        () => options.scope() === 'deezer' && displayQuery.value.length > 0
+    )
+    const searchQuery = useQuery({
+        queryKey: computed(() => musicKeys.search(displayQuery.value)),
+        queryFn: () => searchMusic(displayQuery.value),
+        enabled: searchEnabled,
+    })
 
     const title = computed(() =>
         options.scope() === 'deezer' ? 'Глобальный поиск' : 'Поиск по медиатеке'
@@ -59,9 +65,40 @@ export function useMusicSearch(options: MusicSearchOptions) {
         options.scope() === 'deezer' ? 'Исполнители и треки Deezer' : 'Поиск в медиатеке'
     )
 
+    const searching = computed(
+        () => searchEnabled.value && (searchQuery.isPending.value || searchQuery.isFetching.value)
+    )
+    const loadingFavorites = computed(
+        () =>
+            !favoritesQuery.data.value &&
+            (favoritesQuery.isPending.value || favoritesQuery.isFetching.value)
+    )
     const loading = computed(() => searching.value || loadingFavorites.value)
+    const error = computed(() => {
+        if (actionError.value) return actionError.value
+        if (searchEnabled.value && searchQuery.error.value) {
+            return queryErrorMessage(searchQuery.error.value, 'Ошибка поиска')
+        }
+        if (!searchEnabled.value && favoritesQuery.error.value) {
+            return queryErrorMessage(favoritesQuery.error.value, 'Ошибка загрузки')
+        }
+        return ''
+    })
     const normalizedQuery = computed(() => query.value.trim().toLowerCase())
     const hasQuery = computed(() => normalizedQuery.value.length > 0)
+
+    const favoriteArtists = computed<FavoriteArtist[]>(
+        () => favoritesQuery.data.value?.artists ?? []
+    )
+    const favoriteTracks = computed<FavoriteTrackProgress[]>(
+        () => favoritesQuery.data.value?.tracks ?? []
+    )
+    const deezerArtists = computed<DeezerArtist[]>(() =>
+        searchEnabled.value ? (searchQuery.data.value?.artists ?? []) : []
+    )
+    const deezerTracks = computed<DeezerTrack[]>(() =>
+        searchEnabled.value ? (searchQuery.data.value?.tracks ?? []) : []
+    )
 
     const favoriteArtistIds = computed(
         () => new Set(favoriteArtists.value.map((artist) => artist.deezerId))
@@ -128,50 +165,36 @@ export function useMusicSearch(options: MusicSearchOptions) {
         }))
     })
 
-    async function loadFavorites(silent = false) {
-        const showLoader = !silent && !favoritesLoaded.value
-        if (showLoader) loadingFavorites.value = true
-        try {
-            const result = await fetchFavorites()
-            favoriteArtists.value = result.artists ?? []
-            favoriteTracks.value = result.tracks ?? []
-            favoritesLoaded.value = true
-        } catch (reason) {
-            error.value = reason instanceof Error ? reason.message : 'Ошибка загрузки'
-        } finally {
-            if (showLoader) loadingFavorites.value = false
+    async function loadFavorites(_silent = false) {
+        if (!favoritesQuery.data.value) {
+            if (!favoritesQuery.isFetching.value) await favoritesQuery.refetch()
+            return
+        }
+        if (favoritesQuery.isStale.value && !favoritesQuery.isFetching.value) {
+            await favoritesQuery.refetch()
         }
     }
 
     async function runSearch() {
         if (options.scope() !== 'deezer') return
         const value = query.value.trim()
-        const requestId = ++searchRequest
-        if (!value) {
-            deezerArtists.value = []
-            deezerTracks.value = []
-            searching.value = false
+        actionError.value = ''
+        if (displayQuery.value === value) {
+            if (value && (searchQuery.isError.value || searchQuery.isStale.value)) {
+                await searchQuery.refetch()
+            }
             return
         }
-        searching.value = true
-        error.value = ''
-        try {
-            const result = await searchMusic(value)
-            if (requestId !== searchRequest) return
-            deezerArtists.value = result.artists ?? []
-            deezerTracks.value = result.tracks ?? []
-        } catch (reason) {
-            if (requestId !== searchRequest) return
-            error.value = reason instanceof Error ? reason.message : 'Ошибка поиска'
-        } finally {
-            if (requestId === searchRequest) searching.value = false
-        }
+        displayQuery.value = value
     }
 
     function scheduleSearch() {
         if (searchTimer) clearTimeout(searchTimer)
         if (options.scope() !== 'deezer') return
-        searchTimer = setTimeout(runSearch, 300)
+        searchTimer = setTimeout(() => {
+            searchTimer = undefined
+            void runSearch()
+        }, 300)
     }
 
     function onQueryInput(value: string | number) {
@@ -186,15 +209,20 @@ export function useMusicSearch(options: MusicSearchOptions) {
         const isFavorite = favoriteArtistIds.value.has(id)
         try {
             if (isFavorite) {
-                await removeFavoriteArtist(id)
+                await favoriteArtistMutation.mutateAsync({
+                    action: 'remove',
+                    deezerId: id,
+                })
             } else {
-                await addFavoriteArtist(artist)
+                await favoriteArtistMutation.mutateAsync({
+                    action: 'add',
+                    artist,
+                })
             }
-            error.value = ''
-            await loadFavorites(true)
+            actionError.value = ''
             options.onFavoritesChanged?.('artists')
         } catch (reason) {
-            error.value = reason instanceof Error ? reason.message : 'Не удалось изменить избранное'
+            actionError.value = queryErrorMessage(reason, 'Не удалось изменить избранное')
         }
     }
 
@@ -205,20 +233,25 @@ export function useMusicSearch(options: MusicSearchOptions) {
         const isFavorite = favoriteTrackIds.value.has(id)
         try {
             if (isFavorite) {
-                await removeFavoriteTrack(id)
+                await favoriteTrackMutation.mutateAsync({
+                    action: 'remove',
+                    deezerId: id,
+                })
             } else {
-                await addFavoriteTrack(track)
+                await favoriteTrackMutation.mutateAsync({
+                    action: 'add',
+                    track,
+                })
             }
-            error.value = ''
-            await loadFavorites(true)
+            actionError.value = ''
             options.onFavoritesChanged?.('tracks')
         } catch (reason) {
-            error.value = reason instanceof Error ? reason.message : 'Не удалось изменить избранное'
+            actionError.value = queryErrorMessage(reason, 'Не удалось изменить избранное')
         }
     }
 
     function prepareOpen() {
-        error.value = ''
+        actionError.value = ''
         void loadFavorites()
         if (options.scope() === 'deezer' && query.value.trim()) {
             void runSearch()

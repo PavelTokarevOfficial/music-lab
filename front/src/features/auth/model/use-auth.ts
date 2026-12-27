@@ -6,6 +6,7 @@ import {
     hasAuthTokens,
     loginRequest,
     logoutRequest,
+    resetQueryCache,
     setAuthTokens,
     type AuthUser,
 } from '@/shared/api'
@@ -25,12 +26,12 @@ export const useAuthStore = defineStore('auth', () => {
         error.value = ''
         try {
             const tokens = await loginRequest(email, password)
+            resetQueryCache()
             setAuthTokens(tokens.accessToken, tokens.refreshToken)
             user.value = tokens.user
             initialized.value = true
         } catch (reason) {
-            error.value =
-                reason instanceof Error ? reason.message : 'Не удалось войти'
+            error.value = reason instanceof Error ? reason.message : 'Не удалось войти'
             throw reason
         } finally {
             loading.value = false
@@ -46,6 +47,7 @@ export const useAuthStore = defineStore('auth', () => {
             clearAuthTokens()
             user.value = null
             initialized.value = true
+            resetQueryCache()
         }
     }
 
@@ -63,6 +65,7 @@ export const useAuthStore = defineStore('auth', () => {
             } catch {
                 clearAuthTokens()
                 user.value = null
+                resetQueryCache()
             } finally {
                 initialized.value = true
                 restorePromise = null
@@ -75,6 +78,7 @@ export const useAuthStore = defineStore('auth', () => {
         clearAuthTokens()
         user.value = null
         initialized.value = true
+        resetQueryCache()
     }
 
     return {
