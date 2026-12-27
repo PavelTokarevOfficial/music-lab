@@ -8,6 +8,10 @@ export const KAFKA_TOPICS = {
   analysisCompleted: 'music.analysis.completed',
   analysisFailed: 'music.analysis.failed',
   textAnalysisJobs: 'music.text-analysis.jobs',
+  vectorAnalysisJobs: 'music.vector-analysis.jobs',
+  vectorAnalysisProgress: 'music.vector-analysis.progress',
+  vectorAnalysisCompleted: 'music.vector-analysis.completed',
+  vectorAnalysisFailed: 'music.vector-analysis.failed',
 } as const;
 
 export interface DownloadJob {
@@ -84,4 +88,19 @@ export interface TextAnalysisJob {
   deezerId: string;
   s3Key: string;
   runId: string;
+}
+
+export interface VectorAnalysisJob {
+  trackId: string;
+  deezerId: string;
+  s3Key: string;
+  runId: string;
+}
+
+export interface VectorAnalysisCompleted {
+  trackId: string;
+  deezerId: string;
+  runId: string;
+  embedding: number[];
+  processingTimeMs: number;
 }

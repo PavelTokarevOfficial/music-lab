@@ -1,8 +1,33 @@
-export { apiUrl, jsonRequest, request } from './client'
+export {
+    apiUrl,
+    clearAuthTokens,
+    getAccessToken,
+    getRefreshToken,
+    hasAuthTokens,
+    jsonRequest,
+    publicJsonRequest,
+    publicRequest,
+    request,
+    setAuthTokens,
+    setUnauthorizedHandler,
+} from './client'
+export {
+    fetchCurrentUser,
+    loginRequest,
+    logoutRequest,
+    refreshTokenRequest,
+    revokeRefreshTokenRequest,
+} from './auth'
+export type {
+    AuthTokensResponse,
+    AuthUser,
+    UserRole,
+} from './auth'
 export {
     addFavoriteArtist,
     addFavoritePlaylist,
     addFavoriteTrack,
+    deleteTrackCompletely,
     fetchArtistDetail,
     fetchDeezerAlbum,
     fetchDeezerGenre,
@@ -16,6 +41,7 @@ export {
     fetchLibraryPlaylist,
     fetchLibraryPlaylists,
     fetchLibraryTracks,
+    fetchVectorMap,
     removeFavoriteArtist,
     removeFavoritePlaylist,
     removeFavoriteTrack,
@@ -51,6 +77,10 @@ export type {
     QueueStats,
     TextAnalysisStatus,
     TrackProcessingStatus,
+    VectorAnalysisStatus,
+    VectorMapNeighbor,
+    VectorMapPoint,
+    VectorMapResult,
 } from './music'
 export { useMusicRealtime } from './music-realtime'
 export type { MusicRealtimeHandlers, MusicRealtimeOptions } from './music-realtime'

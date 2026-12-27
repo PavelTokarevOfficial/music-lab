@@ -5,7 +5,7 @@ import {
   OnApplicationBootstrap,
   OnModuleInit,
 } from '@nestjs/common';
-import type { FavoriteTrack } from '@prisma/client';
+import type { Track } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -23,6 +23,8 @@ import {
   type DownloadJob,
   type DownloadProgress,
   type TextAnalysisJob,
+  type VectorAnalysisCompleted,
+  type VectorAnalysisJob,
 } from '../../infrastructure/kafka/kafka.topics.js';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service.js';
 import { S3Service } from '../../infrastructure/s3/s3.service.js';
@@ -34,7 +36,7 @@ const API_GROUP_ID = process.env.API_KAFKA_GROUP_ID ?? 'music-lab-api';
 const STALE_JOB_MS = Number(process.env.STALE_JOB_MS ?? 15 * 60 * 1000);
 const WORKER_TIMEOUT_MS = 5_000;
 
-type AnalysisKind = 'genre' | 'text';
+type AnalysisKind = 'genre' | 'text' | 'vector';
 
 @Injectable()
 export class TrackProcessingService
@@ -45,6 +47,8 @@ export class TrackProcessingService
     process.env.GENRE_ANALYSIS_URL ?? 'http://localhost:8001';
   private readonly textAnalysisUrl =
     process.env.TEXT_ANALYSIS_URL ?? 'http://localhost:8002';
+  private readonly vectorAnalysisUrl =
+    process.env.VECTOR_ANALYSIS_URL ?? 'http://localhost:8003';
 
   constructor(
     private readonly prisma: PrismaService,
@@ -86,6 +90,21 @@ export class TrackProcessingService
       `${API_GROUP_ID}-${KAFKA_TOPICS.analysisFailed}`,
       (event) => this.onAnalysisFailed(event),
     );
+    this.kafka.subscribe<AnalysisProgress>(
+      KAFKA_TOPICS.vectorAnalysisProgress,
+      `${API_GROUP_ID}-${KAFKA_TOPICS.vectorAnalysisProgress}`,
+      (event) => this.onVectorAnalysisProgress(event),
+    );
+    this.kafka.subscribe<VectorAnalysisCompleted>(
+      KAFKA_TOPICS.vectorAnalysisCompleted,
+      `${API_GROUP_ID}-${KAFKA_TOPICS.vectorAnalysisCompleted}`,
+      (event) => this.onVectorAnalysisCompleted(event),
+    );
+    this.kafka.subscribe<AnalysisFailed>(
+      KAFKA_TOPICS.vectorAnalysisFailed,
+      `${API_GROUP_ID}-${KAFKA_TOPICS.vectorAnalysisFailed}`,
+      (event) => this.onVectorAnalysisFailed(event),
+    );
   }
 
   async onApplicationBootstrap(): Promise<void> {
@@ -97,7 +116,7 @@ export class TrackProcessingService
     trackId: string,
     runId: string,
   ): Promise<{ shouldRun: boolean }> {
-    const track = await this.prisma.favoriteTrack.findUnique({
+    const track = await this.prisma.track.findUnique({
       where: { id: trackId },
     });
     if (type === 'genre') {
@@ -109,23 +128,33 @@ export class TrackProcessingService
         ),
       };
     }
+    if (type === 'text') {
+      return {
+        shouldRun: Boolean(
+          track &&
+            (track.textAnalysisStatus === 'QUEUED' ||
+              track.textAnalysisStatus === 'RUNNING') &&
+            track.textAnalysisRunId === runId,
+        ),
+      };
+    }
     return {
       shouldRun: Boolean(
         track &&
-          (track.textAnalysisStatus === 'QUEUED' ||
-            track.textAnalysisStatus === 'RUNNING') &&
-          track.textAnalysisRunId === runId,
+          (track.vectorAnalysisStatus === 'QUEUED' ||
+            track.vectorAnalysisStatus === 'RUNNING') &&
+          track.vectorAnalysisRunId === runId,
       ),
     };
   }
 
-  async stopTrackGenre(track: FavoriteTrack): Promise<FavoriteTrack> {
+  async stopTrackGenre(track: Track): Promise<Track> {
     if (track.status === 'STOPPED') return track;
     if (track.status !== 'ANALYZING' && track.status !== 'DOWNLOADED') {
       throw new BadRequestException('Анализ жанра не запущен');
     }
     const previousRunId = track.analysisRunId;
-    const updated = await this.prisma.favoriteTrack.update({
+    const updated = await this.prisma.track.update({
       where: { id: track.id },
       data: {
         status: 'STOPPED',
@@ -136,12 +165,12 @@ export class TrackProcessingService
       },
     });
     await this.cancelWorkerJob('genre', track.id, previousRunId);
-    this.library.broadcastTrack(updated);
+    await this.library.broadcastTrack(updated);
     await this.library.broadcast();
     return updated;
   }
 
-  async startTrackGenre(track: FavoriteTrack): Promise<FavoriteTrack> {
+  async startTrackGenre(track: Track): Promise<Track> {
     if (track.status === 'ANALYZING' || track.status === 'COMPLETED') {
       return track;
     }
@@ -151,12 +180,12 @@ export class TrackProcessingService
     return this.enqueueAnalysis(track);
   }
 
-  async resetTrackGenre(track: FavoriteTrack): Promise<FavoriteTrack> {
+  async resetTrackGenre(track: Track): Promise<Track> {
     if (!track.s3Key) {
       throw new BadRequestException('Аудио ещё не скачано');
     }
     const previousRunId = track.analysisRunId;
-    const updated = await this.prisma.favoriteTrack.update({
+    const updated = await this.prisma.track.update({
       where: { id: track.id },
       data: {
         status: 'DOWNLOADED',
@@ -171,12 +200,12 @@ export class TrackProcessingService
       },
     });
     await this.cancelWorkerJob('genre', track.id, previousRunId);
-    this.library.broadcastTrack(updated);
+    await this.library.broadcastTrack(updated);
     await this.library.broadcast();
     return updated;
   }
 
-  async stopTrackText(track: FavoriteTrack): Promise<FavoriteTrack> {
+  async stopTrackText(track: Track): Promise<Track> {
     if (track.textAnalysisStatus === 'STOPPED') return track;
     if (
       track.textAnalysisStatus !== 'QUEUED' &&
@@ -185,7 +214,7 @@ export class TrackProcessingService
       throw new BadRequestException('Анализ текста не запущен');
     }
     const previousRunId = track.textAnalysisRunId;
-    const updated = await this.prisma.favoriteTrack.update({
+    const updated = await this.prisma.track.update({
       where: { id: track.id },
       data: {
         textAnalysisStatus: 'STOPPED',
@@ -196,12 +225,12 @@ export class TrackProcessingService
       },
     });
     await this.cancelWorkerJob('text', track.id, previousRunId);
-    this.library.broadcastTrack(updated);
+    await this.library.broadcastTrack(updated);
     await this.library.broadcast();
     return updated;
   }
 
-  async startTrackText(track: FavoriteTrack): Promise<FavoriteTrack> {
+  async startTrackText(track: Track): Promise<Track> {
     if (
       track.textAnalysisStatus === 'QUEUED' ||
       track.textAnalysisStatus === 'RUNNING' ||
@@ -215,10 +244,10 @@ export class TrackProcessingService
     return (await this.enqueueTextAnalysis(track)) ?? track;
   }
 
-  async resetTrackText(track: FavoriteTrack): Promise<FavoriteTrack> {
+  async resetTrackText(track: Track): Promise<Track> {
     const previousRunId = track.textAnalysisRunId;
     const previousS3Key = track.textAnalysisS3Key;
-    const updated = await this.prisma.favoriteTrack.update({
+    const updated = await this.prisma.track.update({
       where: { id: track.id },
       data: {
         textAnalysisStatus: 'NOT_STARTED',
@@ -243,16 +272,76 @@ export class TrackProcessingService
         );
       }
     }
-    this.library.broadcastTrack(updated);
+    await this.library.broadcastTrack(updated);
+    await this.library.broadcast();
+    return updated;
+  }
+
+  async stopTrackVector(track: Track): Promise<Track> {
+    if (track.vectorAnalysisStatus === 'STOPPED') return track;
+    if (
+      track.vectorAnalysisStatus !== 'QUEUED' &&
+      track.vectorAnalysisStatus !== 'RUNNING'
+    ) {
+      throw new BadRequestException('Анализ векторного представления не запущен');
+    }
+    const previousRunId = track.vectorAnalysisRunId;
+    const updated = await this.prisma.track.update({
+      where: { id: track.id },
+      data: {
+        vectorAnalysisStatus: 'STOPPED',
+        vectorAnalysisProgress: 0,
+        vectorAnalysisStage: 'Остановлено',
+        vectorAnalysisError: null,
+        vectorAnalysisRunId: null,
+      },
+    });
+    await this.cancelWorkerJob('vector', track.id, previousRunId);
+    await this.library.broadcastTrack(updated);
+    await this.library.broadcast();
+    return updated;
+  }
+
+  async startTrackVector(track: Track): Promise<Track> {
+    if (
+      track.vectorAnalysisStatus === 'QUEUED' ||
+      track.vectorAnalysisStatus === 'RUNNING' ||
+      track.vectorAnalysisStatus === 'COMPLETED'
+    ) {
+      return track;
+    }
+    if (!track.s3Key) {
+      throw new BadRequestException('Аудио ещё не скачано');
+    }
+    return (await this.enqueueVectorAnalysis(track)) ?? track;
+  }
+
+  async resetTrackVector(track: Track): Promise<Track> {
+    const previousRunId = track.vectorAnalysisRunId;
+    const updated = await this.prisma.track.update({
+      where: { id: track.id },
+      data: {
+        vectorAnalysisStatus: 'NOT_STARTED',
+        vectorAnalysisProgress: 0,
+        vectorAnalysisStage: 'Queued',
+        vectorAnalysisError: null,
+        vectorAnalysisRunId: null,
+        vectorAnalysisProcessingTimeMs: null,
+        vectorAnalyzedAt: null,
+        vectorEmbedding: Prisma.JsonNull,
+      },
+    });
+    await this.cancelWorkerJob('vector', track.id, previousRunId);
+    await this.library.broadcastTrack(updated);
     await this.library.broadcast();
     return updated;
   }
 
   async enqueueDownload(
-    track: FavoriteTrack,
+    track: Track,
     notify = true,
-  ): Promise<FavoriteTrack> {
-    const updated = await this.prisma.favoriteTrack.update({
+  ): Promise<Track> {
+    const updated = await this.prisma.track.update({
       where: { id: track.id },
       data: {
         status: 'QUEUED',
@@ -279,9 +368,9 @@ export class TrackProcessingService
   }
 
   async enqueueAnalysis(
-    track: FavoriteTrack,
+    track: Track,
     notify = true,
-  ): Promise<FavoriteTrack> {
+  ): Promise<Track> {
     if (!track.s3Key) {
       const failed = await this.failTrack(
         track.id,
@@ -290,7 +379,7 @@ export class TrackProcessingService
       return failed ?? track;
     }
     const runId = randomUUID();
-    const updated = await this.prisma.favoriteTrack.update({
+    const updated = await this.prisma.track.update({
       where: { id: track.id },
       data: {
         status: 'ANALYZING',
@@ -319,7 +408,7 @@ export class TrackProcessingService
         }`,
       );
       await this.failTrack(updated.id, 'Could not enqueue analysis');
-      return (await this.prisma.favoriteTrack.findUnique({
+      return (await this.prisma.track.findUnique({
         where: { id: updated.id },
       })) ?? updated;
     }
@@ -327,7 +416,7 @@ export class TrackProcessingService
     return updated;
   }
 
-  async retry(track: FavoriteTrack): Promise<FavoriteTrack> {
+  async retry(track: Track): Promise<Track> {
     if (track.s3Key) {
       return this.enqueueAnalysis(track);
     }
@@ -335,22 +424,21 @@ export class TrackProcessingService
   }
 
   private async recover(): Promise<void> {
-    const tracks = await this.prisma.favoriteTrack.findMany({
+    const tracks = await this.prisma.track.findMany({
       where: {
         status: { in: ['QUEUED', 'DOWNLOADING', 'DOWNLOADED', 'ANALYZING'] },
       },
     });
-    if (!tracks.length) return;
     const now = Date.now();
     let recovered = 0;
-    for (const track of tracks) {
+    for (const track of tracks ?? []) {
       const stale = now - track.updatedAt.getTime() > STALE_JOB_MS;
       if (
         track.status === 'ANALYZING' &&
         track.genres !== null &&
         track.analysisPayload !== null
       ) {
-        const completed = await this.prisma.favoriteTrack.update({
+        await this.prisma.track.update({
           where: { id: track.id },
           data: {
             status: 'COMPLETED',
@@ -386,13 +474,22 @@ export class TrackProcessingService
         recovered += 1;
       }
     }
+    const staleVector = await this.prisma.track.findMany({
+      where: { vectorAnalysisStatus: { in: ['QUEUED', 'RUNNING'] } },
+    });
+    for (const track of staleVector ?? []) {
+      if (!track.s3Key) continue;
+      if (now - track.updatedAt.getTime() <= STALE_JOB_MS) continue;
+      await this.enqueueVectorAnalysis(track, false);
+      recovered += 1;
+    }
     if (recovered > 0) {
       this.logger.log(`Recovered ${recovered} queued track(s)`);
       await this.library.broadcast();
     }
   }
 
-  private async publishDownloadJob(track: FavoriteTrack): Promise<boolean> {
+  private async publishDownloadJob(track: Track): Promise<boolean> {
     const job: DownloadJob = {
       trackId: track.id,
       deezerId: track.deezerId,
@@ -413,7 +510,7 @@ export class TrackProcessingService
   }
 
   private async onDownloadProgress(event: DownloadProgress): Promise<void> {
-    const track = await this.prisma.favoriteTrack.findUnique({
+    const track = await this.prisma.track.findUnique({
       where: { id: event.trackId },
     });
     if (!track) return;
@@ -422,7 +519,7 @@ export class TrackProcessingService
     if (track.status === 'DOWNLOADING' && track.downloadProgress === percent) {
       return;
     }
-    const updated = await this.prisma.favoriteTrack.update({
+    const updated = await this.prisma.track.update({
       where: { id: track.id },
       data: {
         status: 'DOWNLOADING',
@@ -430,11 +527,11 @@ export class TrackProcessingService
         downloadError: null,
       },
     });
-    this.library.broadcastTrack(updated);
+    await this.library.broadcastTrack(updated);
   }
 
   private async onDownloadCompleted(event: DownloadCompleted): Promise<void> {
-    const track = await this.prisma.favoriteTrack.findUnique({
+    const track = await this.prisma.track.findUnique({
       where: { id: event.trackId },
     });
     if (!track) {
@@ -462,7 +559,7 @@ export class TrackProcessingService
         this.audioContentType(filename),
       );
       await rm(filePath, { force: true }).catch(() => undefined);
-      const updated = await this.prisma.favoriteTrack.update({
+      const updated = await this.prisma.track.update({
         where: { id: track.id },
         data: {
           s3Key,
@@ -472,7 +569,7 @@ export class TrackProcessingService
           downloadedAt: new Date(),
         },
       });
-      this.library.broadcastTrack(updated);
+      await this.library.broadcastTrack(updated);
       await this.startAutoAnalyses(updated);
     } catch (error) {
       const message =
@@ -490,7 +587,7 @@ export class TrackProcessingService
   }
 
   async startAutoAnalyses(
-    track: FavoriteTrack,
+    track: Track,
     notify = true,
   ): Promise<void> {
     if (!track.s3Key) return;
@@ -503,7 +600,7 @@ export class TrackProcessingService
     if (autoGenre) {
       await this.enqueueAnalysis(track, false);
     } else {
-      await this.prisma.favoriteTrack.update({
+      await this.prisma.track.update({
         where: { id: track.id },
         data: {
           status: 'STOPPED',
@@ -518,7 +615,7 @@ export class TrackProcessingService
       if (autoText) {
         await this.enqueueTextAnalysis(track, false);
       } else {
-        await this.prisma.favoriteTrack.update({
+        await this.prisma.track.update({
           where: { id: track.id },
           data: {
             textAnalysisStatus: 'STOPPED',
@@ -534,14 +631,14 @@ export class TrackProcessingService
   }
 
   private async onAnalysisProgress(event: AnalysisProgress): Promise<void> {
-    const track = await this.prisma.favoriteTrack.findUnique({
+    const track = await this.prisma.track.findUnique({
       where: { id: event.trackId },
     });
     if (!track) return;
     if (!event.runId || track.analysisRunId !== event.runId) return;
     if (track.status !== 'ANALYZING' && track.status !== 'DOWNLOADED') return;
     if (track.genres !== null && track.analysisPayload !== null) {
-      const reconciled = await this.prisma.favoriteTrack.updateMany({
+      const reconciled = await this.prisma.track.updateMany({
         where: {
           id: track.id,
           status: { in: ['ANALYZING', 'DOWNLOADED'] },
@@ -556,11 +653,11 @@ export class TrackProcessingService
         },
       });
       if (reconciled.count === 0) return;
-      const completed = await this.prisma.favoriteTrack.findUnique({
+      const completed = await this.prisma.track.findUnique({
         where: { id: track.id },
       });
       if (!completed) return;
-      this.library.broadcastTrack(completed);
+      await this.library.broadcastTrack(completed);
       return;
     }
     const percent = Math.max(0, Math.min(100, Math.round(event.percent)));
@@ -571,7 +668,7 @@ export class TrackProcessingService
     ) {
       return;
     }
-    const updatedCount = await this.prisma.favoriteTrack.updateMany({
+    const updatedCount = await this.prisma.track.updateMany({
       where: {
         id: track.id,
         status: { in: ['ANALYZING', 'DOWNLOADED'] },
@@ -585,21 +682,21 @@ export class TrackProcessingService
       },
     });
     if (updatedCount.count === 0) return;
-    const updated = await this.prisma.favoriteTrack.findUnique({
+    const updated = await this.prisma.track.findUnique({
       where: { id: track.id },
     });
     if (!updated) return;
-    this.library.broadcastTrack(updated);
+    await this.library.broadcastTrack(updated);
   }
 
   private async onAnalysisCompleted(event: AnalysisCompleted): Promise<void> {
-    const track = await this.prisma.favoriteTrack.findUnique({
+    const track = await this.prisma.track.findUnique({
       where: { id: event.trackId },
     });
     if (!track) return;
     if (!event.runId || track.analysisRunId !== event.runId) return;
     if (track.status !== 'ANALYZING' && track.status !== 'DOWNLOADED') return;
-    const updatedCount = await this.prisma.favoriteTrack.updateMany({
+    const updatedCount = await this.prisma.track.updateMany({
       where: {
         id: track.id,
         status: { in: ['ANALYZING', 'DOWNLOADED'] },
@@ -618,11 +715,11 @@ export class TrackProcessingService
       },
     });
     if (updatedCount.count === 0) return;
-    const completed = await this.prisma.favoriteTrack.findUnique({
+    const completed = await this.prisma.track.findUnique({
       where: { id: track.id },
     });
     if (!completed) return;
-    this.library.broadcastTrack(completed);
+    await this.library.broadcastTrack(completed);
     await this.library.broadcast();
     const textNotStarted =
       !completed.textAnalysisStatus ||
@@ -633,15 +730,34 @@ export class TrackProcessingService
     ) {
       await this.enqueueTextAnalysis(completed);
     }
+    const vectorNotStarted =
+      !completed.vectorAnalysisStatus ||
+      completed.vectorAnalysisStatus === 'NOT_STARTED';
+    if (vectorNotStarted) {
+      if (await this.flags.isEnabled('auto_start_vector_analysis')) {
+        await this.enqueueVectorAnalysis(completed);
+      } else {
+        await this.prisma.track.update({
+          where: { id: completed.id },
+          data: {
+            vectorAnalysisStatus: 'STOPPED',
+            vectorAnalysisProgress: 0,
+            vectorAnalysisStage: 'Не запущен',
+            vectorAnalysisError: null,
+            vectorAnalysisRunId: null,
+          },
+        });
+      }
+    }
   }
 
   private async enqueueTextAnalysis(
-    track: FavoriteTrack,
+    track: Track,
     notify = true,
-  ): Promise<FavoriteTrack | null> {
+  ): Promise<Track | null> {
     if (!track?.s3Key) return null;
     const runId = randomUUID();
-    const updated = await this.prisma.favoriteTrack.update({
+    const updated = await this.prisma.track.update({
       where: { id: track.id },
       data: {
         textAnalysisStatus: 'QUEUED',
@@ -664,7 +780,7 @@ export class TrackProcessingService
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Could not enqueue text analysis';
-      const failed = await this.prisma.favoriteTrack.update({
+      const failed = await this.prisma.track.update({
         where: { id: track.id },
         data: {
           textAnalysisStatus: 'FAILED',
@@ -673,11 +789,159 @@ export class TrackProcessingService
           textAnalysisRunId: null,
         },
       });
-      if (notify) this.library.broadcastTrack(failed);
+      if (notify) await this.library.broadcastTrack(failed);
       return failed;
     }
-    if (notify) this.library.broadcastTrack(updated);
+    if (notify) await this.library.broadcastTrack(updated);
     return updated;
+  }
+
+  private async enqueueVectorAnalysis(
+    track: Track,
+    notify = true,
+  ): Promise<Track | null> {
+    if (!track?.s3Key) return null;
+    const runId = randomUUID();
+    const updated = await this.prisma.track.update({
+      where: { id: track.id },
+      data: {
+        vectorAnalysisStatus: 'QUEUED',
+        vectorAnalysisProgress: 0,
+        vectorAnalysisStage: 'Queued',
+        vectorAnalysisError: null,
+        vectorAnalysisRunId: runId,
+        vectorAnalysisProcessingTimeMs: null,
+        vectorAnalyzedAt: null,
+        vectorEmbedding: Prisma.JsonNull,
+      },
+    });
+    const job: VectorAnalysisJob = {
+      trackId: track.id,
+      deezerId: track.deezerId,
+      s3Key: track.s3Key,
+      runId,
+    };
+    try {
+      await this.kafka.publish(KAFKA_TOPICS.vectorAnalysisJobs, track.id, job);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Could not enqueue vector analysis';
+      const failed = await this.prisma.track.update({
+        where: { id: track.id },
+        data: {
+          vectorAnalysisStatus: 'FAILED',
+          vectorAnalysisStage: 'Failed',
+          vectorAnalysisError: message,
+          vectorAnalysisRunId: null,
+        },
+      });
+      if (notify) await this.library.broadcastTrack(failed);
+      return failed;
+    }
+    if (notify) await this.library.broadcastTrack(updated);
+    return updated;
+  }
+
+  private async onVectorAnalysisProgress(
+    event: AnalysisProgress,
+  ): Promise<void> {
+    const track = await this.prisma.track.findUnique({
+      where: { id: event.trackId },
+    });
+    if (!track) return;
+    if (!event.runId || track.vectorAnalysisRunId !== event.runId) return;
+    if (
+      track.vectorAnalysisStatus !== 'QUEUED' &&
+      track.vectorAnalysisStatus !== 'RUNNING'
+    ) {
+      return;
+    }
+    const percent = Math.max(0, Math.min(100, Math.round(event.percent)));
+    const updatedCount = await this.prisma.track.updateMany({
+      where: {
+        id: track.id,
+        vectorAnalysisRunId: event.runId,
+        vectorAnalysisStatus: { in: ['QUEUED', 'RUNNING'] },
+      },
+      data: {
+        vectorAnalysisStatus: 'RUNNING',
+        vectorAnalysisProgress: percent,
+        vectorAnalysisStage: event.stage,
+        vectorAnalysisError: null,
+      },
+    });
+    if (updatedCount.count === 0) return;
+    const updated = await this.prisma.track.findUnique({
+      where: { id: track.id },
+    });
+    if (!updated) return;
+    await this.library.broadcastTrack(updated);
+  }
+
+  private async onVectorAnalysisCompleted(
+    event: VectorAnalysisCompleted,
+  ): Promise<void> {
+    const track = await this.prisma.track.findUnique({
+      where: { id: event.trackId },
+    });
+    if (!track) return;
+    if (!event.runId || track.vectorAnalysisRunId !== event.runId) return;
+    if (
+      track.vectorAnalysisStatus !== 'QUEUED' &&
+      track.vectorAnalysisStatus !== 'RUNNING'
+    ) {
+      return;
+    }
+    const updatedCount = await this.prisma.track.updateMany({
+      where: {
+        id: track.id,
+        vectorAnalysisRunId: event.runId,
+        vectorAnalysisStatus: { in: ['QUEUED', 'RUNNING'] },
+      },
+      data: {
+        vectorAnalysisStatus: 'COMPLETED',
+        vectorAnalysisProgress: 100,
+        vectorAnalysisStage: 'Completed',
+        vectorAnalysisError: null,
+        vectorAnalysisRunId: null,
+        vectorAnalysisProcessingTimeMs: event.processingTimeMs,
+        vectorAnalyzedAt: new Date(),
+        vectorEmbedding: jsonValue(event.embedding),
+      },
+    });
+    if (updatedCount.count === 0) return;
+    const updated = await this.prisma.track.findUnique({
+      where: { id: track.id },
+    });
+    if (!updated) return;
+    await this.library.broadcastTrack(updated);
+    await this.library.broadcast();
+  }
+
+  private async onVectorAnalysisFailed(event: AnalysisFailed): Promise<void> {
+    const track = await this.prisma.track.findUnique({
+      where: { id: event.trackId },
+    });
+    if (!track) return;
+    if (!event.runId || track.vectorAnalysisRunId !== event.runId) return;
+    if (
+      track.vectorAnalysisStatus !== 'QUEUED' &&
+      track.vectorAnalysisStatus !== 'RUNNING'
+    ) {
+      return;
+    }
+    const updated = await this.prisma.track.update({
+      where: { id: track.id },
+      data: {
+        vectorAnalysisStatus: 'FAILED',
+        vectorAnalysisStage: 'Failed',
+        vectorAnalysisError: event.error,
+        vectorAnalysisRunId: null,
+      },
+    });
+    await this.library.broadcastTrack(updated);
   }
 
   async updateTextAnalysisStatus(body: {
@@ -690,7 +954,7 @@ export class TrackProcessingService
     progress?: number;
     stage?: string;
   }): Promise<void> {
-    const track = await this.prisma.favoriteTrack.findUnique({
+    const track = await this.prisma.track.findUnique({
       where: { id: body.trackId },
     });
     if (!track) return;
@@ -701,7 +965,7 @@ export class TrackProcessingService
       : body.status === 'FAILED'
         ? 'FAILED'
         : 'RUNNING';
-    const updatedCount = await this.prisma.favoriteTrack.updateMany({
+    const updatedCount = await this.prisma.track.updateMany({
       where: {
         id: track.id,
         textAnalysisRunId: body.runId,
@@ -728,16 +992,16 @@ export class TrackProcessingService
       },
     });
     if (updatedCount.count === 0) return;
-    const updated = await this.prisma.favoriteTrack.findUnique({
+    const updated = await this.prisma.track.findUnique({
       where: { id: track.id },
     });
     if (!updated) return;
-    this.library.broadcastTrack(updated);
+    await this.library.broadcastTrack(updated);
     await this.library.broadcast();
   }
 
   private async onAnalysisFailed(event: AnalysisFailed): Promise<void> {
-    const track = await this.prisma.favoriteTrack.findUnique({
+    const track = await this.prisma.track.findUnique({
       where: { id: event.trackId },
     });
     if (!track) return;
@@ -749,14 +1013,14 @@ export class TrackProcessingService
     trackId: string,
     message: string,
     field: 'downloadError' | 'analysisError' = 'analysisError',
-  ): Promise<FavoriteTrack | null> {
-    const existing = await this.prisma.favoriteTrack.findUnique({
+  ): Promise<Track | null> {
+    const existing = await this.prisma.track.findUnique({
       where: { id: trackId },
     });
     if (!existing || existing.status === 'COMPLETED' || existing.status === 'STOPPED') {
       return null;
     }
-    const updated = await this.prisma.favoriteTrack.update({
+    const updated = await this.prisma.track.update({
       where: { id: trackId },
       data: {
         status: 'FAILED',
@@ -787,7 +1051,11 @@ export class TrackProcessingService
     body: Record<string, unknown> = {},
   ): Promise<void> {
     const baseUrl =
-      kind === 'genre' ? this.genreAnalysisUrl : this.textAnalysisUrl;
+      kind === 'genre'
+        ? this.genreAnalysisUrl
+        : kind === 'text'
+          ? this.textAnalysisUrl
+          : this.vectorAnalysisUrl;
     try {
       const response = await fetch(`${baseUrl}${path}`, {
         method: 'POST',

@@ -14,6 +14,7 @@ const props = withDefaults(
         emptyText?: string
         showStatus?: boolean
         showRemove?: boolean
+        isAdmin?: boolean
         showArtist?: boolean
         showAlbum?: boolean
         columns?: 1 | 2
@@ -29,6 +30,7 @@ const props = withDefaults(
         emptyText: '',
         showStatus: false,
         showRemove: false,
+        isAdmin: false,
         showArtist: true,
         showAlbum: true,
         columns: 1,
@@ -41,8 +43,10 @@ const props = withDefaults(
 
 const emit = defineEmits<{
     remove: [track: FavoriteTrackProgress]
+    deletePermanently: [track: FavoriteTrackProgress]
     play: [track: FavoriteTrackProgress]
     pause: []
+    retry: [track: FavoriteTrackProgress]
     startAnalysis: [track: FavoriteTrackProgress, kind: AnalysisKind]
 }>()
 
@@ -147,12 +151,15 @@ function playAriaLabel(track: FavoriteTrackProgress): string {
                             :track="track"
                             :pending-action-key="pendingAnalysisKey"
                             class="px-3"
+                            @retry="emit('retry', track)"
                             @start-analysis="(kind) => emit('startAnalysis', track, kind)"
                         />
                         <TrackActionsMenu
                             v-if="showRemove"
                             :track-title="track.title"
+                            :is-admin="isAdmin"
                             @remove="emit('remove', track)"
+                            @delete-permanently="emit('deletePermanently', track)"
                         />
                     </template>
                 </TrackRow>

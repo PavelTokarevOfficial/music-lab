@@ -92,6 +92,7 @@ services:
         music.download.jobs music.download.progress music.download.completed music.download.failed
         music.analysis.jobs music.analysis.progress music.analysis.completed music.analysis.failed
         music.text-analysis.jobs
+        music.vector-analysis.jobs music.vector-analysis.progress music.vector-analysis.completed music.vector-analysis.failed
         --brokers kafka:9092 --partitions 3 --replicas 1 || true
 
   back:
@@ -111,8 +112,13 @@ services:
       TRACK_DOWNLOADER_URL: http://track-downloader:8000
       GENRE_ANALYSIS_URL: http://genre-analysis:8000
       TEXT_ANALYSIS_URL: http://text-analysis:8000
+      VECTOR_ANALYSIS_URL: http://vector-analysis:8000
       DOWNLOADS_DIR: /data/downloads
       KAFKA_BROKERS: kafka:9092
+      JWT_ACCESS_SECRET: music-lab-docker-access-secret-change-in-production
+      JWT_REFRESH_SECRET: music-lab-docker-refresh-secret-change-in-production
+      JWT_ACCESS_TTL_SECONDS: "900"
+      JWT_REFRESH_TTL_SECONDS: "2592000"
       PORT: 3000
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "500"
@@ -169,6 +175,46 @@ services:
       S3_BUCKET: music-lab
       KAFKA_BROKERS: kafka:9092
       KAFKA_GROUP_ID: music-lab-genre-analysis
+      ANALYSIS_CONCURRENCY: "1"
+      MODELS_DIR: /app/models
+      BACKEND_URL: http://back:3000
+      INTERNAL_SERVICE_TOKEN: text-analysis-internal-token
+    expose:
+      - "8000"
+    cpus: "1.0"
+    mem_limit: 1g
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    depends_on:
+      minio:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      back:
+        condition: service_healthy
+
+  vector-analysis:
+    profiles:
+      - manual
+    build:
+      context: .
+      dockerfile: vector-analysis/Dockerfile
+    environment:
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_BUCKET: music-lab
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_GROUP_ID: music-lab-vector-analysis
       ANALYSIS_CONCURRENCY: "1"
       MODELS_DIR: /app/models
       BACKEND_URL: http://back:3000

@@ -221,3 +221,140 @@ describe('MusicService Deezer details', () => {
     expect(result.tracks).toEqual([{ id: 2, title: 'Track' }]);
   });
 });
+
+describe('MusicService shared tracks and per-user links', () => {
+  const deezerPayload = {
+    id: 42,
+    title: 'Shared Track',
+    duration: 180,
+    artist: { id: 7, name: 'Artist' },
+    album: { id: 9, title: 'Album' },
+  };
+
+  function createSharedService() {
+    const sharedTrack = {
+      id: 'track-1',
+      deezerId: '42',
+      title: 'Shared Track',
+      status: 'COMPLETED',
+      s3Key: 'tracks/42/audio.mp3',
+    };
+    const prisma = {
+      track: {
+        findUnique: vi.fn(async () => sharedTrack),
+        upsert: vi.fn(async () => sharedTrack),
+        deleteMany: vi.fn(async () => ({ count: 1 })),
+      },
+      favoriteArtist: {
+        findUnique: vi.fn(async () => null),
+      },
+      userTrack: {
+        upsert: vi.fn(async ({ create }: { create: { userId: string; trackId: string } }) => ({
+          id: `link-${create.userId}`,
+          ...create,
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+        })),
+        findUnique: vi.fn(async ({ where }: { where: { userId_trackId: { userId: string } } }) => ({
+          id: `link-${where.userId_trackId.userId}`,
+        })),
+        count: vi.fn(async () => 1),
+        delete: vi.fn(async () => ({})),
+      },
+    };
+    const library = {
+      toPublicTrack: vi.fn((track: unknown) => track),
+      broadcast: vi.fn(async () => undefined),
+    };
+    const processing = {
+      enqueueDownload: vi.fn(async (track: unknown) => track),
+      retry: vi.fn(async (track: unknown) => track),
+      startAutoAnalyses: vi.fn(async () => undefined),
+    };
+    const s3 = { delete: vi.fn(async () => undefined) };
+    const service = new MusicService(
+      prisma as never,
+      library as never,
+      processing as never,
+      s3 as never,
+    );
+    return { service, prisma, library, processing, s3 };
+  }
+
+  it('adds an existing shared track to another user without downloading it again', async () => {
+    const { service, prisma, processing } = createSharedService();
+
+    await service.addTrack('user-2', deezerPayload);
+
+    expect(prisma.userTrack.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId_trackId: { userId: 'user-2', trackId: 'track-1' } },
+        create: { userId: 'user-2', trackId: 'track-1' },
+      }),
+    );
+    expect(processing.enqueueDownload).not.toHaveBeenCalled();
+    expect(processing.retry).not.toHaveBeenCalled();
+  });
+
+  it('keeps the shared track and its S3 object when another user still owns it', async () => {
+    const { service, prisma, s3, library } = createSharedService();
+
+    await service.removeTrack('user-1', '42');
+
+    expect(prisma.userTrack.delete).toHaveBeenCalled();
+    expect(s3.delete).not.toHaveBeenCalled();
+    expect(prisma.track.deleteMany).not.toHaveBeenCalled();
+    expect(library.broadcast).toHaveBeenCalled();
+  });
+
+  it('keeps the shared track and S3 object after the last user removes it', async () => {
+    const { service, prisma, s3, library } = createSharedService();
+    prisma.userTrack.count.mockResolvedValue(0);
+
+    await service.removeTrack('user-1', '42');
+
+    expect(prisma.userTrack.delete).toHaveBeenCalled();
+    expect(s3.delete).not.toHaveBeenCalled();
+    expect(prisma.track.deleteMany).not.toHaveBeenCalled();
+    expect(library.broadcast).toHaveBeenCalled();
+  });
+
+  it('leaves a shared track untouched for other users while preserving its audio', async () => {
+    const { service, prisma, s3 } = createSharedService();
+
+    await service.removeTrack('user-1', '42');
+
+    expect(prisma.userTrack.delete).toHaveBeenCalled();
+    expect(s3.delete).not.toHaveBeenCalled();
+    expect(prisma.track.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('MusicService.removeTrackCompletely', () => {
+  it('deletes the shared track and stored assets for every user', async () => {
+    const prisma = {
+      track: {
+        findUnique: vi.fn(async () => ({
+          id: 'track-1',
+          s3Key: 'tracks/42/audio.mp3',
+          textAnalysisS3Key: 'tracks/42/lyrics.json',
+        })),
+        deleteMany: vi.fn(async () => ({ count: 1 })),
+      },
+    };
+    const library = { broadcast: vi.fn(async () => undefined) };
+    const s3 = { delete: vi.fn(async () => undefined) };
+    const service = new MusicService(
+      prisma as never,
+      library as never,
+      {} as never,
+      s3 as never,
+    );
+
+    await service.removeTrackCompletely('42');
+
+    expect(s3.delete).toHaveBeenCalledWith('tracks/42/audio.mp3');
+    expect(s3.delete).toHaveBeenCalledWith('tracks/42/lyrics.json');
+    expect(prisma.track.deleteMany).toHaveBeenCalledWith({ where: { id: 'track-1' } });
+    expect(library.broadcast).toHaveBeenCalled();
+  });
+});

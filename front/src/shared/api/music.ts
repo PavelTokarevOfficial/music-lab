@@ -115,7 +115,7 @@ export interface FavoritePlaylist {
     link?: string | null
 }
 
-export type AnalysisKind = 'genre' | 'text'
+export type AnalysisKind = 'genre' | 'text' | 'vector'
 export type AnalysisAction = 'start' | 'stop' | 'reset'
 
 export type TrackProcessingStatus =
@@ -123,6 +123,37 @@ export type TrackProcessingStatus =
 
 export type TextAnalysisStatus =
     'NOT_STARTED' | 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'STOPPED'
+
+export type VectorAnalysisStatus = TextAnalysisStatus
+
+export interface VectorMapNeighbor {
+    deezerId: string
+    title: string
+    similarity: number
+}
+
+export interface VectorMapPoint {
+    deezerId: string
+    title: string
+    artistName?: string | null
+    albumTitle?: string | null
+    albumCoverMedium?: string | null
+    albumCover?: string | null
+    publicUrl?: string | null
+    x: number
+    y: number
+    vectorAnalyzedAt?: string | null
+    processingTimeMs?: number | null
+    nearest: VectorMapNeighbor[]
+}
+
+export interface VectorMapResult {
+    points: VectorMapPoint[]
+    summary: {
+        trackCount: number
+        explainedVarianceRatio: [number, number]
+    }
+}
 
 export interface GenreProbability {
     genre: string
@@ -164,6 +195,12 @@ export interface FavoriteTrackProgress {
     publicTextAnalysisUrl?: string | null
     textAnalysisProcessingTimeMs?: number | null
     textAnalyzedAt?: string | null
+    vectorAnalysisStatus?: VectorAnalysisStatus
+    vectorAnalysisProgress?: number
+    vectorAnalysisStage?: string
+    vectorAnalysisError?: string | null
+    vectorAnalysisProcessingTimeMs?: number | null
+    vectorAnalyzedAt?: string | null
     genres?: GenreProbability[] | null
     processingTimeMs?: number | null
     downloadedAt?: string | null
@@ -371,4 +408,14 @@ export async function retryTrack(deezerId: string): Promise<void> {
     await request<unknown>(`/music/favorites/tracks/${encodeURIComponent(deezerId)}/retry`, {
         method: 'POST',
     })
+}
+
+export async function deleteTrackCompletely(deezerId: string): Promise<unknown> {
+    return request<unknown>(`/music/tracks/${encodeURIComponent(deezerId)}`, {
+        method: 'DELETE',
+    })
+}
+
+export function fetchVectorMap(): Promise<VectorMapResult> {
+    return request<VectorMapResult>('/music/vector-map')
 }

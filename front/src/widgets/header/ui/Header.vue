@@ -1,18 +1,28 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronLeft } from '@lucide/vue'
-
-const links = [
-    { to: '/', label: 'Главная' },
-    { to: '/music', label: 'Медиатека' },
-    { to: '/settings', label: 'Настройки' },
-]
+import { ChevronLeft, LogOut } from '@lucide/vue'
+import { useAuthStore } from '@/features/auth'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
+const links = computed(() => {
+    const items = [
+        { to: '/', label: 'Главная' },
+        { to: '/music', label: 'Медиатека' },
+    ]
+    if (auth.isAdmin) items.push({ to: '/settings', label: 'Настройки' })
+    return items
+})
 const backTo = computed(() => route.meta.backTo ?? '')
 const backHistory = computed(() => route.meta.backHistory ?? false)
+const hideHeader = computed(() => route.meta.hideHeader ?? false)
+
+async function onLogout() {
+    await auth.logout()
+    await router.replace('/login')
+}
 
 function hasPreviousPage() {
     const state = window.history.state as { back?: unknown } | null
@@ -33,7 +43,10 @@ function onBackClick(event: MouseEvent) {
 </script>
 
 <template>
-    <header class="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
+    <header
+        v-if="!hideHeader"
+        class="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4"
+    >
         <nav
             class="pointer-events-auto flex items-center rounded-full border border-white/10 bg-zinc-900/10 p-1.5 backdrop-blur-xs"
         >
@@ -67,6 +80,26 @@ function onBackClick(event: MouseEvent) {
                 >
                     {{ link.label }}
                 </RouterLink>
+            </div>
+            <div
+                v-if="auth.user"
+                class="ml-1 flex items-center gap-1 border-l border-white/10 pl-1.5"
+            >
+                <span
+                    class="hidden px-2 text-xs text-zinc-400 sm:inline"
+                    :title="auth.user.role === 'ADMIN' ? 'Администратор' : 'Пользователь'"
+                >
+                    {{ auth.user.email }}
+                </span>
+                <button
+                    type="button"
+                    class="flex size-9 items-center justify-center rounded-full text-zinc-300 transition-colors duration-500 ease-out hover:bg-amber-400/15 hover:text-amber-300"
+                    aria-label="Выйти"
+                    title="Выйти"
+                    @click="onLogout"
+                >
+                    <LogOut :size="18" />
+                </button>
             </div>
         </nav>
     </header>

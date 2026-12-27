@@ -29,6 +29,7 @@ const {
     pauseTrack,
     toggleFavorite,
     startAnalysis,
+    retryDownload,
 } = useArtistDetail(
     () => props.source,
     () => props.artistId
@@ -68,6 +69,7 @@ const {
                     @pause="pauseTrack"
                     @toggle-favorite="toggleFavorite"
                     @start-analysis="startAnalysis"
+                    @retry="retryDownload"
                 />
                 <TrackList
                     v-else

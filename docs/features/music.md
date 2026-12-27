@@ -23,9 +23,12 @@ asynchronously through the Kafka processing pipeline.
 - Home chart tracks show chart position, cover, title, artist, and duration.
   Rows for tracks not added to favorites show a small «Предпросмотр» badge next
   to the title. Added favorite tracks show compact inline status icons (download,
-  genre analysis, text analysis, done) instead of the badge, update live over the
+  genre analysis, text analysis, vector representation, done) instead of the badge, update live over the
   `/updates` WebSocket, and play the downloaded `publicUrl` once available (with
-  Deezer preview fallback while audio is still processing). Hovering the cover
+  Deezer preview fallback while audio is still processing). Clicking a pending
+  or failed genre, text, or vector analysis icon starts/retries that analysis
+  when audio is downloaded, and a failed download icon retries the download.
+  Hovering the cover
   reveals play/pause control; track titles of downloaded favorites link to the
   local track detail page `/music/tracks/:deezerId`, while other tracks link to
   Deezer.
@@ -42,7 +45,9 @@ asynchronously through the Kafka processing pipeline.
 - Adding a track favorite from Home or any Deezer track list saves the track
   through `POST /music/favorites/tracks` and starts the normal background
   download/analysis pipeline; removing calls
-  `DELETE /music/favorites/tracks/:deezerId`. After adding, the row immediately
+  `DELETE /music/favorites/tracks/:deezerId`, which only removes that user's
+  favorite link (the shared track, its audio, and analysis results stay in the
+  database). After adding, the row immediately
   shows processing statuses and loses the «Предпросмотр» badge; realtime updates
   refresh statuses and make the downloaded `publicUrl` available for full
   playback, while the Deezer preview remains playable as a fallback during
@@ -100,13 +105,18 @@ asynchronously through the Kafka processing pipeline.
 - Users can add/remove artists and tracks from favorites.
 - Favorites are loaded from PostgreSQL when the page opens.
 - Media library track rows show cover, title, artist/album, compact inline
-  status icons (download, genre analysis, text analysis, done), and a compact
-  shadcn-vue dropdown menu with a round icon trigger and a «Удалить» action.
-  Genre and text analysis icons are clickable when audio is already downloaded
-  and that analysis is pending or failed: clicking starts/retries the analysis
-  through the start endpoint, shows a spinner while the request is in flight,
-  and surfaces errors inline above the list;
-  hovering a cover shows a
+  status icons (download, genre analysis, text analysis, vector representation,
+  done), and a compact
+  shadcn-vue dropdown menu with a round icon trigger, a «Удалить» action, and
+  for `ADMIN` users an additional «Удалить из базы» action with a confirmation
+  prompt that permanently deletes the shared track from the database together
+  with its S3 audio and text-analysis result.
+  Genre, text, and vector analysis icons are clickable when audio is already
+  downloaded and that analysis is pending or failed: clicking starts/retries
+  the analysis through the start endpoint, shows a spinner while the request is
+  in flight, and surfaces errors inline above the list; a failed download icon
+  retries the download through `POST /music/favorites/tracks/:deezerId/retry`.
+  Hovering a cover shows a
   play/pause button that starts/pauses the track in the global player, the
   currently playing row is highlighted with an amber tint and border, and
   clicking a title opens the track detail page `/music/tracks/:deezerId` (see
@@ -125,8 +135,10 @@ asynchronously through the Kafka processing pipeline.
   `<audio>` player. The play button is disabled with an explanation until
   `publicUrl` is available and shows a loading state while audio starts. The
   hero's top-right corner has the same round actions dropdown with a «Удалить»
-  item; deleting removes the track from favorites and navigates back to
-  `/music`, while errors are shown on the page.
+  item (removes the track from the current user's favorites and navigates back
+  to `/music`) and, for `ADMIN` users, «Удалить из базы» (permanently deletes
+  the shared track row with its S3 audio and text result, then navigates back
+  to `/music`), while errors are shown on the page.
 - Colors are extracted from the track cover with Color Thief (`colorthief`) and
   applied as CSS custom properties to the page ambient glow, hero gradient and
   border, and play button. While the cover is loading and before its palette is
@@ -176,9 +188,10 @@ asynchronously through the Kafka processing pipeline.
   to add/remove the track from
   favorites (adding starts the normal download/analysis pipeline). Tracks not
   added to favorites show a small «Предпросмотр» badge; added tracks show inline
-  status icons (download, genre analysis, text analysis, done) with the same
-  start/retry analysis controls as the media library placed before the
-  right-aligned duration column so durations stay aligned in one column, no
+  status icons (download, genre analysis, text analysis, vector representation,
+  done) with the same
+  start/retry download and analysis controls as the media library placed before
+  the right-aligned duration column so durations stay aligned in one column, no
   longer show the badge, update live over WebSocket, and play their full
   downloaded audio once `publicUrl` is available with the preview fallback
   before that. Downloaded favorite tracks link their title to the local track
@@ -206,24 +219,42 @@ asynchronously through the Kafka processing pipeline.
 - Adding a track favorite saves the favorite immediately and responds without
   waiting for audio.
 - In the background, the track is queued for download through Kafka, then
-  uploaded to S3 under `tracks/<deezerId>/<filename>`. Genre and text analyses
-  are then enqueued independently according to the feature flags on the
-  settings page.
+  uploaded to S3 under `tracks/<deezerId>/<filename>`. Genre, text, and vector
+  analyses are then enqueued according to the feature flags on the settings
+  page; vector representation analysis is queued automatically after genre
+  analysis completes when its own flag is enabled (see
+  [vector-analysis.md](./vector-analysis.md)).
 - Media library and detail pages subscribe to the `/updates` WebSocket
   namespace and show download progress, analysis progress/stage, genre results,
   processed/remaining counts, and a round icon retry button on the failed
-  download stage.
+  download stage (clickable in compact rows as well).
 - Each track stage card has per-track round icon play, pause, stop (remove
-  process), and retry buttons for its genre and text analyses, with stopped
-  states shown in the trace. Unstarted analyses show only the play button;
-  analysis controls are hidden until audio is downloaded. Analysis progress bars
-  are not shown for analysis stages; progress appears in the stage title.
-- Automatic starting of genre and text analyses after adding a track is
-  controlled by feature flags on the `/settings` page (see
+  process), and retry buttons for its genre, text, and vector analyses, with
+  stopped states shown in the trace. Unstarted analyses show only the play
+  button; analysis controls are hidden until audio is downloaded. Analysis
+  progress bars are not shown for analysis stages; progress appears in the
+  stage title.
+- Automatic starting of genre, text, and vector analyses is controlled by
+  feature flags on the `/settings` page (see
   [feature-flags.md](./feature-flags.md)). Disabling automatic start does not
-  prevent starting that analysis manually for a specific track.
-- Removing a track favorite attempts to remove its S3 object and its
-  PostgreSQL record.
+  prevent starting that analysis manually for a specific track. The admin-only
+  `/settings` page also renders the vector map chart (see
+  [vector-analysis.md](./vector-analysis.md)).
+- Removing a track from the current user's favorites
+  (`DELETE /music/favorites/tracks/:deezerId`) removes only that user's
+  `UserTrack` link; the shared `Track` row, S3 audio, analysis results, and
+  other users' library links remain untouched. An `ADMIN` can permanently
+  delete the shared track and its stored audio/text result through
+  `DELETE /music/tracks/:deezerId`, exposed as «Удалить из базы» in the track
+  row and track detail action menus.
+- Tracks are shared across users in the `Track` table (existing physical
+  `FavoriteTrack` table): metadata, downloaded audio, and analysis results are
+  stored once per Deezer track, while each user has their own `UserTrack` list.
+  Adding a track already present in the shared catalog only links it to the
+  current user's library without re-downloading or re-analyzing it.
+- Existing tracks that predated authentication are linked to both seeded
+  accounts (`admin@gmail.com` and `user@gmail.com`) by the migration and seed
+  script.
 - Home and catalog list pages show loading, error with retry, empty states,
   and a load-more indicator/error retry at the scroll sentinel. Favorite toggle
   errors are shown inline without hiding content.
@@ -243,7 +274,8 @@ asynchronously through the Kafka processing pipeline.
   - shared page UI helpers: `CatalogListShell.vue`, `MediaDetailHeader.vue`
   - page model composables: `use-media-library.ts`,
     `use-home-catalog.ts`, `use-library-catalog.ts`,
-    `use-deezer-track-actions.ts`, `use-artist-detail.ts`,
+    `use-deezer-track-actions.ts`, `use-track-analysis-actions.ts`,
+    `use-artist-detail.ts`,
     `use-album-detail.ts`, `use-playlist-detail.ts`, `use-genre-detail.ts`,
     `use-track-detail.ts`, `use-track-status.ts`, `use-track-lyrics.ts`,
     `use-track-album.ts`, `use-cover-palette.ts`
@@ -286,10 +318,14 @@ asynchronously through the Kafka processing pipeline.
     `/music/artists`, `/music/artists/:id`, `/music/albums`,
     `/music/albums/:albumId`, `/music/playlists`,
     `/music/playlists/:deezerId`
-- Settings page and feature flag helpers: `front/src/pages/settings/ui/Settings.vue`,
+- Settings page, feature flag helpers, and vector map panel:
+  `front/src/pages/settings/ui/Settings.vue`,
   `front/src/pages/settings/ui/FeatureFlagsPanel.vue`,
   `front/src/pages/settings/ui/FeatureFlagRow.vue`,
+  `front/src/pages/settings/ui/VectorRepresentationPanel.vue`,
+  `front/src/pages/settings/ui/VectorMapChart.vue`,
   `front/src/pages/settings/model/use-feature-flags.ts`,
+  `front/src/pages/settings/model/use-vector-map.ts`,
   `front/src/pages/settings/api/feature-flags.ts`
 - Header link: `front/src/widgets/header/ui/Header.vue`
 - API base: `VITE_API_URL`, with `http://localhost:3000` as fallback.
@@ -320,17 +356,27 @@ asynchronously through the Kafka processing pipeline.
 - Add/remove artists: `POST /music/favorites/artists`, `DELETE /music/favorites/artists/:deezerId`
 - Add/remove playlists: `POST /music/favorites/playlists`, `DELETE /music/favorites/playlists/:deezerId`
 - Add/remove tracks: `POST /music/favorites/tracks`, `DELETE /music/favorites/tracks/:deezerId`
+  (removes only the current user's favorite link; the shared track and S3
+  audio remain)
+- Admin permanent track deletion: `DELETE /music/tracks/:deezerId` removes the
+  shared `Track` row and deletes its `s3Key` and `textAnalysisS3Key` objects
+  from S3
 - Retry track processing: `POST /music/favorites/tracks/:deezerId/retry`
 - Per-track analysis controls:
-  `POST /music/favorites/tracks/:deezerId/analysis/genre/start|stop`,
-  `POST /music/favorites/tracks/:deezerId/analysis/text/start|stop`
+  `POST /music/favorites/tracks/:deezerId/analysis/genre/start|stop|reset`,
+  `POST /music/favorites/tracks/:deezerId/analysis/text/start|stop|reset`,
+  `POST /music/favorites/tracks/:deezerId/analysis/vector/start|stop|reset`
+- Admin vector map: `GET /music/vector-map` (all tracks with completed vector
+  analysis, PCA 2D coordinates, nearest neighbors by cosine similarity, and
+  explained variance ratios; see [vector-analysis.md](./vector-analysis.md))
 - Feature flags: `GET /feature-flags`, `POST /feature-flags`,
   `PATCH /feature-flags/:key`, `DELETE /feature-flags/:key`
-- Prisma models: `FavoriteArtist`, `FavoriteTrack` (processing and analysis
-  fields live on `FavoriteTrack`), `FavoritePlaylist`, `FeatureFlag`
+- Prisma models: `User`, `RefreshToken`, `UserTrack`, `Track` (mapped to the
+  legacy `FavoriteTrack` table; processing and analysis fields live here),
+  `FavoriteArtist`, `FavoritePlaylist`, `FeatureFlag`
 - Background processing: `TrackProcessingService`, `MusicLibraryService`,
-  Kafka topics, and the Python genre-analysis service (see
-  [track-processing.md](./track-processing.md))
+  Kafka topics, and the Python `genre-analysis`, `text-analysis`, and
+  `vector-analysis` services (see [track-processing.md](./track-processing.md))
 
 ## API contract
 
@@ -340,8 +386,10 @@ Deezer genres without the synthetic `All` entry, and tracks include Deezer's
 30-second `preview` URL. Home and library section list endpoints return
 `{ items, index, limit, hasMore }`. Search returns `{ artists, tracks }` from
 Deezer. Favorites return `{ artists, tracks, playlists, queue }` from
-PostgreSQL. Favorite records are keyed by unique Deezer IDs; add operations
-upsert metadata rather than creating duplicates.
+PostgreSQL and scoped to the authenticated user's track list; favorite artists
+and playlists remain shared. Favorite records are keyed by unique Deezer IDs;
+add operations upsert metadata rather than creating duplicates and link the
+track to the current user without duplicate processing.
 
 Album detail responses return `{ album, tracks }`; playlist detail responses
 return `{ playlist, tracks }`; genre detail responses return
@@ -356,8 +404,9 @@ has an optional relation between `FavoriteTrack.artistDeezerId` and
 in favorites. Existing or non-favorite artists are matched in artist detail
 responses using the track metadata fallback.
 
-Adding a favorite track requires an artist name. The favorite is created and
-the request returns immediately with a `QUEUED` status. Download, S3 upload,
+Adding a favorite track requires an artist name. The track is created (or
+reused from the shared catalog) and linked to the current user, and the request
+returns immediately with a `QUEUED` status for new tracks. Download, S3 upload,
 and neural analysis run asynchronously through Kafka. Downloader or analysis
 failures update the track status to `FAILED` with an error message and do not
 remove the favorite record.
@@ -368,13 +417,21 @@ Each public track includes `title`, `titleShort`, `link`, `preview`,
 `albumCoverMedium`, `albumCoverBig`, `albumCoverXl`, `status`,
 `downloadProgress`, `downloadError`, `analysisProgress`, `analysisStage`,
 `analysisError`, `analysisRunId`, `genres`, `processingTimeMs`, `downloadedAt`,
-`analyzedAt`, `createdAt`, `updatedAt`, `textAnalysisStatus`,
+`analyzedAt`, `createdAt`, `updatedAt`, `publicUrl`, `textAnalysisStatus`,
 `textAnalysisProgress`, `textAnalysisStage`, `textAnalysisError`,
 `textAnalysisS3Key`, `textAnalysisRunId`, `textAnalysisProcessingTimeMs`,
-`textAnalyzedAt`, and `publicTextAnalysisUrl`. `queue` contains counts for `total`, `queued`,
+`textAnalyzedAt`, `publicTextAnalysisUrl`, `vectorAnalysisStatus`,
+`vectorAnalysisProgress`, `vectorAnalysisStage`, `vectorAnalysisError`,
+`vectorAnalysisRunId`, `vectorAnalysisProcessingTimeMs`, and
+`vectorAnalyzedAt`. The raw `vectorEmbedding` is never included in public track
+responses. `queue` contains counts for `total`, `queued`,
 `downloading`, `downloaded`, `analyzing`, `completed`, `failed`, and `stopped`.
+`DELETE /music/favorites/tracks/:deezerId` unlinks the current user's track
+without deleting shared data; `DELETE /music/tracks/:deezerId` is admin-only
+and permanently deletes the shared track and its stored audio/text result.
 Analysis stop/start behavior and automatic-start settings are documented in
-[analysis-controls.md](./analysis-controls.md) and
+[analysis-controls.md](./analysis-controls.md),
+[vector-analysis.md](./vector-analysis.md), and
 [feature-flags.md](./feature-flags.md).
 
 WebSocket events are documented in
@@ -415,7 +472,8 @@ WebSocket events are documented in
   processing status badge), cover-derived palette, play/pause button, lyrics,
   album tracks card, available metadata, and processing trace appear on
   `/music/tracks/:deezerId`; genre and text analysis rows show the completion
-  date and duration together, and the processing card sits below the
+  date and duration together (vector status appears in the processing trace),
+  and the processing card sits below the
   information panel in the right column. Verify «Другие треки из альбома» lists
   all Deezer album tracks (including the open track) in one column without a
   card frame, even when they are not in the library; while loading, verify the
@@ -443,10 +501,20 @@ WebSocket events are documented in
 - Add a track favorite and verify progress updates over the WebSocket, the MP3
   appears in S3, `FavoriteTrack.s3Key` is populated, and analysis results are
   stored on the track row.
+- On `/music` and `/music/tracks`, click a failed download status icon and
+  verify `POST /music/favorites/tracks/:deezerId/retry` is sent and the row
+  shows a spinner; click pending/failed genre, text, and vector status icons and
+  verify the corresponding analysis starts or retries.
+- Remove a favorite track and verify it disappears from the current user's
+  library while `GET /music/favorites` and the database still contain the
+  shared track for another user. As an admin, use «Удалить из базы» in the row
+  or track detail menu, confirm, and verify the shared track and its S3 audio
+  are deleted; as a regular user the item is absent.
 
 ## Known limitations
 
-- Favorites are global in the current application; there is no per-user account model.
+- Favorite tracks are per-user; favorite artists and playlists remain global in the current application.
+- Authentication uses plaintext passwords temporarily (see [auth.md](./auth.md)).
 - Home preview playback is limited to Deezer's 30-second preview until the
   track is added to favorites and its full audio is downloaded.
 - Library albums are derived from saved tracks rather than stored as separate
@@ -454,6 +522,9 @@ WebSocket events are documented in
 - The track detail album-tracks card requires a stored Deezer album id in the
   favorite track metadata; tracks without one do not show the card.
 - Deletions are best-effort and return success if no matching record exists.
+  Removing a favorite only unlinks the user; admin permanent deletion ignores
+  S3 cleanup failures and still removes the DB row, and affects all users who
+  had the shared track.
 - Track download, S3 upload, and analysis run asynchronously after the favorite
   is created.
 - Cover palette extraction depends on the cover image being readable from the

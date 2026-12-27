@@ -25,6 +25,7 @@ const {
     pauseTrack,
     toggleFavorite,
     startAnalysis,
+    retryDownload,
 } = useGenreDetail(() => props.genreId)
 </script>
 
@@ -61,6 +62,7 @@ const {
                     @pause="pauseTrack"
                     @toggle-favorite="toggleFavorite"
                     @start-analysis="startAnalysis"
+                    @retry="retryDownload"
                 />
 
                 <ArtistGrid

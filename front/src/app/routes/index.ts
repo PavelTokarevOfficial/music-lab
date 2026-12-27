@@ -1,9 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/features/auth'
 
 declare module 'vue-router' {
     interface RouteMeta {
         backTo?: string
         backHistory?: boolean
+        public?: boolean
+        hideHeader?: boolean
+        roles?: Array<'ADMIN' | 'USER'>
     }
 }
 
@@ -22,6 +26,7 @@ const MediaPlaylistPage = () => import('@/pages/music').then((module) => module.
 const MediaGenresPage = () => import('@/pages/music').then((module) => module.MediaGenresPage)
 const MediaGenrePage = () => import('@/pages/music').then((module) => module.MediaGenrePage)
 const Settings = () => import('@/pages/settings').then((module) => module.Settings)
+const LoginPage = () => import('@/pages/login').then((module) => module.LoginPage)
 
 export const router = createRouter({
     history: createWebHistory(),
@@ -167,8 +172,38 @@ export const router = createRouter({
             ],
         },
         {
+            path: '/login',
+            component: LoginPage,
+            meta: { public: true, hideHeader: true },
+        },
+        {
             path: '/settings',
             component: Settings,
+            meta: { roles: ['ADMIN'] },
         },
     ],
+})
+
+router.beforeEach(async (to) => {
+    const auth = useAuthStore()
+    await auth.ensureLoaded()
+
+    if (to.meta.public) {
+        if (auth.isAuthenticated && to.path === '/login') return '/'
+        return true
+    }
+
+    if (!auth.isAuthenticated) {
+        return {
+            path: '/login',
+            query: to.fullPath !== '/' ? { redirect: to.fullPath } : undefined,
+        }
+    }
+
+    if (to.meta.roles?.length) {
+        const role = auth.user?.role
+        if (!role || !to.meta.roles.includes(role)) return '/'
+    }
+
+    return true
 })

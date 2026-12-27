@@ -4,6 +4,7 @@ import {
     fetchFavorites,
     fetchHome,
     removeFavoriteTrack,
+    retryTrack,
     setTrackAnalysis,
     useMusicRealtime,
     type AnalysisKind,
@@ -180,6 +181,20 @@ export function useHome() {
         }
     }
 
+    async function retryDownload(track: FavoriteTrackProgress) {
+        if (pendingAnalysisKey.value) return
+        pendingAnalysisKey.value = `${track.deezerId}:download`
+        analysisError.value = ''
+        try {
+            await retryTrack(track.deezerId)
+        } catch (reason) {
+            analysisError.value =
+                reason instanceof Error ? reason.message : 'Не удалось повторить скачивание'
+        } finally {
+            pendingAnalysisKey.value = null
+        }
+    }
+
     onMounted(() => {
         void load()
     })
@@ -203,5 +218,6 @@ export function useHome() {
         pauseTrack,
         toggleFavorite,
         startAnalysis,
+        retryDownload,
     }
 }

@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
+import { CurrentUser, Roles } from '../auth/decorators.js';
 import { MusicService } from './music.service.js';
 
 @Controller('music')
@@ -41,13 +42,17 @@ export class MusicController {
   }
 
   @Get('favorites')
-  favorites() {
-    return this.musicService.getFavorites();
+  favorites(@CurrentUser('id') userId: string) {
+    return this.musicService.getFavorites(userId);
   }
 
   @Get('library/tracks')
-  libraryTracks(@Query('index') index?: string, @Query('limit') limit?: string) {
-    return this.musicService.getLibraryTracks(index, limit);
+  libraryTracks(
+    @CurrentUser('id') userId: string,
+    @Query('index') index?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.musicService.getLibraryTracks(userId, index, limit);
   }
 
   @Get('library/artists')
@@ -56,13 +61,20 @@ export class MusicController {
   }
 
   @Get('library/albums')
-  libraryAlbums(@Query('index') index?: string, @Query('limit') limit?: string) {
-    return this.musicService.getLibraryAlbums(index, limit);
+  libraryAlbums(
+    @CurrentUser('id') userId: string,
+    @Query('index') index?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.musicService.getLibraryAlbums(userId, index, limit);
   }
 
   @Get('library/albums/:albumId')
-  libraryAlbum(@Param('albumId') albumId: string) {
-    return this.musicService.getLibraryAlbum(albumId);
+  libraryAlbum(
+    @CurrentUser('id') userId: string,
+    @Param('albumId') albumId: string,
+  ) {
+    return this.musicService.getLibraryAlbum(userId, albumId);
   }
 
   @Get('library/playlists')
@@ -76,8 +88,11 @@ export class MusicController {
   }
 
   @Get('artists/:deezerId')
-  artist(@Param('deezerId') deezerId: string) {
-    return this.musicService.getArtist(deezerId);
+  artist(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.getArtist(userId, deezerId);
   }
 
   @Post('favorites/artists')
@@ -101,47 +116,110 @@ export class MusicController {
   }
 
   @Post('favorites/tracks')
-  addTrack(@Body() track: Record<string, unknown>) {
-    return this.musicService.addTrack(track);
+  addTrack(
+    @CurrentUser('id') userId: string,
+    @Body() track: Record<string, unknown>,
+  ) {
+    return this.musicService.addTrack(userId, track);
   }
 
   @Post('favorites/tracks/:deezerId/retry')
-  retryTrack(@Param('deezerId') deezerId: string) {
-    return this.musicService.retryTrack(deezerId);
+  retryTrack(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.retryTrack(userId, deezerId);
   }
 
   @Post('favorites/tracks/:deezerId/analysis/genre/stop')
-  stopTrackGenreAnalysis(@Param('deezerId') deezerId: string) {
-    return this.musicService.stopTrackGenre(deezerId);
+  stopTrackGenreAnalysis(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.stopTrackGenre(userId, deezerId);
   }
 
   @Post('favorites/tracks/:deezerId/analysis/genre/start')
-  startTrackGenreAnalysis(@Param('deezerId') deezerId: string) {
-    return this.musicService.startTrackGenre(deezerId);
+  startTrackGenreAnalysis(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.startTrackGenre(userId, deezerId);
   }
 
   @Post('favorites/tracks/:deezerId/analysis/genre/reset')
-  resetTrackGenreAnalysis(@Param('deezerId') deezerId: string) {
-    return this.musicService.resetTrackGenre(deezerId);
+  resetTrackGenreAnalysis(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.resetTrackGenre(userId, deezerId);
   }
 
   @Post('favorites/tracks/:deezerId/analysis/text/stop')
-  stopTrackTextAnalysis(@Param('deezerId') deezerId: string) {
-    return this.musicService.stopTrackText(deezerId);
+  stopTrackTextAnalysis(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.stopTrackText(userId, deezerId);
   }
 
   @Post('favorites/tracks/:deezerId/analysis/text/start')
-  startTrackTextAnalysis(@Param('deezerId') deezerId: string) {
-    return this.musicService.startTrackText(deezerId);
+  startTrackTextAnalysis(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.startTrackText(userId, deezerId);
   }
 
   @Post('favorites/tracks/:deezerId/analysis/text/reset')
-  resetTrackTextAnalysis(@Param('deezerId') deezerId: string) {
-    return this.musicService.resetTrackText(deezerId);
+  resetTrackTextAnalysis(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.resetTrackText(userId, deezerId);
+  }
+
+  @Post('favorites/tracks/:deezerId/analysis/vector/stop')
+  stopTrackVectorAnalysis(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.stopTrackVector(userId, deezerId);
+  }
+
+  @Post('favorites/tracks/:deezerId/analysis/vector/start')
+  startTrackVectorAnalysis(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.startTrackVector(userId, deezerId);
+  }
+
+  @Post('favorites/tracks/:deezerId/analysis/vector/reset')
+  resetTrackVectorAnalysis(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.resetTrackVector(userId, deezerId);
   }
 
   @Delete('favorites/tracks/:deezerId')
-  removeTrack(@Param('deezerId') deezerId: string) {
-    return this.musicService.removeTrack(deezerId);
+  removeTrack(
+    @CurrentUser('id') userId: string,
+    @Param('deezerId') deezerId: string,
+  ) {
+    return this.musicService.removeTrack(userId, deezerId);
+  }
+
+  @Roles('ADMIN')
+  @Get('vector-map')
+  vectorMap() {
+    return this.musicService.getVectorMap();
+  }
+
+  @Roles('ADMIN')
+  @Delete('tracks/:deezerId')
+  removeTrackCompletely(@Param('deezerId') deezerId: string) {
+    return this.musicService.removeTrackCompletely(deezerId);
   }
 }

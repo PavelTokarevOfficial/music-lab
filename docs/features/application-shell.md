@@ -12,7 +12,8 @@ Provide the shared page layout and navigation between the main application pages
   (see [player.md](./player.md)).
 - A fixed, centered, translucent header floats at the top of the viewport with
   backdrop blur and rounded pill shape. It contains text links without icons:
-  Главная, Медиатека, and Настройки.
+  Главная, Медиатека, and (for `ADMIN` users only) Настройки, plus the signed-in
+  email and a logout control.
 - On pages other than the main sections (`/`, `/music`, `/settings`), the
   header shows an accent-colored back-arrow link on the left. Its destination
   is defined by route `meta.backTo`; when the route also sets
@@ -40,6 +41,7 @@ Provide the shared page layout and navigation between the main application pages
 
 | URL | Page | UI behavior |
 | --- | --- | --- |
+| `/login` | Login | Email/password sign-in form; header is hidden |
 | `/` | Home | Global Deezer search button, Deezer chart sections (12 tracks, 10 artists/albums/charts/genres), section «Смотреть все» links, track preview playback and add-to-favorites |
 | `/tracks` | Home tracks list | Deezer chart tracks with preview play/pause, hearts, paginated loading on scroll |
 | `/artists` | Home artists list | Deezer chart artists with paginated loading on scroll |
@@ -59,7 +61,7 @@ Provide the shared page layout and navigation between the main application pages
 | `/music/albums/:albumId` | Library album detail | Shows album metadata and its saved tracks from the media library |
 | `/music/playlists` | Library playlists list | Paginated saved playlists from PostgreSQL |
 | `/music/playlists/:deezerId` | Library playlist detail | Shows a saved playlist and its Deezer track data |
-| `/settings` | Application settings | Lists database-backed feature flags in an editable Data Table with search, sorting, typed values, create, edit, and delete |
+| `/settings` | Application settings (admin only) | Lists database-backed feature flags in an editable Data Table with search, sorting, typed values, create, edit, and delete, followed by the vector representation map/chart panel |
 
 Home routes are children of `/` and Медиатека routes are children of `/music`;
 the same catalog list/detail pages are reused with a `source` prop that selects
@@ -77,6 +79,7 @@ is added later.
 - Router with `meta.backTo` parent targets for the header back arrow:
   `front/src/app/routes/index.ts`
 - Header widget: `front/src/widgets/header/ui/Header.vue`
+- Auth store and login page: `front/src/features/auth/`, `front/src/pages/login/`
 - Player provider widget: `front/src/widgets/player/`
 - Home page: `front/src/pages/home/ui/Home.vue`,
   `front/src/pages/home/ui/HomeLayout.vue`,
@@ -95,6 +98,7 @@ is added later.
 - Paginated/infinite scroll helpers: `front/src/shared/lib/use-paginated-list.ts`,
   `front/src/shared/lib/use-infinite-scroll.ts`
 - Settings page and Data Table: `front/src/pages/settings/ui/Settings.vue`, `front/src/pages/settings/ui/FeatureFlagsPanel.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
+- Vector representation panel and chart: `front/src/pages/settings/ui/VectorRepresentationPanel.vue`, `front/src/pages/settings/ui/VectorMapChart.vue`, `front/src/pages/settings/model/use-vector-map.ts`
 - Feature flag API helpers: `front/src/pages/settings/api/feature-flags.ts`
 - Shared music search feature: `front/src/features/music-search/ui/MusicSearch.vue`
 
@@ -131,7 +135,7 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
 - Start a track and verify the bottom player persists while navigating
   between pages.
 - Verify the zinc gray background and amber accents across pages.
-- Click the «Настройки» header link and verify `/settings` shows the feature flag Data Table with editable rows.
+- Click the «Настройки» header link and verify `/settings` shows the feature flag Data Table with editable rows and the vector representation map panel below it.
 
 ## Out of scope
 

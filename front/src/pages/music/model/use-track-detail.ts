@@ -1,4 +1,4 @@
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
     fetchFavorites,
     removeFavoriteTrack,
@@ -6,6 +6,7 @@ import {
     type FavoriteTrackProgress,
     type MusicSnapshot,
 } from '@/shared/api'
+import { useTrackAnalysisActions } from './use-track-analysis-actions'
 
 export function useTrackDetail(trackId: () => string) {
     const track = ref<FavoriteTrackProgress | null>(null)
@@ -13,6 +14,12 @@ export function useTrackDetail(trackId: () => string) {
     const error = ref('')
     const removing = ref(false)
     const actionError = ref('')
+    const {
+        error: analysisActionError,
+        isAdmin,
+        deletingKey,
+        deleteTrackPermanently: deleteFromDb,
+    } = useTrackAnalysisActions()
 
     function applyTrack(updated: FavoriteTrackProgress) {
         if (track.value && updated.deezerId === track.value.deezerId) {
@@ -64,10 +71,28 @@ export function useTrackDetail(trackId: () => string) {
         }
     }
 
+    async function deleteTrackPermanently(): Promise<boolean> {
+        const current = track.value
+        if (!current) return false
+        const deleted = await deleteFromDb(current)
+        if (deleted) track.value = null
+        return deleted
+    }
+
     onMounted(() => {
         void load()
     })
     watch(trackId, load)
 
-    return { track, loading, error, removing, actionError, removeTrack }
+    return {
+        track,
+        loading,
+        error,
+        removing,
+        actionError: computed(() => actionError.value || analysisActionError.value),
+        isAdmin,
+        deletingKey,
+        removeTrack,
+        deleteTrackPermanently,
+    }
 }

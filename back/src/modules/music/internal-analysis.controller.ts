@@ -6,8 +6,10 @@ import {
   Query,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Public } from '../auth/decorators.js';
 import { TrackProcessingService } from './track-processing.service.js';
 
+@Public()
 @Controller('internal/analysis-state')
 export class InternalAnalysisController {
   constructor(private readonly processing: TrackProcessingService) {}
@@ -22,9 +24,17 @@ export class InternalAnalysisController {
     if ((token ?? '') !== (process.env.INTERNAL_SERVICE_TOKEN ?? '')) {
       throw new UnauthorizedException();
     }
-    if (!trackId || !runId || (type !== 'genre' && type !== 'text')) {
+    if (
+      !trackId ||
+      !runId ||
+      (type !== 'genre' && type !== 'text' && type !== 'vector')
+    ) {
       throw new BadRequestException('type, trackId and runId are required');
     }
-    return this.processing.getAnalysisState(type, trackId, runId);
+    return this.processing.getAnalysisState(
+      type as 'genre' | 'text' | 'vector',
+      trackId,
+      runId,
+    );
   }
 }

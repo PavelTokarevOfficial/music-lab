@@ -5,10 +5,13 @@
 Run the bundled MTG-Jamendo Genre model against favorite track audio and store
 its top multi-label genre predictions on the track row. The old manual upload
 page, model catalog, model selector, and standalone analysis API were removed.
+The separate Python vector-analysis service reuses the bundled Discogs-EffNet
+feature extractor for [vector representation analysis](./vector-analysis.md)
+(averaged embeddings) through its own Kafka topics and consumer group.
 
 ## Current behavior
 
-- Favorite track audio is analyzed by a dedicated Python genre-analysis service service
+- Favorite track audio is analyzed by a dedicated Python genre-analysis service
   through Kafka.
 - The analyzer consumes `music.analysis.jobs`, downloads the MP3 from S3, decodes
   audio to mono 16 kHz PCM, extracts Essentia-compatible mel frames, runs the
@@ -33,7 +36,9 @@ page, model catalog, model selector, and standalone analysis API were removed.
   `STOPPED`, clears its run ID, and asks the Python worker to cancel active work.
   Automatic genre starting after download is controlled by the
   `auto_start_genre_analysis` feature flag (see
-  [feature-flags.md](./feature-flags.md)). Job/progress/completion/failure events
+  [feature-flags.md](./feature-flags.md)). When genre analysis completes, the
+  API may enqueue [vector representation analysis](./vector-analysis.md) based
+  on `auto_start_vector_analysis`. Job/progress/completion/failure events
   carry a `runId`; events with a stale run ID are ignored.
 
 ## API contract
@@ -59,7 +64,9 @@ Result fields persisted on `FavoriteTrack`:
 - Python genre-analysis service entry point, Kafka consumer, and internal control endpoints: `genre-analysis/app/main.py`
 - Python runtime: FastAPI health endpoint, aiokafka, boto3, NumPy and
   ONNX Runtime CPU.
-- Bundled graphs and metadata: `genre-analysis/models/mtg-jamendo/`
+- Bundled graphs and metadata: `genre-analysis/models/mtg-jamendo/` (the
+  separate `vector-analysis` image copies the Discogs-EffNet extractor and
+  license files from here)
 - API-side event handling, persistence, and worker control:
   `back/src/modules/music/track-processing.service.ts`
 
@@ -95,4 +102,5 @@ labels, scores, and processing time appear there.
   throughput.
 - Worker cancellation is an internal HTTP call (`GENRE_ANALYSIS_URL`). If that
   call fails, stale run IDs still prevent cancelled results from being stored.
-- Authentication and user ownership are not configured.
+- Analysis supports authenticated users and per-user track libraries (see
+  [auth.md](./auth.md) and [music.md](./music.md)).

@@ -38,11 +38,11 @@ npm run start:worker:dev
 
 ## Docker Compose
 
-Start the frontend, backend, analyzer worker, downloader, PostgreSQL, Kafka,
-and S3-compatible storage with one command:
+Start the frontend, backend, analyzer workers (genre, text, and vector),
+downloader, PostgreSQL, Kafka, and S3-compatible storage with one command:
 
 ```bash
-docker compose up --build
+docker compose --profile manual up --build
 ```
 
 The services are available at:

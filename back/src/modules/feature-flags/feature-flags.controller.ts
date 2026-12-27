@@ -7,12 +7,14 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { Roles } from '../auth/decorators.js';
 import {
   FeatureFlagsService,
   type FeatureFlagCreateInput,
   type FeatureFlagUpdateInput,
 } from './feature-flags.service.js';
 
+@Roles('ADMIN')
 @Controller('feature-flags')
 export class FeatureFlagsController {
   constructor(private readonly flags: FeatureFlagsService) {}

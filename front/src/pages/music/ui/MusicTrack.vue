@@ -29,8 +29,11 @@ const {
     loading,
     error,
     removing,
+    isAdmin: isTrackAdmin,
+    deletingKey: trackDeletingKey,
     actionError: removeError,
     removeTrack,
+    deleteTrackPermanently,
 } = useTrackDetail(() => String(route.params.deezerId))
 const { stages, pendingAction, actionError, errorMessage, genres, runAction } = useTrackStatus(
     () => track.value
@@ -56,6 +59,7 @@ const {
     pauseTrack: pauseAlbumTrack,
     toggleFavorite: toggleAlbumFavorite,
     startAnalysis: startAlbumAnalysis,
+    retryDownload: retryAlbumDownload,
 } = useDeezerTrackActions()
 
 const albumSectionTitle = computed(() => {
@@ -189,6 +193,12 @@ async function onRemoveTrack() {
         await router.push('/music')
     }
 }
+
+async function onDeleteTrackPermanently() {
+    if (await deleteTrackPermanently()) {
+        await router.push('/music')
+    }
+}
 </script>
 
 <template>
@@ -220,11 +230,13 @@ async function onRemoveTrack() {
                 :error="error"
                 :is-playing="isPlaying"
                 :is-loading="isLoading"
-                :removing="removing"
+                :removing="removing || trackDeletingKey === track?.deezerId"
+                :is-admin="isTrackAdmin"
                 :genres="genres"
                 @play="playTrack"
                 @pause="pauseTrack"
                 @remove="onRemoveTrack"
+                @delete-permanently="onDeleteTrackPermanently"
             />
 
             <div
@@ -301,6 +313,7 @@ async function onRemoveTrack() {
                                 @pause="pauseAlbumTrack"
                                 @toggle-favorite="toggleAlbumFavorite"
                                 @start-analysis="startAlbumAnalysis"
+                                @retry="retryAlbumDownload"
                             />
                         </template>
                     </template>

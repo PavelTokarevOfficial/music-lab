@@ -147,5 +147,6 @@ export function usePlaylistDetail(source: () => CatalogSource, playlistId: () =>
         pauseTrack: actions.pauseTrack,
         toggleFavorite: actions.toggleFavorite,
         startAnalysis: actions.startAnalysis,
+        retryDownload: actions.retryDownload,
     }
 }

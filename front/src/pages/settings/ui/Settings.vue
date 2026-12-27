@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FeatureFlagsPanel from './FeatureFlagsPanel.vue'
+import VectorRepresentationPanel from './VectorRepresentationPanel.vue'
 </script>
 
 <template>
@@ -11,6 +12,7 @@ import FeatureFlagsPanel from './FeatureFlagsPanel.vue'
             </p>
 
             <FeatureFlagsPanel />
+            <VectorRepresentationPanel />
         </div>
     </main>
 </template>

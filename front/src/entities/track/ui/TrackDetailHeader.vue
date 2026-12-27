@@ -15,6 +15,7 @@ const props = withDefaults(
         isPlaying?: boolean
         isLoading?: boolean
         removing?: boolean
+        isAdmin?: boolean
         genres?: GenreProbability[]
     }>(),
     {
@@ -23,6 +24,7 @@ const props = withDefaults(
         isPlaying: false,
         isLoading: false,
         removing: false,
+        isAdmin: false,
         genres: () => [],
     }
 )
@@ -31,6 +33,7 @@ const emit = defineEmits<{
     play: []
     pause: []
     remove: []
+    deletePermanently: []
 }>()
 
 const coverUrl = computed(() => {
@@ -143,9 +146,11 @@ function onToggle() {
             <div class="absolute right-4 top-4 z-10 sm:right-6 sm:top-6">
                 <TrackActionsMenu
                     :track-title="track.title"
+                    :is-admin="isAdmin"
                     :disabled="removing"
                     trigger-class="bg-zinc-950/45 ring-1 ring-white/10 backdrop-blur-md hover:bg-zinc-800/80"
                     @remove="emit('remove')"
+                    @delete-permanently="emit('deletePermanently')"
                 />
             </div>
             <div

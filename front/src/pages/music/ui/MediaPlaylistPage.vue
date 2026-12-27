@@ -29,6 +29,7 @@ const {
     pauseTrack,
     toggleFavorite,
     startAnalysis,
+    retryDownload,
 } = usePlaylistDetail(
     () => props.source,
     () => props.playlistId
@@ -93,6 +94,7 @@ const {
                 @pause="pauseTrack"
                 @toggle-favorite="toggleFavorite"
                 @start-analysis="startAnalysis"
+                @retry="retryDownload"
             />
         </div>
     </main>

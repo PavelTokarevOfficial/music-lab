@@ -19,10 +19,13 @@ const {
     playTrack,
     pauseTrack,
     removeTrack,
+    deleteTrackPermanently,
     removeArtist,
+    isAdmin,
     pendingAnalysisKey,
     analysisError,
     startAnalysis,
+    retryDownload,
 } = useMediaLibrary()
 </script>
 
@@ -55,13 +58,16 @@ const {
                     see-all-to="/music/tracks"
                     show-status
                     show-remove
+                    :is-admin="isAdmin"
                     :current-track-id="currentTrackId"
                     :is-playing="isPlaying"
                     :pending-analysis-key="pendingAnalysisKey"
                     @remove="removeTrack"
+                    @delete-permanently="deleteTrackPermanently"
                     @play="playTrack"
                     @pause="pauseTrack"
                     @start-analysis="startAnalysis"
+                    @retry="retryDownload"
                 />
 
                 <template v-if="!loading && !error">

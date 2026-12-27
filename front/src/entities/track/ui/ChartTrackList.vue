@@ -42,6 +42,7 @@ const emit = defineEmits<{
     play: [track: DeezerTrack]
     pause: []
     toggleFavorite: [track: DeezerTrack]
+    retry: [track: FavoriteTrackProgress]
     startAnalysis: [track: FavoriteTrackProgress, kind: AnalysisKind]
 }>()
 
@@ -241,6 +242,7 @@ function emitStartAnalysis(track: DeezerTrack, kind: AnalysisKind) {
                                 :track="row.favorite"
                                 :pending-action-key="pendingAnalysisKey"
                                 class="px-3"
+                                @retry="emit('retry', row.favorite)"
                                 @start-analysis="(kind) => emitStartAnalysis(row.track, kind)"
                             />
                         </template>
@@ -252,6 +254,7 @@ function emitStartAnalysis(track: DeezerTrack, kind: AnalysisKind) {
                                 :track="row.favorite"
                                 :pending-action-key="pendingAnalysisKey"
                                 class="px-3"
+                                @retry="emit('retry', row.favorite)"
                                 @start-analysis="(kind) => emitStartAnalysis(row.track, kind)"
                             />
                         </template>

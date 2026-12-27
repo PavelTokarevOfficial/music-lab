@@ -31,6 +31,10 @@ export function useLibraryTracksList(enabled: () => boolean = () => true) {
         pendingActionKey: pendingAnalysisKey,
         error: analysisError,
         startAnalysis,
+        retryDownload,
+        isAdmin,
+        deletingKey,
+        deleteTrackPermanently: deleteFromDb,
     } = useTrackAnalysisActions()
     const currentTrackId = computed(() => player.currentTrack?.deezerId ?? null)
     const isPlaying = computed(() => player.isPlaying)
@@ -68,16 +72,25 @@ export function useLibraryTracksList(enabled: () => boolean = () => true) {
         }
     }
 
+    async function deleteTrackPermanently(track: FavoriteTrackProgress) {
+        if (!(await deleteFromDb(track))) return
+        list.items.value = list.items.value.filter((item) => item.deezerId !== track.deezerId)
+    }
+
     return {
         ...list,
         actionError: computed(() => actionError.value || analysisError.value),
         currentTrackId,
         isPlaying,
+        isAdmin,
+        deletingKey,
         playTrack,
         pauseTrack,
         removeTrack,
+        deleteTrackPermanently,
         pendingAnalysisKey,
         startAnalysis,
+        retryDownload,
     }
 }
 

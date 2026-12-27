@@ -6,8 +6,10 @@ import {
   Post,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Public } from '../auth/decorators.js';
 import { TrackProcessingService } from './track-processing.service.js';
 
+@Public()
 @Controller('internal/text-analysis')
 export class InternalTextAnalysisController {
   constructor(private readonly processing: TrackProcessingService) {}

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, type FavoriteTrack } from '@prisma/client';
+import { Prisma, type Track } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service.js';
 import { S3Service } from '../../infrastructure/s3/s3.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
@@ -15,7 +15,7 @@ export interface QueueStats {
   stopped: number;
 }
 
-export type PublicFavoriteTrack = FavoriteTrack & {
+export type PublicFavoriteTrack = Omit<Track, 'vectorEmbedding'> & {
   publicUrl: string | null;
   publicTextAnalysisUrl: string | null;
   albumDeezerId: string | null;
@@ -46,37 +46,51 @@ export class MusicLibraryService {
     private readonly realtime: RealtimeGateway,
   ) {}
 
-  async getFavorites() {
+  async getFavorites(userId: string) {
     await this.reconcileTrackArtistLinks();
-    return this.listFavorites();
+    return this.listFavorites(userId);
   }
 
-  private async listFavorites() {
-    const [artists, tracks, playlists, queue] = await Promise.all([
+  private async listFavorites(userId: string) {
+    const [artists, userTracks, playlists, queue] = await Promise.all([
       this.prisma.favoriteArtist.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.prisma.favoriteTrack.findMany({ orderBy: { createdAt: 'desc' } }),
+      this.prisma.userTrack.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        include: { track: true },
+      }),
       this.prisma.favoritePlaylist.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.getQueueStats(),
+      this.getQueueStats(userId),
     ]);
     return {
       artists,
-      tracks: tracks.map((track) => this.toPublicTrack(track)),
+      tracks: userTracks.map((link) =>
+        this.toPublicTrack(link.track, link.createdAt),
+      ),
       playlists,
       queue,
     };
   }
 
-  async listTracks(index: number, limit: number): Promise<PagedResult<PublicFavoriteTrack>> {
-    const tracks = await this.prisma.favoriteTrack.findMany({
+  async listTracks(
+    userId: string,
+    index: number,
+    limit: number,
+  ): Promise<PagedResult<PublicFavoriteTrack>> {
+    const links = await this.prisma.userTrack.findMany({
+      where: { userId },
       orderBy: { createdAt: 'desc' },
       skip: index,
       take: limit + 1,
+      include: { track: true },
     });
     return {
-      items: tracks.slice(0, limit).map((track) => this.toPublicTrack(track)),
+      items: links
+        .slice(0, limit)
+        .map((link) => this.toPublicTrack(link.track, link.createdAt)),
       index,
       limit,
-      hasMore: tracks.length > limit,
+      hasMore: links.length > limit,
     };
   }
 
@@ -94,10 +108,12 @@ export class MusicLibraryService {
     };
   }
 
-  async listAlbums(index: number, limit: number): Promise<PagedResult<LibraryAlbum>> {
-    const tracks = await this.prisma.favoriteTrack.findMany({
-      orderBy: { createdAt: 'desc' },
-    });
+  async listAlbums(
+    userId: string,
+    index: number,
+    limit: number,
+  ): Promise<PagedResult<LibraryAlbum>> {
+    const tracks = await this.getUserTracks(userId);
     const albums = this.buildAlbums(tracks);
     return {
       items: albums.slice(index, index + limit),
@@ -107,16 +123,25 @@ export class MusicLibraryService {
     };
   }
 
-  async getAlbum(albumId: string): Promise<{ album: LibraryAlbum; tracks: PublicFavoriteTrack[] } | null> {
-    const tracks = await this.prisma.favoriteTrack.findMany({
+  async getAlbum(
+    userId: string,
+    albumId: string,
+  ): Promise<{ album: LibraryAlbum; tracks: PublicFavoriteTrack[] } | null> {
+    const links = await this.prisma.userTrack.findMany({
+      where: { userId },
       orderBy: { createdAt: 'desc' },
+      include: { track: true },
     });
-    const matching = tracks.filter((track) => this.albumIdForTrack(track) === albumId);
+    const matching = links.filter(
+      (link) => this.albumIdForTrack(link.track) === albumId,
+    );
     if (!matching.length) return null;
-    const album = this.buildAlbums(matching)[0]!;
+    const album = this.buildAlbums(matching.map((link) => link.track))[0]!;
     return {
       album,
-      tracks: matching.map((track) => this.toPublicTrack(track)),
+      tracks: matching.map((link) =>
+        this.toPublicTrack(link.track, link.createdAt),
+      ),
     };
   }
 
@@ -138,7 +163,16 @@ export class MusicLibraryService {
     return this.prisma.favoritePlaylist.findUnique({ where: { deezerId } });
   }
 
-  private buildAlbums(tracks: FavoriteTrack[]): LibraryAlbum[] {
+  private async getUserTracks(userId: string): Promise<Track[]> {
+    const links = await this.prisma.userTrack.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      include: { track: true },
+    });
+    return links.map((link) => link.track);
+  }
+
+  private buildAlbums(tracks: Track[]): LibraryAlbum[] {
     const albums = new Map<string, LibraryAlbum>();
     for (const track of tracks) {
       if (!track.albumTitle) continue;
@@ -161,7 +195,7 @@ export class MusicLibraryService {
     return [...albums.values()];
   }
 
-  private albumDeezerIdForTrack(track: FavoriteTrack): string | null {
+  private albumDeezerIdForTrack(track: Track): string | null {
     const metadata = track.metadata as Record<string, unknown> | null;
     const album = metadata?.album as Record<string, unknown> | undefined;
     const rawId = album?.id;
@@ -170,25 +204,33 @@ export class MusicLibraryService {
     return null;
   }
 
-  private albumIdForTrack(track: FavoriteTrack): string {
+  private albumIdForTrack(track: Track): string {
     const albumDeezerId = this.albumDeezerIdForTrack(track);
     if (albumDeezerId) return albumDeezerId;
     const key = `${track.albumTitle ?? ''}\u0000${track.artistName ?? ''}`;
     return `local-${Buffer.from(key).toString('base64url')}`;
   }
 
-  async getTracksForArtist(deezerId: string): Promise<PublicFavoriteTrack[]> {
-    const tracks = await this.prisma.favoriteTrack.findMany({
+  async getTracksForArtist(
+    userId: string,
+    deezerId: string,
+  ): Promise<PublicFavoriteTrack[]> {
+    const links = await this.prisma.userTrack.findMany({
+      where: { userId },
       orderBy: { createdAt: 'desc' },
+      include: { track: true },
     });
-    return tracks
-      .filter((track) => this.trackBelongsToArtist(track, deezerId))
-      .map((track) => this.toPublicTrack(track));
+    return links
+      .filter((link) => this.trackBelongsToArtist(link.track, deezerId))
+      .map((link) => this.toPublicTrack(link.track, link.createdAt));
   }
 
-  async getQueueStats(): Promise<QueueStats> {
-    const groups = await this.prisma.favoriteTrack.groupBy({
+  async getQueueStats(userId?: string): Promise<QueueStats> {
+    const groups = await this.prisma.track.groupBy({
       by: ['status'],
+      where: userId
+        ? { users: { some: { userId } } }
+        : undefined,
       _count: { _all: true },
     });
     const stats: QueueStats = {
@@ -231,9 +273,11 @@ export class MusicLibraryService {
     return stats;
   }
 
-  toPublicTrack(track: FavoriteTrack): PublicFavoriteTrack {
+  toPublicTrack(track: Track, addedAt?: Date): PublicFavoriteTrack {
+    const { vectorEmbedding: _vectorEmbedding, ...publicTrack } = track;
     return {
-      ...track,
+      ...publicTrack,
+      ...(addedAt ? { createdAt: addedAt } : {}),
       publicUrl: track.s3Key ? this.s3.publicUrl(track.s3Key) : null,
       publicTextAnalysisUrl: track.textAnalysisS3Key
         ? this.s3.publicUrl(track.textAnalysisS3Key)
@@ -243,18 +287,30 @@ export class MusicLibraryService {
   }
 
   async broadcast(): Promise<void> {
-    const payload = await this.listFavorites();
-    this.realtime.publish('music-updated', payload);
+    const users = await this.prisma.user.findMany({ select: { id: true } });
+    await Promise.all(
+      users.map(async (user) => {
+        const payload = await this.listFavorites(user.id);
+        this.realtime.publish(user.id, 'music-updated', payload);
+      }),
+    );
   }
 
-  broadcastTrack(track: FavoriteTrack): void {
-    this.realtime.emit('track-progress', this.toPublicTrack(track));
+  async broadcastTrack(track: Track): Promise<void> {
+    const links = await this.prisma.userTrack.findMany({
+      where: { trackId: track.id },
+      select: { userId: true },
+    });
+    const payload = this.toPublicTrack(track);
+    for (const link of links) {
+      this.realtime.emit(link.userId, 'track-progress', payload);
+    }
   }
 
   async reconcileTrackArtistLinks(): Promise<void> {
     const [artists, tracks] = await Promise.all([
       this.prisma.favoriteArtist.findMany({ select: { deezerId: true } }),
-      this.prisma.favoriteTrack.findMany({
+      this.prisma.track.findMany({
         where: { artistDeezerId: null },
         select: { id: true, metadata: true },
       }),
@@ -269,7 +325,7 @@ export class MusicLibraryService {
       matchingTracks.map(async (track) => {
         const metadata = track.metadata as Record<string, unknown>;
         const metadataArtist = metadata.artist as Record<string, unknown>;
-        await this.prisma.favoriteTrack.update({
+        await this.prisma.track.update({
           where: { id: track.id },
           data: { artistDeezerId: String(metadataArtist.id) },
         });
@@ -277,7 +333,7 @@ export class MusicLibraryService {
     );
   }
 
-  private trackBelongsToArtist(track: FavoriteTrack, deezerId: string): boolean {
+  private trackBelongsToArtist(track: Track, deezerId: string): boolean {
     if (track.artistDeezerId === deezerId) return true;
     const metadata = track.metadata as Record<string, unknown> | null;
     const metadataArtist = metadata?.artist as Record<string, unknown> | undefined;

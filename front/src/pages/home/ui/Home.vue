@@ -24,6 +24,7 @@ const {
     pauseTrack,
     toggleFavorite,
     startAnalysis,
+    retryDownload,
 } = useHome()
 </script>
 
@@ -82,6 +83,7 @@ const {
                     @pause="pauseTrack"
                     @toggle-favorite="toggleFavorite"
                     @start-analysis="startAnalysis"
+                    @retry="retryDownload"
                 />
 
                 <ArtistGrid

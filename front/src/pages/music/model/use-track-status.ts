@@ -1,12 +1,14 @@
 import { computed, ref, type Component } from 'vue'
-import { AudioLines, Check, CircleAlert, Clock3, Download } from '@lucide/vue'
+import { AudioLines, ChartScatter, Check, CircleAlert, Clock3, Download, FileText } from '@lucide/vue'
 import type { FavoriteTrackProgress } from '@/shared/api'
 import {
     doneStageState,
     downloadStageState,
     genreStageState,
     getTextAnalysisStatus,
+    getVectorAnalysisStatus,
     textStageState,
+    vectorStageState,
     type StageAction,
     type TrackStage,
 } from '@/entities/track'
@@ -21,6 +23,7 @@ export function useTrackStatus(track: () => FavoriteTrackProgress | null) {
     const hasDownloadError = computed(() => Boolean(track()?.downloadError))
     const hasAnalysisError = computed(() => Boolean(track()?.analysisError))
     const hasTextAnalysisError = computed(() => Boolean(track()?.textAnalysisError))
+    const hasVectorAnalysisError = computed(() => Boolean(track()?.vectorAnalysisError))
     const hasAudio = computed(() => Boolean(track()?.s3Key))
 
     const stages = computed<TrackStageView[]>(() => {
@@ -28,6 +31,7 @@ export function useTrackStatus(track: () => FavoriteTrackProgress | null) {
         if (!current) return []
         const status = current.status
         const textStatus = getTextAnalysisStatus(current)
+        const vectorStatus = getVectorAnalysisStatus(current)
 
         const downloadActions: StageAction[] =
             hasDownloadError.value && status === 'FAILED' ? [{ type: 'retry' }] : []
@@ -100,6 +104,40 @@ export function useTrackStatus(track: () => FavoriteTrackProgress | null) {
             }
         }
 
+        const vectorActions: StageAction[] = []
+        if (hasAudio.value) {
+            if (vectorStatus === 'RUNNING' || vectorStatus === 'QUEUED') {
+                vectorActions.push(
+                    { type: 'analysis', kind: 'vector', mode: 'stop' },
+                    { type: 'analysis', kind: 'vector', mode: 'reset' }
+                )
+            } else if (vectorStatus === 'STOPPED') {
+                vectorActions.push({
+                    type: 'analysis',
+                    kind: 'vector',
+                    mode: 'start',
+                })
+                if (current.vectorAnalysisStage !== 'Не запущен') {
+                    vectorActions.push({
+                        type: 'analysis',
+                        kind: 'vector',
+                        mode: 'reset',
+                    })
+                }
+            } else if (vectorStatus === 'FAILED') {
+                vectorActions.push(
+                    { type: 'analysis', kind: 'vector', mode: 'start' },
+                    { type: 'analysis', kind: 'vector', mode: 'reset' }
+                )
+            } else if (vectorStatus === 'NOT_STARTED') {
+                vectorActions.push({
+                    type: 'analysis',
+                    kind: 'vector',
+                    mode: 'start',
+                })
+            }
+        }
+
         return [
             {
                 key: 'queue',
@@ -135,8 +173,18 @@ export function useTrackStatus(track: () => FavoriteTrackProgress | null) {
                         ? `Анализ текста ${current.textAnalysisProgress ?? 0}%`
                         : 'Анализ текста',
                 state: textStageState(current),
-                icon: hasTextAnalysisError.value ? CircleAlert : AudioLines,
+                icon: hasTextAnalysisError.value ? CircleAlert : FileText,
                 actions: textActions,
+            },
+            {
+                key: 'vector',
+                title:
+                    vectorStatus === 'RUNNING' || vectorStatus === 'QUEUED'
+                        ? `Векторное представление ${current.vectorAnalysisProgress ?? 0}%`
+                        : 'Векторное представление',
+                state: vectorStageState(current),
+                icon: hasVectorAnalysisError.value ? CircleAlert : ChartScatter,
+                actions: vectorActions,
             },
             {
                 key: 'done',
@@ -168,7 +216,12 @@ export function useTrackStatus(track: () => FavoriteTrackProgress | null) {
     }
 
     const errorMessage = computed(
-        () => track()?.downloadError || track()?.analysisError || track()?.textAnalysisError || ''
+        () =>
+            track()?.downloadError ||
+            track()?.analysisError ||
+            track()?.textAnalysisError ||
+            track()?.vectorAnalysisError ||
+            ''
     )
     const genres = computed(() => (track()?.genres ?? []).slice(0, 5))
 

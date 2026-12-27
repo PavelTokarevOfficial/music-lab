@@ -28,6 +28,14 @@ export const DEFAULT_FEATURE_FLAGS = [
     type: 'boolean' as const,
     value: 'true',
   },
+  {
+    key: 'auto_start_vector_analysis',
+    name: 'Автоанализ векторного представления',
+    description:
+      'Автоматически запускать анализ векторного представления после завершения анализа жанра. Если выключено, анализ можно запустить вручную у конкретного трека.',
+    type: 'boolean' as const,
+    value: 'true',
+  },
 ] as const;
 
 export type FeatureFlagKey = (typeof DEFAULT_FEATURE_FLAGS)[number]['key'];

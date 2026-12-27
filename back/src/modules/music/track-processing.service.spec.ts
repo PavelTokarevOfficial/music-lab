@@ -5,7 +5,7 @@ import { TrackProcessingService } from './track-processing.service.js';
 function createHarness() {
   const handlers = new Map<string, (value: unknown) => Promise<void>>();
   const prisma = {
-    favoriteTrack: {
+    track: {
       findUnique: vi.fn(),
       findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
@@ -61,7 +61,7 @@ describe('TrackProcessingService', () => {
       artistName: 'Artist',
       s3Key: null,
     };
-    prisma.favoriteTrack.update.mockResolvedValue({
+    prisma.track.update.mockResolvedValue({
       ...track,
       status: 'QUEUED',
       downloadProgress: 0,
@@ -70,7 +70,7 @@ describe('TrackProcessingService', () => {
 
     await service.enqueueDownload(track as never);
 
-    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+    expect(prisma.track.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'track-1' },
         data: expect.objectContaining({ status: 'QUEUED', downloadProgress: 0 }),
@@ -100,7 +100,7 @@ describe('TrackProcessingService', () => {
       status: 'FAILED',
       duration: 120,
     };
-    prisma.favoriteTrack.update.mockResolvedValue({
+    prisma.track.update.mockResolvedValue({
       ...track,
       status: 'ANALYZING',
       analysisProgress: 0,
@@ -119,7 +119,7 @@ describe('TrackProcessingService', () => {
         runId: expect.any(String),
       }),
     );
-    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+    expect(prisma.track.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           status: 'ANALYZING',
@@ -143,14 +143,14 @@ describe('TrackProcessingService', () => {
       s3Key: 'tracks/deezer-1/song.mp3',
       textAnalysisStatus: 'NOT_STARTED',
     };
-    prisma.favoriteTrack.update.mockImplementation(
+    prisma.track.update.mockImplementation(
       ({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve({ ...track, ...data }),
     );
 
     await service.startAutoAnalyses(track as never, false);
 
-    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+    expect(prisma.track.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           status: 'STOPPED',
@@ -182,14 +182,14 @@ describe('TrackProcessingService', () => {
       s3Key: 'tracks/deezer-1/song.mp3',
       textAnalysisStatus: 'NOT_STARTED',
     };
-    prisma.favoriteTrack.update.mockImplementation(
+    prisma.track.update.mockImplementation(
       ({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve({ ...track, ...data }),
     );
 
     await service.startAutoAnalyses(track as never, false);
 
-    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+    expect(prisma.track.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           status: 'STOPPED',
@@ -197,7 +197,7 @@ describe('TrackProcessingService', () => {
         }),
       }),
     );
-    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+    expect(prisma.track.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           textAnalysisStatus: 'STOPPED',
@@ -218,7 +218,7 @@ describe('TrackProcessingService', () => {
       s3Key: 'tracks/deezer-1/song.mp3',
       duration: 120,
     };
-    prisma.favoriteTrack.update.mockImplementation(
+    prisma.track.update.mockImplementation(
       ({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve({ ...track, ...data }),
     );
@@ -235,7 +235,7 @@ describe('TrackProcessingService', () => {
 
   it('ignores late download progress for an already completed track', async () => {
     const { prisma, library, handlers } = createHarness();
-    prisma.favoriteTrack.findUnique.mockResolvedValue({
+    prisma.track.findUnique.mockResolvedValue({
       id: 'track-1',
       status: 'COMPLETED',
       downloadProgress: 100,
@@ -247,13 +247,13 @@ describe('TrackProcessingService', () => {
       percent: 50,
     });
 
-    expect(prisma.favoriteTrack.update).not.toHaveBeenCalled();
+    expect(prisma.track.update).not.toHaveBeenCalled();
     expect(library.broadcastTrack).not.toHaveBeenCalled();
   });
 
   it('updates analysis progress and broadcasts the track', async () => {
     const { prisma, library, handlers } = createHarness();
-    prisma.favoriteTrack.findUnique.mockResolvedValue({
+    prisma.track.findUnique.mockResolvedValue({
       id: 'track-1',
       deezerId: 'deezer-1',
       status: 'ANALYZING',
@@ -263,7 +263,7 @@ describe('TrackProcessingService', () => {
       genres: null,
       analysisPayload: null,
     });
-    prisma.favoriteTrack.update.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+    prisma.track.update.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
       Promise.resolve({
         id: 'track-1',
         deezerId: 'deezer-1',
@@ -279,7 +279,7 @@ describe('TrackProcessingService', () => {
       stage: 'Running inference',
     });
 
-    expect(prisma.favoriteTrack.updateMany).toHaveBeenCalledWith(
+    expect(prisma.track.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           id: 'track-1',
@@ -297,7 +297,7 @@ describe('TrackProcessingService', () => {
 
   it('ignores analysis events with a stale run id', async () => {
     const { prisma, library, handlers } = createHarness();
-    prisma.favoriteTrack.findUnique.mockResolvedValue({
+    prisma.track.findUnique.mockResolvedValue({
       id: 'track-1',
       status: 'ANALYZING',
       analysisProgress: 10,
@@ -314,13 +314,13 @@ describe('TrackProcessingService', () => {
       stage: 'Running inference',
     });
 
-    expect(prisma.favoriteTrack.updateMany).not.toHaveBeenCalled();
+    expect(prisma.track.updateMany).not.toHaveBeenCalled();
     expect(library.broadcastTrack).not.toHaveBeenCalled();
   });
 
   it('stores analysis results on the favorite track row', async () => {
     const { prisma, kafka, library, handlers } = createHarness();
-    prisma.favoriteTrack.findUnique
+    prisma.track.findUnique
       .mockResolvedValueOnce({
         id: 'track-1',
         deezerId: 'deezer-1',
@@ -334,7 +334,7 @@ describe('TrackProcessingService', () => {
         status: 'COMPLETED',
         s3Key: 'tracks/deezer-1/song.mp3',
       });
-    prisma.favoriteTrack.update.mockResolvedValue({
+    prisma.track.update.mockResolvedValue({
       id: 'track-1',
       deezerId: 'deezer-1',
       status: 'COMPLETED',
@@ -351,7 +351,7 @@ describe('TrackProcessingService', () => {
       processingTimeMs: 1234,
     });
 
-    expect(prisma.favoriteTrack.updateMany).toHaveBeenCalledWith(
+    expect(prisma.track.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           id: 'track-1',
@@ -386,7 +386,7 @@ describe('TrackProcessingService', () => {
       analysisRunId: 'run-1',
       s3Key: 'tracks/deezer-1/song.mp3',
     };
-    prisma.favoriteTrack.update.mockResolvedValue({
+    prisma.track.update.mockResolvedValue({
       ...track,
       status: 'STOPPED',
       analysisRunId: null,
@@ -395,7 +395,7 @@ describe('TrackProcessingService', () => {
     const result = await service.stopTrackGenre(track as never);
 
     expect(result.status).toBe('STOPPED');
-    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+    expect(prisma.track.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           status: 'STOPPED',
@@ -424,7 +424,7 @@ describe('TrackProcessingService', () => {
       textAnalysisStatus: 'RUNNING',
       textAnalysisRunId: 'text-run-1',
     };
-    prisma.favoriteTrack.update.mockResolvedValue({
+    prisma.track.update.mockResolvedValue({
       ...running,
       textAnalysisStatus: 'STOPPED',
       textAnalysisRunId: null,
@@ -439,7 +439,7 @@ describe('TrackProcessingService', () => {
       }),
     );
 
-    prisma.favoriteTrack.update.mockImplementation(
+    prisma.track.update.mockImplementation(
       ({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve({ ...running, ...data }),
     );
@@ -465,7 +465,7 @@ describe('TrackProcessingService', () => {
       analyzedAt: new Date(),
       processingTimeMs: 1200,
     };
-    prisma.favoriteTrack.update.mockImplementation(
+    prisma.track.update.mockImplementation(
       ({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve({ ...track, ...data }),
     );
@@ -473,7 +473,7 @@ describe('TrackProcessingService', () => {
     const result = await service.resetTrackGenre(track as never);
 
     expect(result.status).toBe('DOWNLOADED');
-    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+    expect(prisma.track.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           status: 'DOWNLOADED',
@@ -508,7 +508,7 @@ describe('TrackProcessingService', () => {
       textAnalysisRunId: 'text-run-1',
       textAnalysisS3Key: 'text/track-1/result.json',
     };
-    prisma.favoriteTrack.update.mockImplementation(
+    prisma.track.update.mockImplementation(
       ({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve({ ...track, ...data }),
     );
@@ -516,7 +516,7 @@ describe('TrackProcessingService', () => {
     const result = await service.resetTrackText(track as never);
 
     expect(result.textAnalysisStatus).toBe('NOT_STARTED');
-    expect(prisma.favoriteTrack.update).toHaveBeenCalledWith(
+    expect(prisma.track.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           textAnalysisStatus: 'NOT_STARTED',
@@ -542,7 +542,7 @@ describe('TrackProcessingService', () => {
 
   it('stores the text analysis completion timestamp and duration', async () => {
     const { service, prisma, library } = createHarness();
-    prisma.favoriteTrack.findUnique
+    prisma.track.findUnique
       .mockResolvedValueOnce({
         id: 'track-1',
         textAnalysisStatus: 'RUNNING',
@@ -564,7 +564,7 @@ describe('TrackProcessingService', () => {
       processingTimeMs: 4321,
     });
 
-    expect(prisma.favoriteTrack.updateMany).toHaveBeenCalledWith(
+    expect(prisma.track.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           textAnalysisStatus: 'COMPLETED',
@@ -579,7 +579,7 @@ describe('TrackProcessingService', () => {
 
   it('does not stamp text analysis completion for running updates', async () => {
     const { service, prisma } = createHarness();
-    prisma.favoriteTrack.findUnique
+    prisma.track.findUnique
       .mockResolvedValueOnce({
         id: 'track-1',
         textAnalysisStatus: 'RUNNING',
@@ -601,13 +601,13 @@ describe('TrackProcessingService', () => {
       stage: 'Recognizing text',
     });
 
-    const data = prisma.favoriteTrack.updateMany.mock.calls[0][0].data;
+    const data = prisma.track.updateMany.mock.calls[0][0].data;
     expect(data).not.toHaveProperty('textAnalyzedAt');
   });
 
   it('ignores stale text analysis callbacks', async () => {
     const { service, prisma, library } = createHarness();
-    prisma.favoriteTrack.findUnique.mockResolvedValue({
+    prisma.track.findUnique.mockResolvedValue({
       id: 'track-1',
       textAnalysisStatus: 'STOPPED',
       textAnalysisRunId: null,
@@ -621,13 +621,13 @@ describe('TrackProcessingService', () => {
       progress: 50,
     });
 
-    expect(prisma.favoriteTrack.update).not.toHaveBeenCalled();
+    expect(prisma.track.update).not.toHaveBeenCalled();
     expect(library.broadcastTrack).not.toHaveBeenCalled();
   });
 
   it('reports whether a worker job should still run', async () => {
     const { service, prisma } = createHarness();
-    prisma.favoriteTrack.findUnique.mockResolvedValue({
+    prisma.track.findUnique.mockResolvedValue({
       id: 'track-1',
       status: 'ANALYZING',
       analysisRunId: 'run-1',
@@ -639,5 +639,243 @@ describe('TrackProcessingService', () => {
     await expect(
       service.getAnalysisState('genre', 'track-1', 'run-2'),
     ).resolves.toEqual({ shouldRun: false });
+
+    prisma.track.findUnique.mockResolvedValue({
+      id: 'track-1',
+      vectorAnalysisStatus: 'QUEUED',
+      vectorAnalysisRunId: 'vector-run-1',
+    });
+    await expect(
+      service.getAnalysisState('vector', 'track-1', 'vector-run-1'),
+    ).resolves.toEqual({ shouldRun: true });
+    await expect(
+      service.getAnalysisState('vector', 'track-1', 'vector-run-2'),
+    ).resolves.toEqual({ shouldRun: false });
+  });
+
+  it('queues vector analysis after genre analysis completes', async () => {
+    const { prisma, kafka, handlers, flags } = createHarness();
+    flags.isEnabled.mockImplementation(async (key: string) => key !== 'auto_start_text_analysis');
+    const completedTrack = {
+      id: 'track-1',
+      deezerId: 'deezer-1',
+      status: 'COMPLETED',
+      s3Key: 'tracks/deezer-1/song.mp3',
+      textAnalysisStatus: 'COMPLETED',
+      vectorAnalysisStatus: 'NOT_STARTED',
+    };
+    prisma.track.findUnique
+      .mockResolvedValueOnce({
+        id: 'track-1',
+        deezerId: 'deezer-1',
+        status: 'ANALYZING',
+        analysisRunId: 'run-1',
+        s3Key: 'tracks/deezer-1/song.mp3',
+        vectorAnalysisStatus: 'NOT_STARTED',
+      })
+      .mockResolvedValueOnce(completedTrack);
+    prisma.track.update.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...completedTrack, ...data }),
+    );
+
+    await handlers.get(KAFKA_TOPICS.analysisCompleted)!({
+      trackId: 'track-1',
+      deezerId: 'deezer-1',
+      runId: 'run-1',
+      genres: [{ genre: 'Rock', probability: 0.9 }],
+      payload: { genres: [] },
+      processingTimeMs: 1000,
+    });
+
+    expect(kafka.publish).toHaveBeenCalledWith(
+      KAFKA_TOPICS.vectorAnalysisJobs,
+      'track-1',
+      expect.objectContaining({
+        trackId: 'track-1',
+        deezerId: 'deezer-1',
+        s3Key: 'tracks/deezer-1/song.mp3',
+        runId: expect.any(String),
+      }),
+    );
+  });
+
+  it('leaves automatic vector analysis stopped when its flag is disabled', async () => {
+    const { prisma, kafka, handlers, flags } = createHarness();
+    flags.isEnabled.mockImplementation(
+      async (key: string) => key !== 'auto_start_vector_analysis',
+    );
+    const completedTrack = {
+      id: 'track-1',
+      deezerId: 'deezer-1',
+      status: 'COMPLETED',
+      s3Key: 'tracks/deezer-1/song.mp3',
+      textAnalysisStatus: 'COMPLETED',
+      vectorAnalysisStatus: 'NOT_STARTED',
+    };
+    prisma.track.findUnique
+      .mockResolvedValueOnce({
+        id: 'track-1',
+        deezerId: 'deezer-1',
+        status: 'ANALYZING',
+        analysisRunId: 'run-1',
+      })
+      .mockResolvedValueOnce(completedTrack);
+    prisma.track.update.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...completedTrack, ...data }),
+    );
+
+    await handlers.get(KAFKA_TOPICS.analysisCompleted)!({
+      trackId: 'track-1',
+      deezerId: 'deezer-1',
+      runId: 'run-1',
+      genres: [],
+      payload: {},
+      processingTimeMs: 1000,
+    });
+
+    expect(kafka.publish).not.toHaveBeenCalledWith(
+      KAFKA_TOPICS.vectorAnalysisJobs,
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(prisma.track.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          vectorAnalysisStatus: 'STOPPED',
+          vectorAnalysisStage: 'Не запущен',
+        }),
+      }),
+    );
+  });
+
+  it('stores vector progress and completion results for the current run', async () => {
+    const { prisma, library, handlers } = createHarness();
+    prisma.track.findUnique.mockResolvedValue({
+      id: 'track-1',
+      deezerId: 'deezer-1',
+      status: 'COMPLETED',
+      vectorAnalysisStatus: 'RUNNING',
+      vectorAnalysisRunId: 'vector-run-1',
+      vectorAnalysisProgress: 10,
+    });
+
+    await handlers.get(KAFKA_TOPICS.vectorAnalysisProgress)!({
+      trackId: 'track-1',
+      deezerId: 'deezer-1',
+      runId: 'vector-run-1',
+      percent: 55,
+      stage: 'Extracting embeddings',
+    });
+
+    expect(prisma.track.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'track-1',
+          vectorAnalysisRunId: 'vector-run-1',
+        }),
+        data: expect.objectContaining({
+          vectorAnalysisStatus: 'RUNNING',
+          vectorAnalysisProgress: 55,
+        }),
+      }),
+    );
+
+    prisma.track.findUnique.mockResolvedValue({
+      id: 'track-1',
+      deezerId: 'deezer-1',
+      status: 'COMPLETED',
+      vectorAnalysisStatus: 'RUNNING',
+      vectorAnalysisRunId: 'vector-run-1',
+    });
+
+    await handlers.get(KAFKA_TOPICS.vectorAnalysisCompleted)!({
+      trackId: 'track-1',
+      deezerId: 'deezer-1',
+      runId: 'vector-run-1',
+      embedding: [0.1, 0.2, 0.3],
+      processingTimeMs: 900,
+    });
+
+    expect(prisma.track.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          vectorAnalysisStatus: 'COMPLETED',
+          vectorAnalysisProgress: 100,
+          vectorAnalysisProcessingTimeMs: 900,
+          vectorAnalyzedAt: expect.any(Date),
+          vectorEmbedding: [0.1, 0.2, 0.3],
+        }),
+      }),
+    );
+    expect(library.broadcastTrack).toHaveBeenCalled();
+  });
+
+  it('ignores stale vector analysis events', async () => {
+    const { prisma, library, handlers } = createHarness();
+    prisma.track.findUnique.mockResolvedValue({
+      id: 'track-1',
+      vectorAnalysisStatus: 'RUNNING',
+      vectorAnalysisRunId: 'vector-run-2',
+    });
+
+    await handlers.get(KAFKA_TOPICS.vectorAnalysisCompleted)!({
+      trackId: 'track-1',
+      deezerId: 'deezer-1',
+      runId: 'vector-run-1',
+      embedding: [0.1],
+      processingTimeMs: 100,
+    });
+
+    expect(prisma.track.updateMany).not.toHaveBeenCalled();
+    expect(library.broadcastTrack).not.toHaveBeenCalled();
+  });
+
+  it('stops, starts, and resets vector analysis for a track', async () => {
+    const { service, prisma, kafka, fetchMock } = createHarness();
+    const running = {
+      id: 'track-1',
+      deezerId: 'deezer-1',
+      status: 'COMPLETED',
+      s3Key: 'tracks/deezer-1/song.mp3',
+      vectorAnalysisStatus: 'RUNNING',
+      vectorAnalysisRunId: 'vector-run-1',
+    };
+    prisma.track.update.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...running, ...data }),
+    );
+
+    const stopped = await service.stopTrackVector(running as never);
+    expect(stopped.vectorAnalysisStatus).toBe('STOPPED');
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/internal/control/cancel'),
+      expect.objectContaining({
+        body: JSON.stringify({ trackId: 'track-1', runId: 'vector-run-1' }),
+      }),
+    );
+
+    const started = await service.startTrackVector(stopped as never);
+    expect(started.vectorAnalysisStatus).toBe('QUEUED');
+    expect(kafka.publish).toHaveBeenCalledWith(
+      KAFKA_TOPICS.vectorAnalysisJobs,
+      'track-1',
+      expect.objectContaining({ runId: expect.any(String) }),
+    );
+
+    const reset = await service.resetTrackVector(
+      { ...running, vectorAnalysisStatus: 'COMPLETED' } as never,
+    );
+    expect(reset.vectorAnalysisStatus).toBe('NOT_STARTED');
+    expect(prisma.track.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          vectorAnalysisStatus: 'NOT_STARTED',
+          vectorEmbedding: expect.anything(),
+          vectorAnalyzedAt: null,
+        }),
+      }),
+    );
   });
 });

@@ -33,6 +33,10 @@ export function useMediaLibrary() {
         pendingActionKey: pendingAnalysisKey,
         error: analysisError,
         startAnalysis,
+        retryDownload,
+        isAdmin,
+        deletingKey,
+        deleteTrackPermanently: deleteFromDb,
     } = useTrackAnalysisActions()
 
     const stats = computed<TrackQueueStatsData>(() => computeTrackQueueStats(tracks.value))
@@ -136,6 +140,12 @@ export function useMediaLibrary() {
         }
     }
 
+    async function deleteTrackPermanently(track: FavoriteTrackProgress) {
+        if (!(await deleteFromDb(track))) return
+        tracks.value = tracks.value.filter((item) => item.deezerId !== track.deezerId)
+        await load({ silent: true })
+    }
+
     async function removeArtist(artist: ArtistGridItem) {
         try {
             await removeFavoriteArtist(artist.id)
@@ -163,9 +173,13 @@ export function useMediaLibrary() {
         playTrack,
         pauseTrack,
         removeTrack,
+        deleteTrackPermanently,
         removeArtist,
+        isAdmin,
+        deletingKey,
         pendingAnalysisKey,
         analysisError,
         startAnalysis,
+        retryDownload,
     }
 }

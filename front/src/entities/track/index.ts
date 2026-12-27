@@ -26,7 +26,9 @@ export {
     downloadStageState,
     genreStageState,
     getTextAnalysisStatus,
+    getVectorAnalysisStatus,
     textStageState,
     traceStatus,
+    vectorStageState,
 } from './model/track-stages'
 export type { StageAction, StageState, TrackStage } from './model/track-stages'

@@ -1,6 +1,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { io, type Socket } from 'socket.io-client'
 import type { FavoriteTrackProgress, MusicSnapshot } from './music'
+import { getAccessToken } from './client'
 
 export interface MusicRealtimeHandlers {
     onSnapshot?: (snapshot: MusicSnapshot) => void
@@ -27,6 +28,7 @@ export function useMusicRealtime(
                 : window.location.origin)
         socket = io(`${websocketUrl}/updates`, {
             transports: ['websocket'],
+            auth: { token: getAccessToken() ?? '' },
         })
         socket.on('connect', () => {
             connected.value = true

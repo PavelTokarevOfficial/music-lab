@@ -82,5 +82,6 @@ export function useGenreDetail(genreId: () => string) {
         pauseTrack: actions.pauseTrack,
         toggleFavorite: actions.toggleFavorite,
         startAnalysis: actions.startAnalysis,
+        retryDownload: actions.retryDownload,
     }
 }

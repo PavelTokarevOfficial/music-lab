@@ -97,5 +97,6 @@ export function useArtistDetail(source: () => CatalogSource, artistId: () => str
         pauseTrack: homeActions.pauseTrack,
         toggleFavorite: homeActions.toggleFavorite,
         startAnalysis: homeActions.startAnalysis,
+        retryDownload: homeActions.retryDownload,
     }
 }

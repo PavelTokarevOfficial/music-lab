@@ -3,6 +3,7 @@ import type {
     AnalysisKind,
     FavoriteTrackProgress,
     TextAnalysisStatus,
+    VectorAnalysisStatus,
 } from '@/shared/api'
 
 export type StageState = 'pending' | 'active' | 'complete' | 'error'
@@ -21,6 +22,12 @@ export interface TrackStage {
 
 export function getTextAnalysisStatus(track: FavoriteTrackProgress): TextAnalysisStatus {
     return track.textAnalysisStatus ?? 'NOT_STARTED'
+}
+
+export function getVectorAnalysisStatus(
+    track: FavoriteTrackProgress
+): VectorAnalysisStatus {
+    return track.vectorAnalysisStatus ?? 'NOT_STARTED'
 }
 
 export function downloadStageState(track: FavoriteTrackProgress): StageState {
@@ -50,9 +57,20 @@ export function textStageState(track: FavoriteTrackProgress): StageState {
     return 'pending'
 }
 
+export function vectorStageState(track: FavoriteTrackProgress): StageState {
+    const vectorStatus = getVectorAnalysisStatus(track)
+    if (track.vectorAnalysisError || vectorStatus === 'FAILED') return 'error'
+    if (vectorStatus === 'RUNNING' || vectorStatus === 'QUEUED') return 'active'
+    if (vectorStatus === 'COMPLETED') return 'complete'
+    return 'pending'
+}
+
 export function doneStageState(track: FavoriteTrackProgress): StageState {
     return track.status === 'COMPLETED' &&
-        ['COMPLETED', 'FAILED', 'STOPPED', 'NOT_STARTED'].includes(getTextAnalysisStatus(track))
+        ['COMPLETED', 'FAILED', 'STOPPED', 'NOT_STARTED'].includes(getTextAnalysisStatus(track)) &&
+        ['COMPLETED', 'FAILED', 'STOPPED', 'NOT_STARTED'].includes(
+            getVectorAnalysisStatus(track)
+        )
         ? 'complete'
         : 'pending'
 }

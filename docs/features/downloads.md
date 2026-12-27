@@ -27,6 +27,10 @@ with NestJS and then uploaded to S3 by the backend.
 - Concurrent downloads are limited by `MAX_CONCURRENT_DOWNLOADS`; extra jobs
   stay in Kafka instead of failing the request.
 - Shared volume files are stored at `/data/downloads`.
+- Failed downloads are marked `downloadError`/`FAILED` and retried manually
+  from the failed download retry icon in the track detail processing trace or
+  directly from the failed download status icon in compact track rows (Home
+  chart favorites, Медиатека tracks, and track detail album lists).
 - Temporary download directories are cleaned on startup and when older than the
   configured maximum age.
 - The HTTP `/search` endpoint remains available for explicit search requests.

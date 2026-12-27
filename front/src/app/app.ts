@@ -2,12 +2,26 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from '@/app/App.vue'
 import { router } from '@/app/routes'
+import { setUnauthorizedHandler } from '@/shared/api'
+import { useAuthStore } from '@/features/auth'
 import '@/app/styles/style.css'
 
 export function createAppInstance() {
     const app = createApp(App)
 
-    app.use(createPinia())
+    const pinia = createPinia()
+    app.use(pinia)
+
+    setUnauthorizedHandler(() => {
+        useAuthStore(pinia).clearSession()
+        if (router.currentRoute.value.path !== '/login') {
+            void router.replace({
+                path: '/login',
+                query: { redirect: router.currentRoute.value.fullPath },
+            })
+        }
+    })
+
     app.use(router)
 
     return app

@@ -28,6 +28,7 @@ const {
     pauseTrack: pauseHomeTrack,
     toggleFavorite,
     startAnalysis: startHomeAnalysis,
+    retryDownload: retryHomeDownload,
 } = useHomeTracksList(() => props.source === 'home')
 
 const {
@@ -45,8 +46,11 @@ const {
     playTrack: playLibraryTrack,
     pauseTrack: pauseLibraryTrack,
     removeTrack,
+    deleteTrackPermanently: deleteLibraryTrackPermanently,
+    isAdmin: libraryIsAdmin,
     pendingAnalysisKey: libraryPendingAnalysisKey,
     startAnalysis: startLibraryAnalysis,
+    retryDownload: retryLibraryDownload,
 } = useLibraryTracksList(() => props.source === 'library')
 </script>
 
@@ -80,6 +84,7 @@ const {
                 @pause="pauseHomeTrack"
                 @toggle-favorite="toggleFavorite"
                 @start-analysis="startHomeAnalysis"
+                @retry="retryHomeDownload"
             />
         </template>
         <template v-else>
@@ -94,14 +99,17 @@ const {
                 :columns="2"
                 show-status
                 show-remove
+                :is-admin="libraryIsAdmin"
                 :current-track-id="libraryCurrentTrackId"
                 :is-playing="libraryIsPlaying"
                 :pending-analysis-key="libraryPendingAnalysisKey"
                 empty-text="Нет избранных треков."
                 @remove="removeTrack"
+                @delete-permanently="deleteLibraryTrackPermanently"
                 @play="playLibraryTrack"
                 @pause="pauseLibraryTrack"
                 @start-analysis="startLibraryAnalysis"
+                @retry="retryLibraryDownload"
             />
         </template>
     </CatalogListShell>

@@ -122,5 +122,6 @@ export function useAlbumDetail(source: () => CatalogSource, albumId: () => strin
         pauseTrack: homeActions.pauseTrack,
         toggleFavorite: homeActions.toggleFavorite,
         startAnalysis: homeActions.startAnalysis,
+        retryDownload: homeActions.retryDownload,
     }
 }

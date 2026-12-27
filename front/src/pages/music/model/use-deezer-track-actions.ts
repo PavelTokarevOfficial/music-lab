@@ -20,6 +20,10 @@ export function useDeezerTrackActions(options: { enabled?: () => boolean } = {})
         pendingActionKey: pendingAnalysisKey,
         error: analysisError,
         startAnalysis,
+        retryDownload: retryAnalysisDownload,
+        isAdmin,
+        deletingKey,
+        deleteTrackPermanently: deleteFromDb,
     } = useTrackAnalysisActions()
 
     const favoriteIds = computed(() => favoriteTracks.value.map((track) => track.deezerId))
@@ -112,6 +116,17 @@ export function useDeezerTrackActions(options: { enabled?: () => boolean } = {})
         })
     })
 
+    async function retryDownload(track: FavoriteTrackProgress) {
+        await retryAnalysisDownload(track)
+    }
+
+    async function deleteTrackPermanently(track: FavoriteTrackProgress) {
+        if (!(await deleteFromDb(track))) return
+        favoriteTracks.value = favoriteTracks.value.filter(
+            (item) => item.deezerId !== track.deezerId
+        )
+    }
+
     return {
         favoriteTracks,
         pendingFavoriteIds,
@@ -119,9 +134,13 @@ export function useDeezerTrackActions(options: { enabled?: () => boolean } = {})
         actionError,
         currentTrackId,
         isPlaying,
+        isAdmin,
+        deletingKey,
         playTrack,
         pauseTrack,
         toggleFavorite,
         startAnalysis,
+        retryDownload,
+        deleteTrackPermanently,
     }
 }

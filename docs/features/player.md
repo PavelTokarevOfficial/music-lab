@@ -27,6 +27,11 @@ across route changes and ensures only one track plays at a time.
 - Starting a track from the media library creates the queue from the favorite
   tracks list; starting a track from an artist page creates the queue from that
   artist's tracks. Only tracks with a `publicUrl` are added to the queue.
+- Clicking a point in the admin settings vector representation chart
+  (`/settings`) starts that track in the global player, using all map points
+  with a `publicUrl` as the queue; selecting a nearest-track neighbor does the
+  same, and points without `publicUrl` show a disabled play button and
+  explanation.
 - When a track ends, the next track in the queue starts automatically. When the
   last track ends, playback stops on that track.
 - Tracks whose audio is not ready (`publicUrl` is empty) show a disabled play
@@ -89,8 +94,10 @@ across route changes and ensures only one track plays at a time.
   `use-deezer-track-actions.ts`, `use-artist-detail.ts`, `use-album-detail.ts`,
   `use-playlist-detail.ts`, `use-genre-detail.ts`) calling
   `player.playFromQueue(queue, track)` with
-  the active list; Home/Deezer contexts map preview URLs and favorite public
-  URLs through `use-deezer-track-actions.ts` (and `use-home.ts` on Home), which
+  the active list; the settings vector map panel uses
+  `front/src/pages/settings/model/use-vector-map.ts` to play map points;
+  Home/Deezer contexts map preview URLs and favorite
+  public URLs through `use-deezer-track-actions.ts` (and `use-home.ts` on Home), which
   also subscribe to realtime track updates so favorite statuses and downloaded
   URLs stay current
 - Shared track DTO: `front/src/shared/api/music.ts`
@@ -167,6 +174,10 @@ music API as `publicUrl`.
   chart, or genre pages and verify the playing track row is highlighted with the
   amber active style and the highlight disappears when playback pauses or moves
   to another track.
+- Open `/settings` as admin, click a point in the vector map, and verify the
+  track starts in the bottom player with the map points as the queue; verify
+  the selected playing point is highlighted and its play/pause button toggles
+  playback.
 
 ## Known limitations
 

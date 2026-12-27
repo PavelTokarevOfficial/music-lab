@@ -3,25 +3,32 @@
 ## Purpose and scope
 
 Store global application settings in PostgreSQL and expose them on a dedicated
-settings page. The first two settings control whether newly downloaded tracks
-start genre and text analysis automatically:
+settings page. The first three settings control whether newly downloaded tracks
+start genre, text, and vector analyses automatically:
 
 - `auto_start_genre_analysis` — start genre analysis automatically after download.
 - `auto_start_text_analysis` — start text analysis automatically after download.
+- `auto_start_vector_analysis` — start vector representation analysis
+  automatically after genre analysis completes.
 
 Turning an automatic start setting off does not remove the ability to run that
 analysis manually for a specific track.
 
 The settings page is fully manageable: users can create, edit, and delete any
-flag, including its name, description, key, type, and value.
+flag, including its name, description, key, type, and value. Below the flags
+table, the page also shows the admin-only
+[vector representation map and chart](./vector-analysis.md).
 
 ## Current behavior
 
-- The header shows a settings gear icon on the right side. It navigates to
-  `/settings`.
+- The header shows the «Настройки» link only for `ADMIN` users; it navigates to
+  `/settings`. Non-admin users are redirected away from `/settings`, and all
+  `/feature-flags` API routes require an authenticated `ADMIN` token.
 - The settings page renders flags with the shadcn-vue Table primitives and
   TanStack Table (`@tanstack/vue-table`). It supports search, column sorting,
-  inline row editing, row deletion, and adding a new row.
+  inline row editing, row deletion, and adding a new row. Below the table the
+  «Векторное представление треков» panel loads the vector map chart (see
+  [vector-analysis.md](./vector-analysis.md)).
 - Each editable row exposes columns for name, description, key, type, and value.
   Changing the type changes the value editor:
   - `string` — text input;
@@ -34,14 +41,15 @@ flag, including its name, description, key, type, and value.
 - Flag values are stored as strings. Boolean values are normalized to `true` or
   `false`; boolean consumer flags currently treat `true` and `1` as enabled and
   other values as disabled.
-- The seed script and service startup insert the two default flags with type
+- The seed script and service startup insert the three default flags with type
   `boolean` and value `true` only when the `FeatureFlag` table is empty. Existing
   rows, including renamed or deleted defaults, are not overwritten on restart.
 - Docker Compose runs `npm run prisma:seed` after `prisma db push`, so a fresh
   database is populated automatically.
 - Automatic-start flags only affect automatic enqueueing after download or
-  recovery. Running jobs are not paused when a flag is turned off, and manual
-  per-track stop/start controls remain available.
+  recovery (and, for vector analysis, after genre analysis completes). Running
+  jobs are not paused when a flag is turned off, and manual per-track
+  stop/start controls remain available.
 
 ## Database model
 
@@ -67,6 +75,8 @@ defaults only when the table has no rows.
 Feature flag shape:
 `{ key, name, description, type: "string" | "number" | "boolean", value }`.
 
+- All feature-flag routes require authentication and role `ADMIN`; other users
+  receive `403` and unauthenticated requests `401`.
 - `GET /feature-flags` returns `FeatureFlag[]` ordered by `key`.
 - `POST /feature-flags` with body
   `{ key, name, description?, type?, value? }` creates and returns a flag.
@@ -86,6 +96,10 @@ Feature flag shape:
 - Settings state and CRUD logic: `front/src/pages/settings/model/use-feature-flags.ts`
 - Settings page layout: `front/src/pages/settings/ui/Settings.vue`
 - Feature flags table panel: `front/src/pages/settings/ui/FeatureFlagsPanel.vue`
+- Vector representation panel and chart:
+  `front/src/pages/settings/ui/VectorRepresentationPanel.vue`,
+  `front/src/pages/settings/ui/VectorMapChart.vue`,
+  `front/src/pages/settings/model/use-vector-map.ts`
 - Editable row component: `front/src/pages/settings/ui/FeatureFlagRow.vue`
 - Table primitives added via shadcn-vue CLI: `front/src/shared/ui/table/`
   (`@tanstack/vue-table` dependency in `front/package.json`)
@@ -119,9 +133,9 @@ npm run build
 
 Manual:
 
-1. Open `/settings` using the header gear icon and verify both analyses appear
-   in the table with name, description, key, type `Чекбокс`, and a checkbox
-   value.
+1. Open `/settings` using the header gear icon and verify all three analyses
+   (genre, text, vector) appear in the table with name, description, key, type
+   `Чекбокс`, and a checked value, and the vector map chart panel appears below.
 2. Edit a row's name, description, key, and type; save and reload the page to
    verify persistence, including renaming the key.
 3. Press «Добавить поле», choose each type, verify the value control changes
@@ -135,12 +149,15 @@ Manual:
    analysis running automatically.
 7. Press the per-track start button for genre analysis and verify it runs even
    though automatic start is disabled.
+8. Turn off `auto_start_vector_analysis`, add a track, wait for genre analysis,
+   and verify vector representation stays stopped until started manually; verify
+   the vector map chart below the flags updates after vector analysis completes.
 
 ## Known limitations
 
 - Flag values are stored as strings; the value editor validates string, finite
   number, and boolean formats, while flag consumers decide how to interpret the
   value.
-- Settings are global; there is no authentication or per-user ownership.
+- Settings are global and admin-only; there is no per-user ownership.
 - Defaults are inserted only when the table is empty; deleting every flag and
-  restarting the backend will recreate the two defaults.
+  restarting the backend will recreate the three defaults.

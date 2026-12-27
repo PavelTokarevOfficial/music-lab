@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EllipsisVertical, Trash2 } from '@lucide/vue'
+import { DatabaseZap, EllipsisVertical, Trash2 } from '@lucide/vue'
 import { Button } from '@/shared/ui/button'
 import {
     DropdownMenu,
@@ -12,16 +12,19 @@ withDefaults(
     defineProps<{
         trackTitle: string
         disabled?: boolean
+        isAdmin?: boolean
         triggerClass?: string
     }>(),
     {
         disabled: false,
+        isAdmin: false,
         triggerClass: '',
     }
 )
 
 const emit = defineEmits<{
     remove: []
+    deletePermanently: []
 }>()
 </script>
 
@@ -43,7 +46,7 @@ const emit = defineEmits<{
         </DropdownMenuTrigger>
         <DropdownMenuContent
             align="end"
-            class="w-44 border-white/10 bg-zinc-900 text-zinc-100"
+            class="w-52 border-white/10 bg-zinc-900 text-zinc-100"
         >
             <DropdownMenuItem
                 variant="destructive"
@@ -51,6 +54,14 @@ const emit = defineEmits<{
             >
                 <Trash2 :size="16" />
                 Удалить
+            </DropdownMenuItem>
+            <DropdownMenuItem
+                v-if="isAdmin"
+                variant="destructive"
+                @select="emit('deletePermanently')"
+            >
+                <DatabaseZap :size="16" />
+                Удалить из базы
             </DropdownMenuItem>
         </DropdownMenuContent>
     </DropdownMenu>
