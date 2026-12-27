@@ -58,23 +58,18 @@ const {
                 </button>
             </p>
             <p
-                v-if="loading"
-                class="mt-8 text-zinc-400"
-            >
-                Загрузка…
-            </p>
-            <p
                 v-if="actionError"
                 class="mt-6 rounded-xl bg-red-950 px-4 py-3 text-red-200"
             >
                 {{ actionError }}
             </p>
 
-            <template v-if="!loading && !error">
+            <template v-if="!error">
                 <ChartTrackList
                     class="mt-14 sm:mt-16"
                     title="Треки"
                     :tracks="tracks"
+                    :loading="loading"
                     :favorite-tracks="favoriteTracks"
                     :pending-favorite-ids="pendingFavoriteIds"
                     :pending-analysis-key="pendingAnalysisKey"
@@ -93,6 +88,7 @@ const {
                     class="mt-14 sm:mt-16"
                     title="Артисты"
                     :artists="artistItems"
+                    :loading="loading"
                     link-base="/artists"
                     see-all-to="/artists"
                     empty-text="Нет артистов в чарте."
@@ -102,6 +98,7 @@ const {
                     class="mt-14 sm:mt-16"
                     title="Альбомы"
                     :items="albumItems"
+                    :loading="loading"
                     see-all-to="/albums"
                     empty-text="Нет альбомов в чарте."
                 />
@@ -110,6 +107,7 @@ const {
                     class="mt-14 sm:mt-16"
                     title="Чарты"
                     :items="chartItems"
+                    :loading="loading"
                     see-all-to="/charts"
                     empty-text="Нет чартов."
                 />
@@ -118,6 +116,7 @@ const {
                     class="mt-14 sm:mt-16"
                     title="Жанры"
                     :items="genreItems"
+                    :loading="loading"
                     see-all-to="/genres"
                     empty-text="Нет жанров."
                 />

@@ -88,8 +88,9 @@ automatic playlist generation; per-user maps.
     button (disabled with an explanation when `publicUrl` is unavailable), and
     up to three nearest tracks by cosine similarity; clicking a neighbor
     selects/plays it;
-  - shows loading state, inline request error with retry, playback error, and
-    an empty state when no track has completed vector analysis.
+  - shows a skeleton placeholder while loading, inline request error with
+    retry, playback error, and an empty state when no track has completed
+    vector analysis.
 - Map calculation (`buildVectorMap`): centers the embeddings by mean, builds
   the Gram matrix, finds the top two eigenpairs using power iteration with
   deflation and deterministic sign normalization, scales coordinates by the

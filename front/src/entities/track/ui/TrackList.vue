@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import type { AnalysisKind, FavoriteTrackProgress } from '@/shared/api'
+import { Skeleton } from '@/shared/ui/skeleton'
 import TrackActionsMenu from './TrackActionsMenu.vue'
 import TrackRow from './TrackRow.vue'
 import TrackStatusIcons from './TrackStatusIcons.vue'
@@ -82,93 +84,137 @@ function playTitle(track: FavoriteTrackProgress): string {
 function playAriaLabel(track: FavoriteTrackProgress): string {
     return `${isPauseVisible(track) ? 'Пауза' : 'Воспроизвести'} ${track.title}`
 }
+
+const skeletonRows = computed(() => (props.columns === 2 ? 12 : 6))
 </script>
 
 <template>
-    <section>
-        <div
-            v-if="title || seeAllTo"
-            class="mb-3 flex items-center justify-between gap-4"
-        >
-            <h2
-                v-if="title"
-                class="text-base font-semibold uppercase tracking-wide text-zinc-100"
-            >
-                {{ title }}
-            </h2>
-            <RouterLink
-                v-if="seeAllTo"
-                :to="seeAllTo"
-                class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
-            >
-                Смотреть все
-                <ChevronRight
-                    :size="15"
-                    class="transition-transform group-hover:translate-x-0.5"
-                />
-            </RouterLink>
-        </div>
-        <p
-            v-if="error"
-            class="mb-4 rounded-xl bg-red-950 px-4 py-3 text-red-200"
-        >
-            {{ error }}
-        </p>
-        <p
-            v-if="loading"
-            class="text-zinc-400"
-        >
-            Загрузка…
-        </p>
-        <template v-if="!loading && !error">
-            <p
-                v-if="!tracks.length && emptyText"
-                class="rounded-xl bg-zinc-800 p-5 text-zinc-400"
-            >
-                {{ emptyText }}
-            </p>
+    <section :aria-busy="loading">
+        <template v-if="loading">
             <div
-                v-else
-                :class="columns === 2 ? 'grid gap-3 lg:grid-cols-2' : 'flex flex-col gap-3'"
+                v-if="title || seeAllTo"
+                class="mb-3 flex items-center justify-between gap-4"
             >
-                <TrackRow
-                    v-for="track in tracks"
-                    :key="track.deezerId"
-                    :title="track.title"
-                    :subtitle="subtitle(track)"
-                    :cover="track.albumCoverMedium || track.albumCover || null"
-                    :active="isActiveTrack(track)"
-                    :playing="isPauseVisible(track)"
-                    :play-disabled="!track.publicUrl && !isCurrentTrack(track)"
-                    :play-title="playTitle(track)"
-                    :play-aria-label="playAriaLabel(track)"
-                    :title-to="linkTitles ? `/music/tracks/${track.deezerId}` : ''"
-                    @play="emit('play', track)"
-                    @pause="emit('pause')"
-                >
-                    <template
-                        v-if="showStatus || showRemove"
-                        #actions
-                    >
-                        <TrackStatusIcons
-                            v-if="showStatus"
-                            :track="track"
-                            :pending-action-key="pendingAnalysisKey"
-                            class="px-3"
-                            @retry="emit('retry', track)"
-                            @start-analysis="(kind) => emit('startAnalysis', track, kind)"
-                        />
-                        <TrackActionsMenu
-                            v-if="showRemove"
-                            :track-title="track.title"
-                            :is-admin="isAdmin"
-                            :show-remove="showLibraryRemove"
-                            @remove="emit('remove', track)"
-                            @delete-permanently="emit('deletePermanently', track)"
-                        />
-                    </template>
-                </TrackRow>
+                <Skeleton
+                    v-if="title"
+                    class="h-5 w-40 max-w-[70%]"
+                />
+                <Skeleton
+                    v-if="seeAllTo"
+                    class="h-8 w-28 rounded-full"
+                />
             </div>
+            <div
+                :class="columns === 2 ? 'grid gap-3 lg:grid-cols-2' : 'flex flex-col gap-3'"
+                aria-hidden="true"
+            >
+                <div
+                    v-for="index in skeletonRows"
+                    :key="index"
+                    class="flex items-center gap-3 rounded-xl bg-zinc-800 p-1.5 pr-4 ring-1 ring-inset ring-transparent"
+                >
+                    <Skeleton class="h-16 w-16 shrink-0 rounded-lg" />
+                    <div class="min-w-0 flex-1 space-y-2">
+                        <Skeleton class="h-4 w-2/5 min-w-24 max-w-56" />
+                        <Skeleton class="h-3 w-1/4 min-w-16 max-w-32" />
+                    </div>
+                    <div
+                        v-if="showStatus"
+                        class="flex shrink-0 items-center gap-1.5 px-3"
+                    >
+                        <Skeleton
+                            v-for="dot in 5"
+                            :key="dot"
+                            class="size-4 rounded-full"
+                        />
+                    </div>
+                    <Skeleton
+                        v-if="showRemove"
+                        class="size-9 shrink-0 rounded-full"
+                    />
+                </div>
+            </div>
+            <span class="sr-only">Загрузка…</span>
+        </template>
+        <template v-else>
+            <div
+                v-if="title || seeAllTo"
+                class="mb-3 flex items-center justify-between gap-4"
+            >
+                <h2
+                    v-if="title"
+                    class="text-base font-semibold uppercase tracking-wide text-zinc-100"
+                >
+                    {{ title }}
+                </h2>
+                <RouterLink
+                    v-if="seeAllTo"
+                    :to="seeAllTo"
+                    class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
+                >
+                    Смотреть все
+                    <ChevronRight
+                        :size="15"
+                        class="transition-transform group-hover:translate-x-0.5"
+                    />
+                </RouterLink>
+            </div>
+            <p
+                v-if="error"
+                class="mb-4 rounded-xl bg-red-950 px-4 py-3 text-red-200"
+            >
+                {{ error }}
+            </p>
+            <template v-if="!error">
+                <p
+                    v-if="!tracks.length && emptyText"
+                    class="rounded-xl bg-zinc-800 p-5 text-zinc-400"
+                >
+                    {{ emptyText }}
+                </p>
+                <div
+                    v-else-if="tracks.length"
+                    :class="columns === 2 ? 'grid gap-3 lg:grid-cols-2' : 'flex flex-col gap-3'"
+                >
+                    <TrackRow
+                        v-for="track in tracks"
+                        :key="track.deezerId"
+                        :title="track.title"
+                        :subtitle="subtitle(track)"
+                        :cover="track.albumCoverMedium || track.albumCover || null"
+                        :active="isActiveTrack(track)"
+                        :playing="isPauseVisible(track)"
+                        :play-disabled="!track.publicUrl && !isCurrentTrack(track)"
+                        :play-title="playTitle(track)"
+                        :play-aria-label="playAriaLabel(track)"
+                        :title-to="linkTitles ? `/music/tracks/${track.deezerId}` : ''"
+                        @play="emit('play', track)"
+                        @pause="emit('pause')"
+                    >
+                        <template
+                            v-if="showStatus || showRemove"
+                            #actions
+                        >
+                            <TrackStatusIcons
+                                v-if="showStatus"
+                                :track="track"
+                                :pending-action-key="pendingAnalysisKey"
+                                class="px-3"
+                                @retry="emit('retry', track)"
+                                @start-analysis="(kind) => emit('startAnalysis', track, kind)"
+                            />
+                            <TrackActionsMenu
+                                v-if="showRemove"
+                                :track-title="track.title"
+                                :is-admin="isAdmin"
+                                :show-remove="showLibraryRemove"
+                                @remove="emit('remove', track)"
+                                @delete-permanently="emit('deletePermanently', track)"
+                            />
+                        </template>
+                    </TrackRow>
+                </div>
+            </template>
         </template>
     </section>
 </template>

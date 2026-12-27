@@ -16,6 +16,12 @@ asynchronously through the Kafka processing pipeline.
   genres, excluding the synthetic `All` genre).
 - Home and Медиатека sections use generous responsive vertical spacing
   (`mt-14`/`mt-16`) so blocks have clear visual separation and breathing room.
+- The Home and Медиатека pages show shadcn-vue `Skeleton` placeholders while
+  their initial data is loading: section headings and action pills plus track
+  rows, circular artist cards, square media cards, and the vector map block.
+  Cached sections render immediately; on Медиатека, favorite tracks and artist
+  cards can appear from cache while only still-loading albums or playlists show
+  skeletons.
 - Every Home section header has a subtle «Смотреть все» pill button with a
   chevron arrow that opens a dedicated list page nested under the Home route
   (`/tracks`, `/artists`, `/albums`, `/charts`, `/genres`). Each list page
@@ -526,6 +532,12 @@ WebSocket events are documented in
 - Verify the stats pill is no longer on Медиатека (search button remains),
   «Избранное» shows up to 12 tracks in two columns with «Смотреть все», and the
   artists/albums/playlists blocks show PostgreSQL data with their links.
+- With a cleared cache, load Home and Медиатека and verify skeleton placeholders
+  appear for the vector map, section headings, track rows, artist cards, and
+  media cards instead of «Загрузка…» labels; revisit cached pages and verify
+  loaded content renders without skeleton flash.
+- On Медиатека, verify cached favorite tracks and artists render immediately
+  when only albums or playlists are still loading.
 - Open `/settings/tracks` as admin and verify the nested sidebar navigation,
   the global stats block (`Всего / Обработано / Осталось`), debounced search by
   title/artist/album/Deezer ID, infinite scroll of 20-track pages, analysis

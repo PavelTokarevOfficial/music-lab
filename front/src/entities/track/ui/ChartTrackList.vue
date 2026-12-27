@@ -46,7 +46,7 @@ const emit = defineEmits<{
     startAnalysis: [track: FavoriteTrackProgress, kind: AnalysisKind]
 }>()
 
-const skeletonRows = 6
+const skeletonRows = computed(() => (props.columns === 2 ? 12 : 6))
 
 const rows = computed(() =>
     props.tracks.map((track, index) => {
@@ -159,7 +159,7 @@ function emitStartAnalysis(track: DeezerTrack, kind: AnalysisKind) {
                         class="flex shrink-0 items-center gap-1.5 px-3"
                     >
                         <Skeleton
-                            v-for="dot in 4"
+                            v-for="dot in 5"
                             :key="dot"
                             class="size-4 rounded-full"
                         />

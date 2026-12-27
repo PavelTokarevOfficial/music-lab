@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import {
-    ChartScatter,
-    LoaderCircle,
-    Pause,
-    Play,
-    RefreshCw,
-    RotateCcw,
-} from '@lucide/vue'
+import { ChartScatter, LoaderCircle, Pause, Play, RefreshCw, RotateCcw } from '@lucide/vue'
 import { Button } from '@/shared/ui/button'
+import { Skeleton } from '@/shared/ui/skeleton'
 import { usePlayerStore } from '@/widgets/player'
 import { useVectorMap } from '../model/use-vector-map'
 import VectorMapChart from './VectorMapChart.vue'
@@ -40,9 +34,7 @@ const totalVariance = computed(() =>
 )
 
 const selectedIsCurrent = computed(
-    () =>
-        Boolean(selectedPoint.value) &&
-        selectedPoint.value?.deezerId === currentTrackId.value
+    () => Boolean(selectedPoint.value) && selectedPoint.value?.deezerId === currentTrackId.value
 )
 
 function onPointSelect(point: Parameters<typeof playPoint>[0]) {
@@ -63,9 +55,9 @@ function onNeighborSelect(deezerId: string) {
                     Векторное представление треков
                 </h2>
                 <p class="mt-2 max-w-2xl text-sm text-zinc-400">
-                    Проекция усреднённых аудио-эмбеддингов Discogs-EffNet на плоскость
-                    (PCA). Каждая точка — трек; клик по точке запускает его в плеере.
-                    Колесо мыши масштабирует карту, перетаскивание сдвигает её.
+                    Проекция усреднённых аудио-эмбеддингов Discogs-EffNet на плоскость (PCA). Каждая
+                    точка — трек; клик по точке запускает его в плеере. Колесо мыши масштабирует
+                    карту, перетаскивание сдвигает её.
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -101,12 +93,18 @@ function onNeighborSelect(deezerId: string) {
         </div>
 
         <div class="mt-4 flex flex-wrap gap-2 text-xs text-zinc-300">
-            <span class="rounded-full border border-zinc-700 bg-zinc-900/50 px-3 py-1">
-                Треков на карте: {{ summary.trackCount }}
-            </span>
-            <span class="rounded-full border border-zinc-700 bg-zinc-900/50 px-3 py-1">
-                Объяснённая дисперсия: {{ totalVariance }}
-            </span>
+            <template v-if="loading">
+                <Skeleton class="h-6 w-40 rounded-full" />
+                <Skeleton class="h-6 w-52 rounded-full" />
+            </template>
+            <template v-else>
+                <span class="rounded-full border border-zinc-700 bg-zinc-900/50 px-3 py-1">
+                    Треков на карте: {{ summary.trackCount }}
+                </span>
+                <span class="rounded-full border border-zinc-700 bg-zinc-900/50 px-3 py-1">
+                    Объяснённая дисперсия: {{ totalVariance }}
+                </span>
+            </template>
         </div>
 
         <p
@@ -132,14 +130,17 @@ function onNeighborSelect(deezerId: string) {
 
         <div
             v-if="loading"
-            class="mt-4 flex h-[460px] items-center justify-center gap-2 rounded-xl border border-zinc-700/70 bg-zinc-900/50 text-sm text-zinc-400 sm:h-[520px]"
+            class="mt-4 overflow-hidden rounded-xl border border-zinc-700/70 bg-zinc-900/50 p-2"
+            aria-hidden="true"
         >
-            <LoaderCircle
-                :size="18"
-                class="animate-spin"
-            />
-            Загрузка карты…
+            <Skeleton class="h-[460px] w-full rounded-lg sm:h-[520px]" />
         </div>
+        <span
+            v-if="loading"
+            class="sr-only"
+        >
+            Загрузка карты…
+        </span>
 
         <div
             v-else-if="!error && !points.length"
@@ -156,7 +157,9 @@ function onNeighborSelect(deezerId: string) {
         </div>
 
         <template v-else-if="!error">
-            <div class="mt-4 overflow-hidden rounded-xl border border-zinc-700/70 bg-zinc-900/50 p-2">
+            <div
+                class="mt-4 overflow-hidden rounded-xl border border-zinc-700/70 bg-zinc-900/50 p-2"
+            >
                 <VectorMapChart
                     ref="chartRef"
                     :points="points"
@@ -174,9 +177,7 @@ function onNeighborSelect(deezerId: string) {
                 class="mt-4 grid gap-4 rounded-xl border border-zinc-700/70 bg-zinc-900/50 p-4 lg:grid-cols-[minmax(0,1fr)_280px]"
             >
                 <div class="min-w-0">
-                    <p class="text-xs uppercase tracking-wide text-zinc-500">
-                        Выбранный трек
-                    </p>
+                    <p class="text-xs uppercase tracking-wide text-zinc-500">Выбранный трек</p>
                     <div class="mt-2 flex min-w-0 items-center gap-3">
                         <img
                             v-if="selectedPoint.albumCoverMedium || selectedPoint.albumCover"
@@ -189,7 +190,11 @@ function onNeighborSelect(deezerId: string) {
                                 {{ selectedPoint.title }}
                             </p>
                             <p class="truncate text-sm text-zinc-400">
-                                {{ [selectedPoint.artistName, selectedPoint.albumTitle].filter(Boolean).join(' · ') }}
+                                {{
+                                    [selectedPoint.artistName, selectedPoint.albumTitle]
+                                        .filter(Boolean)
+                                        .join(' · ')
+                                }}
                             </p>
                         </div>
                         <Button
@@ -222,9 +227,7 @@ function onNeighborSelect(deezerId: string) {
                     v-if="selectedPoint.nearest.length"
                     class="min-w-0 border-t border-zinc-700/70 pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0"
                 >
-                    <p class="text-xs uppercase tracking-wide text-zinc-500">
-                        Ближайшие треки
-                    </p>
+                    <p class="text-xs uppercase tracking-wide text-zinc-500">Ближайшие треки</p>
                     <ul class="mt-2 space-y-1">
                         <li
                             v-for="neighbor in selectedPoint.nearest"
@@ -250,8 +253,7 @@ function onNeighborSelect(deezerId: string) {
                 v-else
                 class="mt-3 text-xs text-zinc-500"
             >
-                Кликните по точке на графике, чтобы выбрать трек и запустить его
-                воспроизведение.
+                Кликните по точке на графике, чтобы выбрать трек и запустить его воспроизведение.
             </p>
         </template>
     </section>

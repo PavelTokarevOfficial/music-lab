@@ -40,12 +40,7 @@ export function useMediaLibrary() {
     const favoriteArtistMutation = useFavoriteArtistMutation()
     const actionError = ref('')
 
-    const loading = computed(
-        () =>
-            favoritesQuery.isPending.value ||
-            albumsList.loading.value ||
-            playlistsList.loading.value
-    )
+    const favoritesLoading = computed(() => favoritesQuery.isPending.value)
     const error = computed(() => {
         if (actionError.value) return actionError.value
         if (favoritesQuery.error.value) {
@@ -152,7 +147,9 @@ export function useMediaLibrary() {
     return {
         artistItems: previewArtistItems,
         tracks: previewTracks,
-        loading,
+        favoritesLoading,
+        albumsLoading: albumsList.loading,
+        playlistsLoading: playlistsList.loading,
         error,
         currentTrackId,
         isPlaying,

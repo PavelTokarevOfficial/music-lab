@@ -158,6 +158,9 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
 
 - Run `npm run build` in `front/`.
 - Verify `/` renders the Home page and its section items respect 12/10 limits.
+- With a cleared cache, verify `/` and `/music` show skeleton placeholders
+  (vector map, track rows, artist cards, media cards) while loading and render
+  cached data immediately on return visits.
 - Verify navigating from Home to an artist/album/chart/genre uses child routes
   under `/`, while navigating from Медиатека uses routes under `/music`.
 - Verify list pages load additional items while scrolling and show retry on

@@ -8,7 +8,9 @@ import { useMediaLibrary } from '../model/use-media-library'
 const {
     artistItems,
     tracks,
-    loading,
+    favoritesLoading,
+    albumsLoading,
+    playlistsLoading,
     error,
     currentTrackId,
     isPlaying,
@@ -49,7 +51,7 @@ const {
                 <TrackList
                     title="Избранное"
                     :tracks="tracks"
-                    :loading="loading"
+                    :loading="favoritesLoading"
                     :error="error"
                     empty-text="Нет избранных треков."
                     :columns="2"
@@ -68,11 +70,12 @@ const {
                     @retry="retryDownload"
                 />
 
-                <template v-if="!loading && !error">
+                <template v-if="!error">
                     <ArtistGrid
                         class="mt-14 sm:mt-16"
                         title="Артисты"
                         :artists="artistItems"
+                        :loading="favoritesLoading"
                         link-base="/music/artists"
                         see-all-to="/music/artists"
                         empty-text="Нет избранных артистов."
@@ -83,6 +86,7 @@ const {
                         class="mt-14 sm:mt-16"
                         title="Альбомы"
                         :items="albumItems"
+                        :loading="albumsLoading"
                         see-all-to="/music/albums"
                         empty-text="Нет альбомов в медиатеке."
                     />
@@ -91,6 +95,7 @@ const {
                         class="mt-14 sm:mt-16"
                         title="Плейлисты"
                         :items="playlistItems"
+                        :loading="playlistsLoading"
                         see-all-to="/music/playlists"
                         empty-text="Нет плейлистов в медиатеке."
                     />
