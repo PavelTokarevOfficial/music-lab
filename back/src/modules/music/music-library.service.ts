@@ -1,8 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Prisma, type Track } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service.js';
 import { S3Service } from '../../infrastructure/s3/s3.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
+import {
+  fetchTrackContributors,
+  hasResolvedContributors,
+  trackArtists,
+  type TrackArtist,
+} from './track-contributors.js';
 
 export interface QueueStats {
   total: number;
@@ -20,6 +26,7 @@ export type PublicFavoriteTrack = Omit<Track, 'vectorEmbedding'> & {
   publicUrl: string | null;
   publicTextAnalysisUrl: string | null;
   albumDeezerId: string | null;
+  artists: TrackArtist[];
 };
 
 export interface PagedResult<T> {
@@ -40,12 +47,21 @@ export interface LibraryAlbum {
 }
 
 @Injectable()
-export class MusicLibraryService {
+export class MusicLibraryService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(MusicLibraryService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly s3: S3Service,
     private readonly realtime: RealtimeGateway,
   ) {}
+
+  onApplicationBootstrap(): void {
+    if (process.env.NODE_ENV === 'test') return;
+    void this.backfillMissingTrackContributors().catch((error: unknown) => {
+      this.logger.warn(`Track contributor backfill failed: ${String(error)}`);
+    });
+  }
 
   async getFavorites(userId: string) {
     await this.reconcileTrackArtistLinks();
@@ -251,9 +267,16 @@ export class MusicLibraryService {
       orderBy: { createdAt: 'desc' },
       include: { track: true },
     });
+    const resolvedTracks = await this.resolveMissingTrackContributors(
+      links.map((link) => link.track),
+    );
     return links
-      .filter((link) => this.trackBelongsToArtist(link.track, deezerId))
-      .map((link) => this.toPublicTrack(link.track, link.createdAt));
+      .map((link, index) => ({
+        link,
+        track: resolvedTracks[index] ?? link.track,
+      }))
+      .filter(({ track }) => this.trackBelongsToArtist(track, deezerId))
+      .map(({ link, track }) => this.toPublicTrack(track, link.createdAt));
   }
 
   async getQueueStats(userId?: string): Promise<QueueStats> {
@@ -326,12 +349,28 @@ export class MusicLibraryService {
     return {
       ...publicTrack,
       ...(addedAt ? { createdAt: addedAt } : {}),
+      artists: trackArtists(track),
       publicUrl: track.s3Key ? this.s3.publicUrl(track.s3Key) : null,
       publicTextAnalysisUrl: track.textAnalysisS3Key
         ? this.s3.publicUrl(track.textAnalysisS3Key)
         : null,
       albumDeezerId: this.albumDeezerIdForTrack(track),
     };
+  }
+
+  async backfillMissingTrackContributors(): Promise<number> {
+    const tracks = await this.prisma.track.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+    const missing = tracks.filter((track) => !hasResolvedContributors(track.metadata));
+    if (!missing.length) return 0;
+    let updated = 0;
+    await this.runWithConcurrency(missing, 4, async (track) => {
+      const resolved = await this.resolveTrackContributors(track);
+      if (resolved !== track) updated += 1;
+    });
+    if (updated > 0) await this.broadcast();
+    return updated;
   }
 
   async broadcast(): Promise<void> {
@@ -383,9 +422,51 @@ export class MusicLibraryService {
 
   private trackBelongsToArtist(track: Track, deezerId: string): boolean {
     if (track.artistDeezerId === deezerId) return true;
-    const metadata = track.metadata as Record<string, unknown> | null;
-    const metadataArtist = metadata?.artist as Record<string, unknown> | undefined;
-    return Boolean(metadataArtist && String(metadataArtist.id) === deezerId);
+    return trackArtists(track).some((artist) => artist.deezerId === deezerId);
+  }
+
+  private async resolveMissingTrackContributors(tracks: Track[]): Promise<Track[]> {
+    if (!tracks.some((track) => !hasResolvedContributors(track.metadata))) return tracks;
+    const resolved = [...tracks];
+    await this.runWithConcurrency(tracks, 8, async (track, index) => {
+      if (hasResolvedContributors(track.metadata)) return;
+      resolved[index] = await this.resolveTrackContributors(track);
+    });
+    return resolved;
+  }
+
+  private async resolveTrackContributors(track: Track): Promise<Track> {
+    if (hasResolvedContributors(track.metadata)) return track;
+    const contributors = await fetchTrackContributors(track.deezerId);
+    if (contributors === null) return track;
+    const currentMetadata =
+      track.metadata !== null && typeof track.metadata === 'object' && !Array.isArray(track.metadata)
+        ? (track.metadata as Record<string, unknown>)
+        : {};
+    const updated = await this.prisma.track.update({
+      where: { id: track.id },
+      data: { metadata: jsonValue({ ...currentMetadata, contributors }) },
+    });
+    return updated ?? { ...track, metadata: { ...currentMetadata, contributors } };
+  }
+
+  private async runWithConcurrency<T>(
+    items: T[],
+    limit: number,
+    worker: (item: T, index: number) => Promise<void>,
+  ): Promise<void> {
+    let next = 0;
+    const runners = Array.from(
+      { length: Math.min(limit, items.length) },
+      async () => {
+        while (next < items.length) {
+          const index = next;
+          next += 1;
+          await worker(items[index]!, index);
+        }
+      },
+    );
+    await Promise.all(runners);
   }
 }
 

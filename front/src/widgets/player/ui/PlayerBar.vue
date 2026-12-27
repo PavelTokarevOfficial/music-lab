@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatTrackArtists } from '@/entities/track'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import {
     LoaderCircle,
@@ -131,7 +132,7 @@ onBeforeUnmount(() => {
                         {{ player.currentTrack.title }}
                     </span>
                     <p class="truncate text-xs text-zinc-400">
-                        {{ player.currentTrack.artistName || 'Неизвестный исполнитель'
+                        {{ formatTrackArtists(player.currentTrack) || 'Неизвестный исполнитель'
                         }}<span v-if="player.currentTrack.isPreview"> · предпросмотр</span>
                     </p>
                     <p

@@ -3,7 +3,7 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MusicService } from './music.service.js';
 
 function createService(): MusicService {
@@ -289,6 +289,17 @@ describe('MusicService Deezer details', () => {
 });
 
 describe('MusicService shared tracks and per-user links', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   const deezerPayload = {
     id: 42,
     title: 'Shared Track',
@@ -345,6 +356,78 @@ describe('MusicService shared tracks and per-user links', () => {
     );
     return { service, prisma, library, processing, s3 };
   }
+
+  it('stores all Deezer contributors when adding a track', async () => {
+    const { service, prisma } = createSharedService();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: 42,
+        contributors: [
+          { id: 7, name: 'Macan', role: 'Main', picture_medium: 'macan.jpg' },
+          { id: 8, name: 'Баста', role: 'Main', picture_medium: 'basta.jpg' },
+        ],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await service.addTrack('user-1', deezerPayload);
+
+    expect(fetchMock).toHaveBeenCalledWith('https://api.deezer.com/track/42');
+    expect(prisma.track.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          metadata: expect.objectContaining({
+            contributors: [
+              { deezerId: '7', name: 'Macan', picture: 'macan.jpg' },
+              { deezerId: '8', name: 'Баста', picture: 'basta.jpg' },
+            ],
+          }),
+        }),
+        update: expect.objectContaining({
+          metadata: expect.objectContaining({
+            contributors: [
+              { deezerId: '7', name: 'Macan', picture: 'macan.jpg' },
+              { deezerId: '8', name: 'Баста', picture: 'basta.jpg' },
+            ],
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('keeps stored contributors when re-adding a track without refetching them', async () => {
+    const { service, prisma } = createSharedService();
+    const storedTrack = {
+      id: 'track-1',
+      deezerId: '42',
+      title: 'Shared Track',
+      status: 'COMPLETED',
+      s3Key: 'tracks/42/audio.mp3',
+      metadata: {
+        contributors: [
+          { deezerId: '7', name: 'Macan', picture: 'macan.jpg' },
+          { deezerId: '8', name: 'Баста', picture: 'basta.jpg' },
+        ],
+      },
+    };
+    prisma.track.findUnique.mockResolvedValue(storedTrack);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await service.addTrack('user-1', deezerPayload);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(prisma.track.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({
+          metadata: expect.objectContaining({
+            contributors: storedTrack.metadata.contributors,
+          }),
+        }),
+      }),
+    );
+  });
 
   it('adds an existing shared track to another user without downloading it again', async () => {
     const { service, prisma, processing } = createSharedService();
@@ -594,5 +677,76 @@ describe('MusicService admin tracks', () => {
     expect(processing.enqueueDownload).not.toHaveBeenCalled();
     expect(library.broadcast).not.toHaveBeenCalled();
     expect(result).toEqual({ retried: 0 });
+  });
+});
+
+describe('MusicService.getArtist', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns saved tracks plus Deezer top tracks and albums', async () => {
+    const artist = { deezerId: '42', name: 'Artist' };
+    const savedTracks = [{ deezerId: '1', title: 'Saved' }];
+    const queue = { total: 1 };
+    const prisma = {
+      favoriteArtist: { findUnique: vi.fn(async () => artist) },
+    };
+    const library = {
+      getTracksForArtist: vi.fn(async () => savedTracks),
+      getQueueStats: vi.fn(async () => queue),
+    };
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('/top?')) {
+        return { ok: true, json: async () => ({ data: [{ id: 10, title: 'Top' }] }) };
+      }
+      if (url.includes('/albums?')) {
+        return { ok: true, json: async () => ({ data: [{ id: 20, title: 'Album' }] }) };
+      }
+      return { ok: false, json: async () => ({}) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new MusicService(
+      prisma as never,
+      library as never,
+      {} as never,
+      {} as never,
+    );
+
+    const result = await service.getArtist('user-1', '42');
+
+    expect(library.getTracksForArtist).toHaveBeenCalledWith('user-1', '42');
+    expect(fetchMock).toHaveBeenCalledWith('https://api.deezer.com/artist/42/top?limit=50');
+    expect(fetchMock).toHaveBeenCalledWith('https://api.deezer.com/artist/42/albums?limit=50');
+    expect(result).toEqual({
+      artist,
+      tracks: savedTracks,
+      topTracks: [{ id: 10, title: 'Top' }],
+      albums: [{ id: 20, title: 'Album' }],
+      queue,
+    });
+  });
+
+  it('keeps artist detail working when Deezer top tracks and albums fail', async () => {
+    const artist = { deezerId: '42', name: 'Artist' };
+    const prisma = {
+      favoriteArtist: { findUnique: vi.fn(async () => artist) },
+    };
+    const library = {
+      getTracksForArtist: vi.fn(async () => []),
+      getQueueStats: vi.fn(async () => ({ total: 0 })),
+    };
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const service = new MusicService(
+      prisma as never,
+      library as never,
+      {} as never,
+      {} as never,
+    );
+
+    const result = await service.getArtist('user-1', '42');
+
+    expect(result.topTracks).toEqual([]);
+    expect(result.albums).toEqual([]);
   });
 });

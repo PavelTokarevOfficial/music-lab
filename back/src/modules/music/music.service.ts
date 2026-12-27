@@ -10,6 +10,11 @@ import { S3Service } from '../../infrastructure/s3/s3.service.js';
 import { MusicLibraryService } from './music-library.service.js';
 import { TrackProcessingService } from './track-processing.service.js';
 import { buildVectorMap } from './vector-map.js';
+import {
+  fetchTrackContributors,
+  normalizeContributors,
+  storedContributors,
+} from './track-contributors.js';
 
 interface DeezerCollection {
   data?: Array<Record<string, any>>;
@@ -45,6 +50,7 @@ const HOME_SECTION_KEYS: Record<string, 'tracks' | 'albums' | 'artists' | 'playl
 };
 const HOME_GENRE_DETAIL_TRACK_LIMIT = 50;
 const HOME_GENRE_ARTIST_LIMIT = 10;
+const ARTIST_ALBUMS_LIMIT = 50;
 
 @Injectable()
 export class MusicService {
@@ -334,20 +340,18 @@ export class MusicService {
     }
 
     const tracks = await this.library.getTracksForArtist(userId, deezerId);
-    let topTracks: Array<Record<string, unknown>> = [];
-    try {
-      const topResponse = await fetch(`https://api.deezer.com/artist/${encodeURIComponent(deezerId)}/top?limit=50`);
-      if (topResponse.ok) {
-        const top = (await topResponse.json()) as DeezerCollection;
-        topTracks = top.data ?? [];
-      }
-    } catch {
-      topTracks = [];
-    }
+    const encodedId = encodeURIComponent(deezerId);
+    const [topTracks, albums] = await Promise.all([
+      this.fetchArtistCollection(`https://api.deezer.com/artist/${encodedId}/top?limit=50`),
+      this.fetchArtistCollection(
+        `https://api.deezer.com/artist/${encodedId}/albums?limit=${ARTIST_ALBUMS_LIMIT}`,
+      ),
+    ]);
     return {
       artist,
       tracks,
       topTracks,
+      albums,
       queue: await this.library.getQueueStats(userId),
     };
   }
@@ -438,6 +442,15 @@ export class MusicService {
     if (!artistName) throw new BadRequestException('Track artist name is required');
 
     const existing = await this.prisma.track.findUnique({ where: { deezerId } });
+    let contributors = normalizeContributors(track.contributors);
+    if (contributors === null) {
+      contributors = storedContributors(existing?.metadata);
+    }
+    if (contributors === null) {
+      contributors = await fetchTrackContributors(deezerId);
+    }
+    const metadata: Record<string, unknown> =
+      contributors !== null ? { ...track, contributors } : track;
     const artistDeezerIdCandidate = artist ? this.optionalDeezerId(artist) : null;
     const savedArtist = artistDeezerIdCandidate
       ? await this.prisma.favoriteArtist.findUnique({ where: { deezerId: artistDeezerIdCandidate }, select: { deezerId: true } })
@@ -475,7 +488,7 @@ export class MusicService {
         albumCoverMedium: album ? this.optionalString(album, 'cover_medium') : null,
         albumCoverBig: album ? this.optionalString(album, 'cover_big') : null,
         albumCoverXl: album ? this.optionalString(album, 'cover_xl') : null,
-        metadata: track as Prisma.InputJsonObject,
+        metadata: metadata as Prisma.InputJsonObject,
         status: 'QUEUED',
         downloadProgress: 0,
         analysisProgress: 0,
@@ -499,7 +512,7 @@ export class MusicService {
         albumCoverMedium: album ? this.optionalString(album, 'cover_medium') : null,
         albumCoverBig: album ? this.optionalString(album, 'cover_big') : null,
         albumCoverXl: album ? this.optionalString(album, 'cover_xl') : null,
-        metadata: track as Prisma.InputJsonObject,
+        metadata: metadata as Prisma.InputJsonObject,
         ...processingData,
       },
     });
@@ -700,6 +713,17 @@ export class MusicService {
           ? Math.min(parsedLimit, 50)
           : defaultLimit,
     };
+  }
+
+  private async fetchArtistCollection(url: string): Promise<Array<Record<string, unknown>>> {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) return [];
+      const payload = (await response.json()) as DeezerCollection;
+      return payload.data ?? [];
+    } catch {
+      return [];
+    }
   }
 
   private async fetchDeezerJson(

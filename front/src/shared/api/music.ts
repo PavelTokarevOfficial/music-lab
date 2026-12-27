@@ -57,6 +57,12 @@ export interface DeezerChartPlaylist {
     creator?: { id?: number; name?: string }
 }
 
+export interface TrackArtist {
+    deezerId?: string | null
+    name: string
+    picture?: string | null
+}
+
 export interface DeezerTrack {
     id: number
     title: string
@@ -173,6 +179,7 @@ export interface FavoriteTrackProgress {
     artistName?: string | null
     artistDeezerId?: string | null
     artistPicture?: string | null
+    artists?: TrackArtist[] | null
     albumTitle?: string | null
     albumDeezerId?: string | null
     albumCoverMedium?: string | null
@@ -241,6 +248,7 @@ export interface ArtistDetailResponse {
     artist: FavoriteArtist
     tracks: FavoriteTrackProgress[]
     topTracks?: DeezerTrack[]
+    albums?: DeezerAlbum[]
     queue?: QueueStats
 }
 

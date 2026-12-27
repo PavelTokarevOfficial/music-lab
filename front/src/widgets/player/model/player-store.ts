@@ -1,10 +1,12 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import type { TrackArtist } from '@/shared/api'
 
 export interface PlayerTrack {
     deezerId: string
     title: string
     artistName?: string | null
+    artists?: TrackArtist[] | null
     albumCoverMedium?: string | null
     albumCover?: string | null
     publicUrl?: string | null

@@ -12,6 +12,8 @@ withDefaults(
         loading?: boolean
         error?: string
         seeAllTo?: string
+        seeAllButton?: boolean
+        seeAllLabel?: string
     }>(),
     {
         title: '',
@@ -19,8 +21,14 @@ withDefaults(
         loading: false,
         error: '',
         seeAllTo: '',
+        seeAllButton: false,
+        seeAllLabel: 'Смотреть все',
     }
 )
+
+const emit = defineEmits<{
+    seeAll: []
+}>()
 
 const skeletonItems = 10
 </script>
@@ -29,7 +37,7 @@ const skeletonItems = 10
     <section :aria-busy="loading">
         <template v-if="loading">
             <div
-                v-if="title || seeAllTo"
+                v-if="title || seeAllTo || seeAllButton"
                 class="mb-4 flex items-center justify-between gap-4"
             >
                 <Skeleton
@@ -37,7 +45,7 @@ const skeletonItems = 10
                     class="h-5 w-32 max-w-[70%]"
                 />
                 <Skeleton
-                    v-if="seeAllTo"
+                    v-if="seeAllTo || seeAllButton"
                     class="h-8 w-28 rounded-full"
                 />
             </div>
@@ -59,7 +67,7 @@ const skeletonItems = 10
         </template>
         <template v-else>
             <div
-                v-if="title || seeAllTo"
+                v-if="title || seeAllTo || seeAllButton"
                 class="mb-4 flex items-center justify-between gap-4"
             >
                 <h2
@@ -68,12 +76,24 @@ const skeletonItems = 10
                 >
                     {{ title }}
                 </h2>
+                <button
+                    v-if="seeAllButton"
+                    type="button"
+                    class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
+                    @click="emit('seeAll')"
+                >
+                    {{ seeAllLabel }}
+                    <ChevronRight
+                        :size="15"
+                        class="transition-transform group-hover:translate-x-0.5"
+                    />
+                </button>
                 <RouterLink
-                    v-if="seeAllTo"
+                    v-else-if="seeAllTo"
                     :to="seeAllTo"
                     class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
                 >
-                    Смотреть все
+                    {{ seeAllLabel }}
                     <ChevronRight
                         :size="15"
                         class="transition-transform group-hover:translate-x-0.5"

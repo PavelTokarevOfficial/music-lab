@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MusicLibraryService } from './music-library.service.js';
 
 function createService(): MusicLibraryService {
@@ -27,6 +27,164 @@ describe('MusicLibraryService.toPublicTrack', () => {
     } as never);
 
     expect(result.albumDeezerId).toBeNull();
+  });
+
+  it('exposes every stored contributor as a track artist and falls back to the primary artist', () => {
+    const service = createService();
+    const withContributors = service.toPublicTrack({
+      artistName: 'Macan',
+      artistDeezerId: null,
+      artistPicture: 'macan-primary.jpg',
+      metadata: {
+        contributors: [
+          { deezerId: '8720732', name: 'Macan', picture: 'macan.jpg' },
+          { deezerId: '4170146', name: 'Баста', picture: 'basta.jpg' },
+        ],
+      },
+      s3Key: null,
+      textAnalysisS3Key: null,
+    } as never);
+    const withPrimaryOnly = service.toPublicTrack({
+      artistName: 'Artist',
+      artistDeezerId: '7',
+      artistPicture: 'artist.jpg',
+      metadata: null,
+      s3Key: null,
+      textAnalysisS3Key: null,
+    } as never);
+
+    expect(withContributors.artists).toEqual([
+      { deezerId: '8720732', name: 'Macan', picture: 'macan.jpg' },
+      { deezerId: '4170146', name: 'Баста', picture: 'basta.jpg' },
+    ]);
+    expect(withPrimaryOnly.artists).toEqual([
+      { deezerId: '7', name: 'Artist', picture: 'artist.jpg' },
+    ]);
+  });
+});
+
+describe('MusicLibraryService.getTracksForArtist', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('matches a track to every Deezer contributor and backfills missing contributors', async () => {
+    const baseTrack = {
+      id: 'track-1',
+      deezerId: '3465291691',
+      title: 'Track',
+      artistName: 'Macan',
+      artistDeezerId: null,
+      artistPicture: 'macan.jpg',
+      metadata: {
+        album: { id: 789758081, title: 'BRATLAND' },
+        artist: { id: 8720732, name: 'Macan' },
+      },
+      s3Key: null,
+      textAnalysisS3Key: null,
+    };
+    const updatedTrack = {
+      ...baseTrack,
+      metadata: {
+        ...baseTrack.metadata,
+        contributors: [
+          { deezerId: '8720732', name: 'Macan', picture: 'macan.jpg' },
+          { deezerId: '4170146', name: 'Баста', picture: 'basta.jpg' },
+        ],
+      },
+    };
+    const prisma = {
+      userTrack: {
+        findMany: vi.fn(async () => [
+          { track: baseTrack, createdAt: new Date('2026-01-01T00:00:00Z') },
+        ]),
+      },
+      track: {
+        update: vi.fn(async () => updatedTrack),
+      },
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: 3465291691,
+        contributors: [
+          { id: 8720732, name: 'Macan', role: 'Main', picture_medium: 'macan.jpg' },
+          { id: 4170146, name: 'Баста', role: 'Main', picture_medium: 'basta.jpg' },
+        ],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new MusicLibraryService(
+      prisma as never,
+      { publicUrl: vi.fn((key: string) => key) } as never,
+      {} as never,
+    );
+
+    const result = await service.getTracksForArtist('user-1', '4170146');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.deezer.com/track/3465291691',
+    );
+    expect(prisma.track.update).toHaveBeenCalledWith({
+      where: { id: 'track-1' },
+      data: {
+        metadata: expect.objectContaining({
+          album: { id: 789758081, title: 'BRATLAND' },
+          contributors: [
+            { deezerId: '8720732', name: 'Macan', picture: 'macan.jpg' },
+            { deezerId: '4170146', name: 'Баста', picture: 'basta.jpg' },
+          ],
+        }),
+      },
+    });
+    expect(result).toHaveLength(1);
+    expect(result[0]?.deezerId).toBe('3465291691');
+    expect(result[0]?.artists.map((artist) => artist.name)).toEqual([
+      'Macan',
+      'Баста',
+    ]);
+  });
+
+  it('matches stored contributors without refetching when contributors are already resolved', async () => {
+    const track = {
+      id: 'track-1',
+      deezerId: '42',
+      title: 'Track',
+      artistName: 'Macan',
+      artistDeezerId: null,
+      artistPicture: null,
+      metadata: {
+        contributors: [
+          { deezerId: '8720732', name: 'Macan', picture: null },
+          { deezerId: '4170146', name: 'Баста', picture: null },
+        ],
+      },
+      s3Key: null,
+      textAnalysisS3Key: null,
+    };
+    const prisma = {
+      userTrack: {
+        findMany: vi.fn(async () => [
+          { track, createdAt: new Date('2026-01-01T00:00:00Z') },
+        ]),
+      },
+      track: { update: vi.fn() },
+    };
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new MusicLibraryService(
+      prisma as never,
+      { publicUrl: vi.fn((key: string) => key) } as never,
+      {} as never,
+    );
+
+    const contributorTracks = await service.getTracksForArtist('user-1', '4170146');
+    const otherArtistTracks = await service.getTracksForArtist('user-1', '999');
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(prisma.track.update).not.toHaveBeenCalled();
+    expect(contributorTracks).toHaveLength(1);
+    expect(otherArtistTracks).toEqual([]);
   });
 });
 

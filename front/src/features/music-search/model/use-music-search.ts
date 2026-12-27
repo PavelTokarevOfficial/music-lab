@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
+import { formatTrackArtists } from '@/entities/track'
 import {
     musicKeys,
     queryErrorMessage,
@@ -116,11 +117,15 @@ export function useMusicSearch(options: MusicSearchOptions) {
 
     const libraryTracks = computed(() => {
         if (!normalizedQuery.value) return favoriteTracks.value
-        return favoriteTracks.value.filter((track) =>
-            [track.title, track.artistName, track.albumTitle].some((value) =>
-                value?.toLowerCase().includes(normalizedQuery.value)
-            )
-        )
+        return favoriteTracks.value.filter((track) => {
+            const artistNames = track.artists?.map((artist) => artist.name) ?? []
+            return [
+                track.title,
+                track.artistName,
+                ...artistNames,
+                track.albumTitle,
+            ].some((value) => value?.toLowerCase().includes(normalizedQuery.value))
+        })
     })
 
     const artists = computed<ArtistItem[]>(() => {
@@ -157,8 +162,11 @@ export function useMusicSearch(options: MusicSearchOptions) {
         return libraryTracks.value.map((track) => ({
             id: track.deezerId,
             title: track.title,
-            artistName: track.artistName ?? '',
-            artistId: track.artistDeezerId ? String(track.artistDeezerId) : undefined,
+            artistName: formatTrackArtists(track) || (track.artistName ?? ''),
+            artistId:
+                track.artistDeezerId ??
+                track.artists?.find((artist) => artist.deezerId)?.deezerId ??
+                undefined,
             image: track.albumCoverMedium || track.albumCover || '',
             favorite: true,
             raw: track,

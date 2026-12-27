@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { FavoriteTrackProgress } from '@/shared/api'
 import {
     formatProcessingTime,
+    formatTrackArtists,
     formatTrackDate,
     formatTrackDateTime,
     formatTrackDuration,
@@ -24,7 +25,7 @@ const rows = computed(() => {
     const track = props.track
     return [
         { label: 'Длительность', value: [formatTrackDuration(track.duration)] },
-        { label: 'Артист', value: [track.artistName || ''] },
+        { label: 'Артист', value: [formatTrackArtists(track) || ''] },
         { label: 'Альбом', value: [track.albumTitle || ''] },
         { label: 'Рейтинг Deezer', value: [formatTrackRank(track.rank)] },
         { label: 'Добавлен', value: [formatTrackDate(track.createdAt)] },

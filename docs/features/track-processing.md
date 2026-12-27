@@ -172,7 +172,8 @@ partition. Python consumers commit manually after a handler completes.
   shared track rows for `GET /music/admin/tracks` and from the user's linked
   tracks for favorites; main `COMPLETED` tracks with a `QUEUED`/`RUNNING` text
   or vector analysis are counted in `remaining` rather than `completed`.
-- `GET /music/artists/:deezerId` returns `{ artist, tracks, topTracks, queue }`.
+- `GET /music/artists/:deezerId` returns
+  `{ artist, tracks, topTracks, albums, queue }`.
 - WebSocket `/updates`:
   - the client authenticates the Socket.IO handshake with the access token
     (`auth.token`) and joins its personal user room; unauthenticated connections

@@ -41,6 +41,7 @@ export function useDeezerTrackActions(options: { enabled?: () => boolean } = {})
                 deezerId: favorite.deezerId,
                 title: favorite.title,
                 artistName: favorite.artistName,
+                artists: favorite.artists,
                 albumCoverMedium: favorite.albumCoverMedium,
                 albumCover: favorite.albumCover,
                 publicUrl: favorite.publicUrl,

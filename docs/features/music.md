@@ -42,10 +42,20 @@ asynchronously through the Kafka processing pipeline.
   Deezer.
   Chart artists open `/artists/:id`, albums open `/albums/:id`, charts open
   `/charts/:id`, and genre cards open `/genres/:id`.
-- Home detail pages render Deezer data: artist top tracks, Deezer albums,
-  Deezer chart playlists, and Deezer genres. A genre detail page shows the
-  genre header, up to 50 top tracks from Deezer's genre chart, and up to 10
-  genre artists. Deezer tracks include 30-second `preview` playback in the
+- Home and Медиатека artist detail pages (`/artists/:id` and
+  `/music/artists/:id`) share the same layout: first up to 6 tracks added to
+  the current user's media library for that artist (matched against the
+  primary artist and every contributor; the section is hidden when the user has
+  no added tracks for the artist), then the Deezer top-tracks list with
+  preview playback, favorite hearts, and inline processing statuses, and
+  finally a grid of Deezer artist albums that open the album detail page
+  `/albums/:id`. Each of the three sections is capped at 6 items and shows a
+  «Смотреть все» button when more items exist; clicking it expands the full
+  section in place and switches the button to «Свернуть». Other Home detail
+  pages render Deezer data: Deezer albums, Deezer chart playlists, and Deezer
+  genres. A genre detail page
+  shows the genre header, up to 50 top tracks from Deezer's genre chart, and up
+  to 10 genre artists. Deezer tracks include 30-second `preview` playback in the
   global bottom player and favorite hearts; downloaded favorite tracks link to
   the local track detail page while other tracks link to Deezer.
   Chart playlist details can be saved to or removed from Медиатека with the
@@ -77,7 +87,8 @@ asynchronously through the Kafka processing pipeline.
   library route context and load more rows while scrolling through the
   paginated library endpoints.
 - Медиатека detail pages use the same detail page components as Home, but with
-  local PostgreSQL data: `/music/artists/:id` shows saved tracks,
+  local PostgreSQL data where applicable: `/music/artists/:id` shows the shared
+  artist detail sections (saved tracks, Deezer top tracks, and Deezer albums),
   `/music/albums/:albumId` shows saved tracks grouped by album, and
   `/music/playlists/:deezerId` shows the saved playlist with Deezer track
   details. `/music/tracks/:deezerId` is the local track detail page.
@@ -102,8 +113,8 @@ asynchronously through the Kafka processing pipeline.
 - `scope="library"` (Медиатека) searches only local favorite artists and tracks
   from `GET /music/favorites`; with an empty query it lists the whole media
   library.
-- Artist-mode search for a single artist was removed; artist detail pages only
-  display saved tracks.
+- Artist-mode search for a single artist was removed; artist detail pages show
+  the current user's added tracks, Deezer top tracks, and Deezer albums.
 - Results render artists first as a grid of large round avatars with names
   below, then tracks below in a single-column list.
 - Search artist and track results include heart controls for adding/removing
@@ -173,11 +184,14 @@ asynchronously through the Kafka processing pipeline.
   [player.md](./player.md)).
 - Media library artists use the same avatar-grid cards as search results, with
   a heart button to remove from favorites.
-- Artist detail route `/music/artists/:id` shows the artist and saved tracks
-  from the media library; track titles link to the track detail page, and
-  covers have the same hover play/pause button as the media library.
+- Artist detail route `/music/artists/:id` (and Home's `/artists/:id`) shows
+  the artist in three sections limited to 6 items each with an in-place
+  «Смотреть все» / «Свернуть» toggle: added media-library tracks, Deezer top
+  tracks, and Deezer albums. Added-track titles link to the track detail page;
+  covers have the same hover play/pause button as the media library, and album
+  cards open `/albums/:id`.
 - The track detail page `/music/tracks/:deezerId` shows a cover hero with the
-  track cover, explicit marker, duration, title, artist avatar/name, album,
+  track cover, explicit marker, duration, title, artist avatars/names,
   play/pause button, and Deezer link. The hero does not show a processing status
   badge. Playback is handled by
   the global bottom player (see [player.md](./player.md)) using the direct
@@ -264,8 +278,20 @@ asynchronously through the Kafka processing pipeline.
   «Загрузка…» label; the same `ChartTrackList` skeleton is reused wherever that
   shared list is in a loading state. The lyrics card renders skeleton lines
   while the lyrics request is loading instead of «Загрузка текста…».
-- Saved tracks store the Deezer artist ID and are linked to a favorite artist
-  in PostgreSQL when that artist exists.
+- Saved tracks store the primary Deezer artist ID and are linked to a favorite
+  artist in PostgreSQL when that artist exists. The track payload is enriched
+  with Deezer's `contributors` list from `/track/:deezerId`, stored in track
+  metadata, and exposed on public tracks as an `artists` array (with the
+  primary artist as a fallback). List rows, the track detail hero, the
+  information panel, library search, and the player display all contributing
+  artists. In the track detail hero every contributor is rendered in the same
+  avatar-and-name style and size and links to their artist page
+  (`/music/artists/:deezerId` when a Deezer ID is available); if the source
+  provides only a single combined artist string, it is shown as one value.
+  Tracks with multiple artists appear in each contributor's artist
+  detail added-tracks section. Legacy tracks without stored contributors are
+  backfilled from Deezer in the background on startup and on demand when an
+  artist detail page is opened.
 - Adding a track favorite saves the favorite immediately and responds without
   waiting for audio.
 - In the background, the track is queued for download through Kafka, then
@@ -362,6 +388,7 @@ asynchronously through the Kafka processing pipeline.
   `front/src/shared/ui/skeleton/`.
 - Shared pagination helpers: `front/src/shared/lib/use-paginated-query.ts`,
   `front/src/shared/lib/use-infinite-scroll.ts`
+- Track artist display helpers: `front/src/entities/track/model/track-artists.ts`
 - Shared music search feature: `front/src/features/music-search/`
   (`ui/MusicSearch.vue`, `model/use-music-search.ts`)
 - Shared HTTP client, music API endpoints/DTOs, and realtime composable:
@@ -422,7 +449,8 @@ asynchronously through the Kafka processing pipeline.
 - Deezer search: `GET /music/search?q=<query>`
 - Favorites: `GET /music/favorites`
 - Artist detail: `GET /music/artists/:deezerId` (local saved tracks plus
-  Deezer artist/top tracks for Home context)
+  Deezer artist metadata, top tracks, and up to 50 artist albums; Deezer
+  top-tracks/albums failures degrade to empty arrays without failing the page)
 - Add/remove artists: `POST /music/favorites/artists`, `DELETE /music/favorites/artists/:deezerId`
 - Add/remove playlists: `POST /music/favorites/playlists`, `DELETE /music/favorites/playlists/:deezerId`
 - Add/remove tracks: `POST /music/favorites/tracks`, `DELETE /music/favorites/tracks/:deezerId`
@@ -462,6 +490,7 @@ asynchronously through the Kafka processing pipeline.
 - Prisma models: `User`, `RefreshToken`, `UserTrack`, `Track` (mapped to the
   legacy `FavoriteTrack` table; processing and analysis fields live here),
   `FavoriteArtist`, `FavoritePlaylist`, `FeatureFlag`
+- Track contributor normalization/backfill: `back/src/modules/music/track-contributors.ts`
 - Background processing: `TrackProcessingService`, `MusicLibraryService`,
   Kafka topics, and the Python `genre-analysis`, `text-analysis`, and
   `vector-analysis` services (see [track-processing.md](./track-processing.md))
@@ -483,16 +512,22 @@ the same public track shape and global queue stats.
 
 Album detail responses return `{ album, tracks }`; playlist detail responses
 return `{ playlist, tracks }`; genre detail responses return
-`{ genre, tracks, artists }`. Home details carry Deezer album/playlist
-metadata and Deezer tracks; library album details carry a derived album with
-`trackCount` and saved tracks, and library playlist details carry a saved
-`FavoritePlaylist` with Deezer track data.
+`{ genre, tracks, artists }`. Artist detail responses return
+`{ artist, tracks, topTracks, albums, queue }`, where `tracks` are the current
+user's saved tracks, `topTracks` and `albums` come from Deezer, and failures of
+those Deezer collections degrade to empty arrays. Home details carry Deezer
+album/playlist metadata and Deezer tracks; library album details carry a
+derived album with `trackCount` and saved tracks, and library playlist details
+carry a saved `FavoritePlaylist` with Deezer track data.
 
 Tracks store `artistDeezerId` from Deezer's nested `artist.id`. PostgreSQL also
 has an optional relation between `FavoriteTrack.artistDeezerId` and
 `FavoriteArtist.deezerId`; the relation is populated when the artist is present
-in favorites. Existing or non-favorite artists are matched in artist detail
-responses using the track metadata fallback.
+in favorites. Track metadata also stores the normalized `contributors` array
+fetched from Deezer's `/track/:deezerId` endpoint (Deezer ID, name, and
+picture). Public tracks include an `artists` array containing every contributor
+with a primary-artist fallback. Artist detail responses match saved tracks
+against the primary artist ID and every contributor ID, not only `artist.id`.
 
 Adding a favorite track requires an artist name. The track is created (or
 reused from the shared catalog) and linked to the current user, and the request
@@ -503,7 +538,8 @@ remove the favorite record.
 
 Each public track includes `title`, `titleShort`, `link`, `preview`,
 `duration`, `rank`, `explicitLyrics`, `artistName`, `artistDeezerId`,
-`artistPicture`, `albumTitle`, `albumDeezerId`, `albumCover`, `albumCoverSmall`,
+`artistPicture`, `artists`, `albumTitle`, `albumDeezerId`, `albumCover`,
+`albumCoverSmall`,
 `albumCoverMedium`, `albumCoverBig`, `albumCoverXl`, `status`,
 `downloadProgress`, `downloadError`, `analysisProgress`, `analysisStage`,
 `analysisError`, `analysisRunId`, `genres`, `processingTimeMs`, `downloadedAt`,
@@ -541,8 +577,13 @@ WebSocket events are documented in
   items while scrolling and shows retry on errors.
 - Click an artist, album, chart, or genre on Home and verify the detail page
   opens under the Home route context with Deezer data, playable previews, and
-  hearts. Verify `/genres` loads more genres while scrolling and `/genres/:id`
-  shows genre tracks and artists.
+  hearts. On an artist page, verify the added media-library tracks appear
+  first when present (and the section is hidden when none are added), followed
+  by Deezer top tracks and clickable artist albums that open `/albums/:id`;
+  each visible section shows at most 6 items and has
+  «Смотреть все» expanding the full section in place and «Свернуть» collapsing
+  it again. Verify `/genres` loads more genres while scrolling and
+  `/genres/:id` shows genre tracks and artists.
 - On Home playlist detail, save the playlist to Медиатека and verify it appears
   in `GET /music/favorites` and the Медиатека «Плейлисты» block.
 - Hover a chart track cover on `/`, start the preview, and verify the global
@@ -557,7 +598,9 @@ WebSocket events are documented in
 - With a cleared cache, load Home and Медиатека and verify skeleton placeholders
   appear for the vector map, section headings, track rows, artist cards, and
   media cards instead of «Загрузка…» labels; revisit cached pages and verify
-  loaded content renders without skeleton flash.
+  loaded content renders without skeleton flash. Open an artist detail page on
+  a cleared cache and verify the header avatar/name and the three sections
+  (added tracks, Deezer tracks, albums) show skeletons while loading.
 - On Медиатека, verify cached favorite tracks and artists render immediately
   when only albums or playlists are still loading.
 - Open `/settings` as admin and verify it redirects to `/settings/tracks` and
@@ -576,13 +619,24 @@ WebSocket events are documented in
   `/settings/tracks`. Verify regular users cannot open `/settings/tracks` or
   `/settings/tracks/:deezerId` and get 403 from `/music/admin/*`.
 - Open `/music/tracks`, `/music/artists`, `/music/albums`, and
-  `/music/playlists` and verify paginated loading while scrolling.
+  `/music/playlists` and verify paginated loading while scrolling. Open
+  `/music/artists/:id` and verify it shows the same three sections (added
+  tracks, Deezer top tracks, and clickable Deezer albums), each limited to 6
+  items with its own «Смотреть все» / «Свернуть» toggle, as the Home artist
+  page.
 - Add and remove favorites, reopen the page, and verify PostgreSQL-backed local
   results.
 - Add a favorite track from a Deezer chart, album, artist, genre, or playlist
   list and verify its row shows status icons instead of the «Предпросмотр» badge,
   the statuses update over the WebSocket, and playback switches to the
   downloaded `publicUrl` when ready while preview playback works in the meantime.
+- Save a track that Deezer lists with multiple contributors (for example a
+  collaboration with a featured artist), open each contributing artist's detail
+  page, and verify the track appears in the added-tracks section for every
+  contributor; verify the track detail hero shows every artist with the same
+  avatar-and-name style and clicking each artist opens their page, and the list
+  rows, information panel, library search, and player show all contributing
+  artist names.
 - Open a track from the media library and verify the cover hero (without a
   processing status badge), cover-derived palette, play/pause button, lyrics,
   album tracks card, available metadata, and processing trace appear on
@@ -653,5 +707,8 @@ WebSocket events are documented in
   neutral zinc theme.
 - Failed downloads/analysis require manual retry; there is no automatic retry
   policy.
+- Track contributor enrichment depends on Deezer's `/track/:deezerId` response;
+  when Deezer is unavailable, legacy tracks without stored contributors match
+  only their primary artist until a later backfill succeeds.
 - Automatic-start flags only apply to future download/recovery transitions and do
   not retroactively enqueue existing stopped tracks.

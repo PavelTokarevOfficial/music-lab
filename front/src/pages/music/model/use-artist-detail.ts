@@ -4,15 +4,15 @@ import {
     fetchArtistDetail,
     musicKeys,
     queryErrorMessage,
+    type DeezerAlbum,
     type DeezerTrack,
     type FavoriteArtist,
     type FavoriteTrackProgress,
 } from '@/shared/api'
 import { usePlayerStore } from '@/widgets/player'
 import { useDeezerTrackActions } from './use-deezer-track-actions'
-import type { CatalogSource } from './types'
 
-export function useArtistDetail(source: () => CatalogSource, artistId: () => string) {
+export function useArtistDetail(artistId: () => string) {
     const player = usePlayerStore()
     const homeActions = useDeezerTrackActions()
     const enabled = computed(() => Boolean(artistId()))
@@ -23,12 +23,9 @@ export function useArtistDetail(source: () => CatalogSource, artistId: () => str
     })
 
     const artist = computed<FavoriteArtist | null>(() => query.data.value?.artist ?? null)
-    const tracks = computed<FavoriteTrackProgress[]>(() =>
-        source() === 'home' ? [] : (query.data.value?.tracks ?? [])
-    )
-    const topTracks = computed<DeezerTrack[]>(() =>
-        source() === 'home' ? (query.data.value?.topTracks ?? []) : []
-    )
+    const tracks = computed<FavoriteTrackProgress[]>(() => query.data.value?.tracks ?? [])
+    const topTracks = computed<DeezerTrack[]>(() => query.data.value?.topTracks ?? [])
+    const albums = computed<DeezerAlbum[]>(() => query.data.value?.albums ?? [])
     const loading = computed(() => enabled.value && query.isPending.value)
     const error = computed(() =>
         query.error.value
@@ -48,6 +45,7 @@ export function useArtistDetail(source: () => CatalogSource, artistId: () => str
         artist,
         tracks,
         topTracks,
+        albums,
         loading,
         error,
         favoriteTracks: homeActions.favoriteTracks,

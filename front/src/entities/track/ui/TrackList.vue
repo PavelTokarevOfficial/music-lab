@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import type { AnalysisKind, FavoriteTrackProgress } from '@/shared/api'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { formatTrackArtists } from '../model/track-artists'
 import TrackActionsMenu from './TrackActionsMenu.vue'
 import TrackRow from './TrackRow.vue'
 import TrackStatusIcons from './TrackStatusIcons.vue'
@@ -24,6 +25,8 @@ const props = withDefaults(
         showAlbum?: boolean
         columns?: 1 | 2
         seeAllTo?: string
+        seeAllButton?: boolean
+        seeAllLabel?: string
         currentTrackId?: string | null
         isPlaying?: boolean
         pendingAnalysisKey?: string | null
@@ -43,6 +46,8 @@ const props = withDefaults(
         showAlbum: true,
         columns: 1,
         seeAllTo: '',
+        seeAllButton: false,
+        seeAllLabel: 'Смотреть все',
         currentTrackId: null,
         isPlaying: false,
         pendingAnalysisKey: null,
@@ -56,6 +61,7 @@ const emit = defineEmits<{
     pause: []
     retry: [track: FavoriteTrackProgress]
     startAnalysis: [track: FavoriteTrackProgress, kind: AnalysisKind]
+    seeAll: []
 }>()
 
 function isCurrentTrack(track: FavoriteTrackProgress): boolean {
@@ -71,10 +77,11 @@ function isActiveTrack(track: FavoriteTrackProgress): boolean {
 }
 
 function subtitle(track: FavoriteTrackProgress): string {
+    const artists = formatTrackArtists(track)
     if (props.showArtist && props.showAlbum) {
-        return [track.artistName, track.albumTitle].filter(Boolean).join(' · ')
+        return [artists, track.albumTitle].filter(Boolean).join(' · ')
     }
-    if (props.showArtist) return track.artistName || ''
+    if (props.showArtist) return artists
     return track.albumTitle || 'Без альбома'
 }
 
@@ -94,7 +101,7 @@ const skeletonRows = computed(() => (props.columns === 2 ? 12 : 6))
     <section :aria-busy="loading">
         <template v-if="loading">
             <div
-                v-if="title || seeAllTo"
+                v-if="title || seeAllTo || seeAllButton"
                 class="mb-3 flex items-center justify-between gap-4"
             >
                 <Skeleton
@@ -102,7 +109,7 @@ const skeletonRows = computed(() => (props.columns === 2 ? 12 : 6))
                     class="h-5 w-40 max-w-[70%]"
                 />
                 <Skeleton
-                    v-if="seeAllTo"
+                    v-if="seeAllTo || seeAllButton"
                     class="h-8 w-28 rounded-full"
                 />
             </div>
@@ -140,7 +147,7 @@ const skeletonRows = computed(() => (props.columns === 2 ? 12 : 6))
         </template>
         <template v-else>
             <div
-                v-if="title || seeAllTo"
+                v-if="title || seeAllTo || seeAllButton"
                 class="mb-3 flex items-center justify-between gap-4"
             >
                 <h2
@@ -149,12 +156,24 @@ const skeletonRows = computed(() => (props.columns === 2 ? 12 : 6))
                 >
                     {{ title }}
                 </h2>
+                <button
+                    v-if="seeAllButton"
+                    type="button"
+                    class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
+                    @click="emit('seeAll')"
+                >
+                    {{ seeAllLabel }}
+                    <ChevronRight
+                        :size="15"
+                        class="transition-transform group-hover:translate-x-0.5"
+                    />
+                </button>
                 <RouterLink
-                    v-if="seeAllTo"
+                    v-else-if="seeAllTo"
                     :to="seeAllTo"
                     class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
                 >
-                    Смотреть все
+                    {{ seeAllLabel }}
                     <ChevronRight
                         :size="15"
                         class="transition-transform group-hover:translate-x-0.5"

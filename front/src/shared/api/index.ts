@@ -78,6 +78,7 @@ export type {
     MusicSnapshot,
     PagedResult,
     QueueStats,
+    TrackArtist,
     TextAnalysisStatus,
     TrackProcessingStatus,
     VectorAnalysisStatus,

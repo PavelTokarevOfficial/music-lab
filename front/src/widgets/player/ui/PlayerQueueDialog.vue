@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatTrackArtists } from '@/entities/track'
 import { ref } from 'vue'
 import { ListMusic, Music2, Trash2, X } from '@lucide/vue'
 import {
@@ -90,7 +91,7 @@ function clearQueue() {
                                 {{ track.title }}
                             </div>
                             <div class="truncate text-xs text-zinc-400">
-                                {{ track.artistName || 'Неизвестный исполнитель' }}
+                                {{ formatTrackArtists(track) || 'Неизвестный исполнитель' }}
                             </div>
                         </div>
                     </button>

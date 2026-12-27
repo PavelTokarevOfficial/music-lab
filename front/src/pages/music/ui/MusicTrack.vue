@@ -262,7 +262,7 @@ async function onDeleteTrackPermanently() {
 
             <div
                 v-if="loading || (track && !error)"
-                class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start"
+                class="mt-10 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start"
             >
                 <div class="space-y-5">
                     <template v-if="loading">

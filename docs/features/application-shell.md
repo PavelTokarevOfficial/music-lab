@@ -77,7 +77,7 @@ Provide the shared page layout and navigation between the main application pages
 | `/profile` | Profile | Basic user card with avatar icon, email, role, and logout button |
 | `/tracks` | Home tracks list | Deezer chart tracks with preview play/pause, hearts, paginated loading on scroll |
 | `/artists` | Home artists list | Deezer chart artists with paginated loading on scroll |
-| `/artists/:id` | Home artist detail | Deezer artist and top tracks with preview playback and hearts |
+| `/artists/:id` | Home artist detail | Added tracks, Deezer top tracks, and clickable albums; each section limited to 6 with an in-place show-all toggle |
 | `/albums` | Home albums list | Deezer chart albums with paginated loading on scroll |
 | `/albums/:id` | Home album detail | Deezer album metadata and tracks with preview playback and hearts |
 | `/charts` | Home charts list | Deezer chart playlists with paginated loading on scroll |
@@ -88,7 +88,7 @@ Provide the shared page layout and navigation between the main application pages
 | `/music/tracks` | Library tracks list | Paginated favorite tracks in two columns with status icons, remove and play controls |
 | `/music/tracks/:deezerId` | Track detail | Cover hero with play/pause and cover-derived palette, track metadata, status trace, analysis results, and lyrics; playback is handled by the global bottom player |
 | `/music/artists` | Library artists list | Paginated favorite artists with remove controls |
-| `/music/artists/:id` | Library artist detail | Shows an artist and saved tracks from the media library |
+| `/music/artists/:id` | Library artist detail | Added tracks, Deezer top tracks, and clickable albums; each section limited to 6 with an in-place show-all toggle |
 | `/music/albums` | Library albums list | Paginated albums derived from saved tracks |
 | `/music/albums/:albumId` | Library album detail | Shows album metadata and its saved tracks from the media library |
 | `/music/playlists` | Library playlists list | Paginated saved playlists from PostgreSQL |

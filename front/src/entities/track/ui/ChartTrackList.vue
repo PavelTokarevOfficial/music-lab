@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import type { AnalysisKind, DeezerTrack, FavoriteTrackProgress } from '@/shared/api'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { formatTrackArtists } from '../model/track-artists'
 import TrackRow from './TrackRow.vue'
 import TrackStatusIcons from './TrackStatusIcons.vue'
 
@@ -18,6 +19,8 @@ const props = withDefaults(
         pendingAnalysisKey?: string | null
         statusBeforeDuration?: boolean
         seeAllTo?: string
+        seeAllButton?: boolean
+        seeAllLabel?: string
         linkBase?: string
         columns?: 1 | 2
         currentTrackId?: string | null
@@ -33,6 +36,8 @@ const props = withDefaults(
         pendingAnalysisKey: null,
         statusBeforeDuration: false,
         seeAllTo: '',
+        seeAllButton: false,
+        seeAllLabel: 'Смотреть все',
         linkBase: '/music/tracks',
         columns: 2,
         currentTrackId: null,
@@ -46,6 +51,7 @@ const emit = defineEmits<{
     toggleFavorite: [track: DeezerTrack]
     retry: [track: FavoriteTrackProgress]
     startAnalysis: [track: FavoriteTrackProgress, kind: AnalysisKind]
+    seeAll: []
 }>()
 
 const skeletonRows = computed(() => (props.columns === 2 ? 12 : 6))
@@ -58,6 +64,9 @@ const rows = computed(() =>
             track,
             index,
             favorite,
+            artistName: favorite
+                ? formatTrackArtists(favorite)
+                : (track.artist?.name ?? ''),
             titleTo: downloaded ? `${props.linkBase}/${track.id}` : '',
             titleHref: downloaded ? '' : (track.link ?? ''),
         }
@@ -127,7 +136,7 @@ function emitStartAnalysis(track: DeezerTrack, kind: AnalysisKind) {
     <section :aria-busy="loading">
         <template v-if="loading">
             <div
-                v-if="title || seeAllTo"
+                v-if="title || seeAllTo || seeAllButton"
                 class="mb-4 flex items-center justify-between gap-4"
             >
                 <Skeleton
@@ -135,7 +144,7 @@ function emitStartAnalysis(track: DeezerTrack, kind: AnalysisKind) {
                     class="h-5 w-64 max-w-[70%]"
                 />
                 <Skeleton
-                    v-if="seeAllTo"
+                    v-if="seeAllTo || seeAllButton"
                     class="h-8 w-28 rounded-full"
                 />
             </div>
@@ -174,7 +183,7 @@ function emitStartAnalysis(track: DeezerTrack, kind: AnalysisKind) {
         </template>
         <template v-else>
             <div
-                v-if="title || seeAllTo"
+                v-if="title || seeAllTo || seeAllButton"
                 class="mb-4 flex items-center justify-between gap-4"
             >
                 <h2
@@ -183,12 +192,24 @@ function emitStartAnalysis(track: DeezerTrack, kind: AnalysisKind) {
                 >
                     {{ title }}
                 </h2>
+                <button
+                    v-if="seeAllButton"
+                    type="button"
+                    class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
+                    @click="emit('seeAll')"
+                >
+                    {{ seeAllLabel }}
+                    <ChevronRight
+                        :size="15"
+                        class="transition-transform group-hover:translate-x-0.5"
+                    />
+                </button>
                 <RouterLink
-                    v-if="seeAllTo"
+                    v-else-if="seeAllTo"
                     :to="seeAllTo"
                     class="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-800/70 px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-white/15 hover:bg-zinc-700/80 hover:text-zinc-100"
                 >
-                    Смотреть все
+                    {{ seeAllLabel }}
                     <ChevronRight
                         :size="15"
                         class="transition-transform group-hover:translate-x-0.5"
@@ -217,7 +238,7 @@ function emitStartAnalysis(track: DeezerTrack, kind: AnalysisKind) {
                         :key="row.track.id"
                         size="sm"
                         :title="row.track.title"
-                        :subtitle="row.track.artist?.name"
+                        :subtitle="row.artistName"
                         :cover="row.track.album?.cover_medium || row.track.album?.cover || null"
                         :position="row.track.position ?? row.index + 1"
                         :duration="formatDuration(row.track.duration)"

@@ -4,6 +4,7 @@ import { Clock3, ExternalLink, LoaderCircle, Music, Pause, Play, User } from '@l
 import type { FavoriteTrackProgress, GenreProbability } from '@/shared/api'
 import { Badge } from '@/shared/ui/badge'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { getTrackArtists } from '../model/track-artists'
 import { formatTrackDuration } from '../model/track-format'
 import TrackActionsMenu from './TrackActionsMenu.vue'
 
@@ -51,6 +52,12 @@ const coverUrl = computed(() => {
 })
 
 const duration = computed(() => formatTrackDuration(props.track?.duration))
+const artists = computed(() => {
+    const items = getTrackArtists(props.track ?? {})
+    return items.length
+        ? items
+        : [{ deezerId: null, name: 'Неизвестный артист', picture: null }]
+})
 const canPlay = computed(() => Boolean(props.track?.publicUrl))
 const playLabel = computed(() => {
     if (props.isLoading) return 'Загрузка…'
@@ -222,29 +229,56 @@ function onToggle() {
                         </Badge>
                     </div>
 
-                    <div class="mt-5 flex items-center gap-3">
-                        <img
-                            v-if="track.artistPicture"
-                            :src="track.artistPicture"
-                            :alt="track.artistName || 'Артист'"
-                            class="size-11 shrink-0 rounded-full object-cover ring-1 ring-white/20"
-                        />
-                        <div
-                            v-else
-                            class="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-zinc-300 ring-1 ring-white/10"
-                        >
-                            <User :size="20" />
-                        </div>
-                        <div class="min-w-0">
-                            <p class="truncate text-base font-semibold text-white sm:text-lg">
-                                {{ track.artistName || 'Неизвестный артист' }}
-                            </p>
-                            <p
-                                v-if="track.albumTitle"
-                                class="truncate text-sm text-zinc-300"
+                    <div class="mt-5">
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+                            <template
+                                v-for="artist in artists"
+                                :key="artist.deezerId ?? artist.name"
                             >
-                                {{ track.albumTitle }}
-                            </p>
+                                <RouterLink
+                                    v-if="artist.deezerId"
+                                    :to="`/music/artists/${artist.deezerId}`"
+                                    class="group flex min-w-0 max-w-full items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70"
+                                >
+                                    <img
+                                        v-if="artist.picture"
+                                        :src="artist.picture"
+                                        :alt="artist.name"
+                                        class="size-11 shrink-0 rounded-full object-cover ring-1 ring-white/20 transition-[box-shadow] group-hover:ring-2 group-hover:ring-amber-300/70"
+                                    />
+                                    <div
+                                        v-else
+                                        class="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-zinc-300 ring-1 ring-white/10 transition-[box-shadow] group-hover:ring-2 group-hover:ring-amber-300/70"
+                                    >
+                                        <User :size="20" />
+                                    </div>
+                                    <p
+                                        class="truncate text-base font-semibold text-white transition-colors group-hover:text-amber-300 group-focus-visible:text-amber-300 sm:text-lg"
+                                    >
+                                        {{ artist.name }}
+                                    </p>
+                                </RouterLink>
+                                <div
+                                    v-else
+                                    class="flex min-w-0 max-w-full items-center gap-3"
+                                >
+                                    <img
+                                        v-if="artist.picture"
+                                        :src="artist.picture"
+                                        :alt="artist.name"
+                                        class="size-11 shrink-0 rounded-full object-cover ring-1 ring-white/20"
+                                    />
+                                    <div
+                                        v-else
+                                        class="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-zinc-300 ring-1 ring-white/10"
+                                    >
+                                        <User :size="20" />
+                                    </div>
+                                    <p class="truncate text-base font-semibold text-white sm:text-lg">
+                                        {{ artist.name }}
+                                    </p>
+                                </div>
+                            </template>
                         </div>
                     </div>
 
