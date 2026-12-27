@@ -5,7 +5,7 @@
 Allow users to stop and start background analyses per track:
 
 - genre analysis (MTG-Jamendo ONNX worker);
-- text analysis (Demucs + whisper.cpp worker);
+- text analysis (`faster-whisper` worker);
 - vector representation analysis (Discogs-EffNet averaged embedding in the
   separate `vector-analysis` worker, queued after genre analysis completes).
 
@@ -53,7 +53,7 @@ controls.
   completed. It works even when the automatic genre start flag is off.
 - Text stop (`POST .../analysis/text/stop`) marks a `QUEUED` or `RUNNING` text
   analysis as `STOPPED`, clears `textAnalysisRunId`, resets progress to `0` and
-  stage to `Остановлено`, and cancels active text worker processes.
+  stage to `Остановлено`, and cancels the active text worker job.
 - Text start (`POST .../analysis/text/start`) re-enqueues the track whenever
   audio is stored in S3 and text analysis is stopped, failed, or not started.
   It works even when the automatic text start flag is off.
@@ -219,7 +219,8 @@ npm run build
 npm run lint:fsd
 
 cd ..
-python3 -m py_compile genre-analysis/app/main.py text-analysis/app/main.py vector-analysis/app/main.py
+python3 -m py_compile genre-analysis/app/main.py text-analysis/app/main.py text-analysis/app/lyrics.py vector-analysis/app/main.py
+python3 -m unittest discover -s text-analysis/tests
 docker compose up --build
 ```
 
@@ -229,8 +230,8 @@ Manual:
    the track becomes `STOPPED` and the icon changes to start. Press start and
    verify a new run begins.
 2. During text transcription press the stop icon on the text stage; verify the
-   worker processes are terminated and the text stage shows `Остановлено`.
-   Press start and verify transcription restarts.
+   worker job is cancelled and the text stage shows `Остановлено`. Press start
+   and verify transcription restarts.
 3. During vector analysis press the stop icon on the vector stage; verify it
    becomes `STOPPED`, then press reset and verify `vectorEmbedding` and status
    are cleared while audio remains downloaded.

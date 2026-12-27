@@ -1039,9 +1039,10 @@ export class TrackProcessingService
     trackId: string,
     runId?: string | null,
   ): Promise<void> {
+    if (!runId) return;
     await this.controlWorker(kind, '/internal/control/cancel', {
       trackId,
-      ...(runId ? { runId } : {}),
+      runId,
     });
   }
 

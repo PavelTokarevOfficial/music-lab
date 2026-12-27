@@ -57,10 +57,14 @@ number of downloader or analyzer service instances.
   analysis completion. The API also keeps a fallback that publishes
   `music.text-analysis.jobs` after successful genre analysis when text analysis
   has not started and its auto-start flag is enabled.
-- The `text-analysis` service downloads the same S3 audio, isolates vocals with
-  Demucs, transcribes with whisper.cpp's Whisper Large-v3-Turbo Q5_0 model,
-  uploads a word/timestamp JSON document to S3, and reports status and S3 key
-  to the API callback `POST /internal/text-analysis/status`.
+- The `text-analysis` service downloads the same S3 audio and transcribes it
+  directly with `faster-whisper`'s Whisper Large-v3-Turbo CTranslate2 model in
+  `int8` mode on CPU (4 threads by default, Silero VAD filtering, automatic
+  language detection, and no Demucs vocal separation). It uploads the resulting
+  line/timestamp JSON document to S3 and reports status and S3 key to the API
+  callback `POST /internal/text-analysis/status`. This keeps the analysis much
+  lighter and faster on laptop CPU while avoiding translation to English when
+  the track is not in English.
 - Public track API responses expose `textAnalysisStatus`, `textAnalysisProgress`,
   `textAnalysisStage`, `textAnalysisError`, `textAnalysisS3Key`,
   `textAnalysisProcessingTimeMs`, `textAnalyzedAt`, and
@@ -209,8 +213,9 @@ partition. Python consumers commit manually after a handler completes.
   `genre-analysis/app/main.py`
 - Python vector-analysis service entry point, Kafka consumer, and control
   endpoints: `vector-analysis/app/main.py`, `vector-analysis/Dockerfile`
-- Demucs/whisper.cpp lyrics entry point and Kafka consumer:
-  `text-analysis/app/main.py`
+- `faster-whisper` lyrics entry point, Kafka consumer, and document
+  normalization: `text-analysis/app/main.py`, `text-analysis/app/lyrics.py`,
+  `text-analysis/tests/test_lyrics.py`
 - Bundled neural runtime graphs and metadata:
   `genre-analysis/models/mtg-jamendo` (the vector-analysis image bundles the
   Discogs-EffNet extractor from this directory at build time)
@@ -260,6 +265,7 @@ cd ../front
 npm run build
 
 cd ..
+python3 -m unittest discover -s text-analysis/tests
 docker compose up --build
 ```
 
@@ -301,6 +307,12 @@ Manual:
 - Vector worker: runs as the separate `vector-analysis` service with its own
   `ANALYSIS_CONCURRENCY` and Kafka consumer group `KAFKA_GROUP_ID` (default
   `music-lab-vector-analysis`).
+- Text worker: `WHISPER_MODEL` (default `/models/whisper-large-v3-turbo`),
+  `WHISPER_THREADS` (default `4`), `WHISPER_COMPUTE_TYPE` (default `int8`),
+  `WHISPER_BEAM_SIZE` (default `1`), `WHISPER_LANGUAGE` (default `auto`),
+  `WHISPER_VAD_FILTER` (default `true`), and
+  `WHISPER_VAD_MIN_SILENCE_MS` (default `500`). The Compose service caps CPU at
+  4 cores to avoid loading the whole laptop during transcription.
 
 ## Known limitations
 

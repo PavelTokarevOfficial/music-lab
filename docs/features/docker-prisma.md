@@ -137,7 +137,9 @@ Analyzer environment variables:
   the Discogs-EffNet extractor; see
   [vector-analysis.md](./vector-analysis.md).
 - Text analysis also uses `BACKEND_CALLBACK_URL`, `INTERNAL_SERVICE_TOKEN`,
-  `WHISPER_MODEL`, and `WHISPER_THREADS`.
+  `WHISPER_MODEL`, `WHISPER_THREADS`, `WHISPER_COMPUTE_TYPE`,
+  `WHISPER_BEAM_SIZE`, `WHISPER_LANGUAGE`, `WHISPER_VAD_FILTER`, and
+  `WHISPER_VAD_MIN_SILENCE_MS`.
 
 The MTG-Jamendo ONNX graphs and Essentia metadata are bundled in the
 `genre-analysis` image under `genre-analysis/models/mtg-jamendo`; the

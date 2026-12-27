@@ -287,13 +287,18 @@ services:
       BACKEND_URL: http://back:3000
       BACKEND_CALLBACK_URL: http://back:3000/internal/text-analysis/status
       INTERNAL_SERVICE_TOKEN: text-analysis-internal-token
-      WHISPER_MODEL: /models/ggml-large-v3-turbo-q5_0.bin
+      WHISPER_MODEL: /models/whisper-large-v3-turbo
       WHISPER_THREADS: "4"
+      WHISPER_COMPUTE_TYPE: int8
+      WHISPER_BEAM_SIZE: "1"
+      WHISPER_LANGUAGE: auto
+      WHISPER_VAD_FILTER: "true"
     volumes:
       - music_lab_text_analysis_cache:/root/.cache
     expose:
       - "8000"
-    mem_limit: 8g
+    cpus: "4.0"
+    mem_limit: 4g
     depends_on:
       minio:
         condition: service_healthy

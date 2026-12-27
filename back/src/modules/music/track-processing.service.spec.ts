@@ -540,6 +540,30 @@ describe('TrackProcessingService', () => {
     expect(library.broadcast).toHaveBeenCalled();
   });
 
+  it('does not mark a completed text analysis as cancelled on reset', async () => {
+    const { service, prisma, fetchMock } = createHarness();
+    const track = {
+      id: 'track-1',
+      deezerId: 'deezer-1',
+      status: 'COMPLETED',
+      s3Key: 'tracks/deezer-1/song.mp3',
+      textAnalysisStatus: 'COMPLETED',
+      textAnalysisRunId: null,
+      textAnalysisS3Key: 'text/track-1/result.json',
+    };
+    prisma.track.update.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...track, ...data }),
+    );
+
+    await service.resetTrackText(track as never);
+
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('/internal/control/cancel'),
+      expect.anything(),
+    );
+  });
+
   it('stores the text analysis completion timestamp and duration', async () => {
     const { service, prisma, library } = createHarness();
     prisma.track.findUnique
