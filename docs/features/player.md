@@ -32,7 +32,9 @@ across route changes and ensures only one track plays at a time.
   selecting a nearest-track neighbor does the same, and points without
   `publicUrl` show a disabled play button and explanation.
 - Starting a track row in the admin `/settings/tracks` list creates the queue
-  from the currently loaded all-tracks list items.
+  from the currently loaded all-tracks list items; starting playback from the
+  nested admin track detail page `/settings/tracks/:deezerId` plays that track
+  in the global player just like the media-library track detail page.
 - When a track ends, the next track in the queue starts automatically. When the
   last track ends, playback stops on that track.
 - Tracks whose audio is not ready (`publicUrl` is empty) show a disabled play
@@ -180,7 +182,8 @@ music API as `publicUrl`.
   verify the track starts in the bottom player with the map points as the
   queue; verify the selected playing point is highlighted and its play/pause
   button toggles playback. Verify the same on `/settings/tracks` row play
-  buttons for the admin all-tracks list.
+  buttons for the admin all-tracks list and on the hero play button of
+  `/settings/tracks/:deezerId`.
 
 ## Known limitations
 

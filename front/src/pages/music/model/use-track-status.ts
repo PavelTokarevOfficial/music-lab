@@ -20,13 +20,29 @@ import {
     type StageAction,
     type TrackStage,
 } from '@/entities/track'
-import { queryErrorMessage, useRetryTrackMutation, useTrackAnalysisMutation } from '@/shared/api'
+import {
+    queryErrorMessage,
+    useAdminTrackAnalysisMutation,
+    useRetryAdminTrackMutation,
+    useRetryTrackMutation,
+    useTrackAnalysisMutation,
+} from '@/shared/api'
 
 type TrackStageView = TrackStage & { icon: Component }
 
-export function useTrackStatus(track: () => FavoriteTrackProgress | null) {
+export interface TrackStatusOptions {
+    admin?: () => boolean
+}
+
+export function useTrackStatus(
+    track: () => FavoriteTrackProgress | null,
+    options: TrackStatusOptions = {}
+) {
+    const adminMode = computed(() => options.admin?.() ?? false)
     const analysisMutation = useTrackAnalysisMutation()
     const retryMutation = useRetryTrackMutation()
+    const adminAnalysisMutation = useAdminTrackAnalysisMutation()
+    const adminRetryMutation = useRetryAdminTrackMutation()
     const pendingAction = ref<string | null>(null)
     const actionError = ref('')
 
@@ -213,13 +229,16 @@ export function useTrackStatus(track: () => FavoriteTrackProgress | null) {
         actionError.value = ''
         try {
             if (action.type === 'retry') {
-                await retryMutation.mutateAsync(current.deezerId)
+                if (adminMode.value) await adminRetryMutation.mutateAsync(current.deezerId)
+                else await retryMutation.mutateAsync(current.deezerId)
             } else {
-                await analysisMutation.mutateAsync({
+                const input = {
                     deezerId: current.deezerId,
                     kind: action.kind,
                     action: action.mode,
-                })
+                }
+                if (adminMode.value) await adminAnalysisMutation.mutateAsync(input)
+                else await analysisMutation.mutateAsync(input)
             }
         } catch (reason) {
             actionError.value = queryErrorMessage(reason, 'Не удалось изменить состояние анализа')

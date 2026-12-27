@@ -1,4 +1,8 @@
-import { BadGatewayException, BadRequestException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MusicService } from './music.service.js';
 
@@ -500,5 +504,95 @@ describe('MusicService admin tracks', () => {
     await expect(service.setSharedTrackAnalysis('42', 'genre', 'unknown')).rejects.toBeInstanceOf(
       BadRequestException,
     );
+  });
+
+  it('returns a shared track by Deezer id for the admin detail page', async () => {
+    const track = { id: 'track-1', deezerId: '42' };
+    const prisma = {
+      track: { findUnique: vi.fn(async () => track) },
+    };
+    const library = {
+      toPublicTrack: vi.fn((value: unknown) => ({ ...(value as object), publicUrl: null })),
+    };
+    const service = new MusicService(
+      prisma as never,
+      library as never,
+      {} as never,
+      {} as never,
+    );
+
+    const result = await service.getSharedTrack('42');
+
+    expect(prisma.track.findUnique).toHaveBeenCalledWith({ where: { deezerId: '42' } });
+    expect(library.toPublicTrack).toHaveBeenCalledWith(track);
+    expect(result).toEqual({ id: 'track-1', deezerId: '42', publicUrl: null });
+  });
+
+  it('rejects an unknown shared track on the admin detail page', async () => {
+    const prisma = {
+      track: { findUnique: vi.fn(async () => null) },
+    };
+    const service = new MusicService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(service.getSharedTrack('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('retries all tracks with download errors in one batch and broadcasts once', async () => {
+    const tracks = [
+      { id: 'track-1', deezerId: '10', status: 'FAILED', downloadError: 'boom' },
+      { id: 'track-2', deezerId: '11', status: 'FAILED', downloadError: 'timeout' },
+    ];
+    const prisma = {
+      track: { findMany: vi.fn(async () => tracks) },
+    };
+    const processing = {
+      enqueueDownload: vi.fn(async (track: unknown) => track),
+    };
+    const library = {
+      broadcast: vi.fn(async () => undefined),
+    };
+    const service = new MusicService(
+      prisma as never,
+      library as never,
+      processing as never,
+      {} as never,
+    );
+
+    const result = await service.retryFailedDownloadTracks();
+
+    expect(prisma.track.findMany).toHaveBeenCalledWith({
+      where: { status: 'FAILED', downloadError: { not: null } },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(processing.enqueueDownload).toHaveBeenCalledTimes(2);
+    expect(processing.enqueueDownload).toHaveBeenNthCalledWith(1, tracks[0], false);
+    expect(processing.enqueueDownload).toHaveBeenNthCalledWith(2, tracks[1], false);
+    expect(library.broadcast).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ retried: 2 });
+  });
+
+  it('returns zero without processing or broadcasting when no download errors exist', async () => {
+    const prisma = {
+      track: { findMany: vi.fn(async () => []) },
+    };
+    const processing = { enqueueDownload: vi.fn() };
+    const library = { broadcast: vi.fn() };
+    const service = new MusicService(
+      prisma as never,
+      library as never,
+      processing as never,
+      {} as never,
+    );
+
+    const result = await service.retryFailedDownloadTracks();
+
+    expect(processing.enqueueDownload).not.toHaveBeenCalled();
+    expect(library.broadcast).not.toHaveBeenCalled();
+    expect(result).toEqual({ retried: 0 });
   });
 });

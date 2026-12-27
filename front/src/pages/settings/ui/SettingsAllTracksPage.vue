@@ -3,6 +3,7 @@ import { LoaderCircle, Search } from '@lucide/vue'
 import { TrackList, TrackQueueStats } from '@/entities/track'
 import { Input } from '@/shared/ui/input'
 import { useAdminTracks } from '../model/use-admin-tracks'
+import SettingsTracksBulkBar from './SettingsTracksBulkBar.vue'
 
 const {
     items,
@@ -17,6 +18,7 @@ const {
     search,
     stats,
     actionError,
+    retryingFailedDownloads,
     pendingAnalysisKey,
     currentTrackId,
     isPlaying,
@@ -24,6 +26,7 @@ const {
     pauseTrack,
     startAnalysis,
     retryDownload,
+    retryFailedDownloads,
     deleteTrackPermanently,
 } = useAdminTracks()
 </script>
@@ -77,15 +80,21 @@ const {
         </p>
 
         <template v-else>
-            <TrackList
+            <SettingsTracksBulkBar
                 class="mt-6"
+                :pending="retryingFailedDownloads"
+                @retry-failed-downloads="retryFailedDownloads"
+            />
+
+            <TrackList
+                class="mt-4"
                 :tracks="items"
                 :loading="loading"
                 :columns="2"
                 show-status
                 show-remove
                 :show-library-remove="false"
-                :link-titles="false"
+                link-base="/settings/tracks"
                 is-admin
                 :current-track-id="currentTrackId"
                 :is-playing="isPlaying"

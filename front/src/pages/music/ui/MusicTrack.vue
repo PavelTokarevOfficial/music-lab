@@ -21,9 +21,21 @@ import TrackInfoPanel from './TrackInfoPanel.vue'
 import TrackInfoPanelSkeleton from './TrackInfoPanelSkeleton.vue'
 import TrackLyricsPanel from './TrackLyricsPanel.vue'
 
+const props = withDefaults(
+    defineProps<{
+        context?: 'library' | 'admin'
+    }>(),
+    {
+        context: 'library',
+    }
+)
+
 const route = useRoute()
 const router = useRouter()
 const player = usePlayerStore()
+const isAdminContext = computed(() => props.context === 'admin')
+const detailFallbackPath = computed(() => (isAdminContext.value ? '/settings/tracks' : '/music'))
+const detailLinkBase = computed(() => (isAdminContext.value ? '/settings/tracks' : '/music/tracks'))
 const {
     track,
     loading,
@@ -34,9 +46,12 @@ const {
     actionError: removeError,
     removeTrack,
     deleteTrackPermanently,
-} = useTrackDetail(() => String(route.params.deezerId))
+} = useTrackDetail(() => String(route.params.deezerId), {
+    admin: () => isAdminContext.value,
+})
 const { stages, pendingAction, actionError, errorMessage, genres, runAction } = useTrackStatus(
-    () => track.value
+    () => track.value,
+    { admin: () => isAdminContext.value }
 )
 const {
     lines,
@@ -190,21 +205,26 @@ function pauseTrack() {
 
 async function onRemoveTrack() {
     if (await removeTrack()) {
-        await router.push('/music')
+        await router.push(detailFallbackPath.value)
     }
 }
 
 async function onDeleteTrackPermanently() {
     if (await deleteTrackPermanently()) {
-        await router.push('/music')
+        await router.push(detailFallbackPath.value)
     }
 }
 </script>
 
 <template>
-    <main
+    <component
+        :is="isAdminContext ? 'div' : 'main'"
         :style="themeStyle"
-        class="relative min-h-screen overflow-hidden bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100"
+        :class="
+            isAdminContext
+                ? 'relative overflow-hidden text-zinc-100'
+                : 'relative min-h-screen overflow-hidden bg-zinc-900 px-4 pb-12 pt-24 text-zinc-100'
+        "
     >
         <div
             aria-hidden
@@ -232,6 +252,7 @@ async function onDeleteTrackPermanently() {
                 :is-loading="isLoading"
                 :removing="removing || trackDeletingKey === track?.deezerId"
                 :is-admin="isTrackAdmin"
+                :show-remove="!isAdminContext"
                 :genres="genres"
                 @play="playTrack"
                 @pause="pauseTrack"
@@ -304,6 +325,7 @@ async function onDeleteTrackPermanently() {
                                 :favorite-tracks="albumFavoriteTracks"
                                 :pending-favorite-ids="albumPendingFavoriteIds"
                                 :pending-analysis-key="albumPendingAnalysisKey"
+                                :link-base="detailLinkBase"
                                 status-before-duration
                                 :columns="1"
                                 :current-track-id="albumCurrentTrackId"
@@ -351,7 +373,7 @@ async function onDeleteTrackPermanently() {
                 </div>
             </div>
         </div>
-    </main>
+    </component>
 </template>
 
 <style scoped>

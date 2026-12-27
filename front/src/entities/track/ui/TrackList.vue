@@ -19,6 +19,7 @@ const props = withDefaults(
         isAdmin?: boolean
         showLibraryRemove?: boolean
         linkTitles?: boolean
+        linkBase?: string
         showArtist?: boolean
         showAlbum?: boolean
         columns?: 1 | 2
@@ -37,6 +38,7 @@ const props = withDefaults(
         isAdmin: false,
         showLibraryRemove: true,
         linkTitles: true,
+        linkBase: '/music/tracks',
         showArtist: true,
         showAlbum: true,
         columns: 1,
@@ -187,7 +189,7 @@ const skeletonRows = computed(() => (props.columns === 2 ? 12 : 6))
                         :play-disabled="!track.publicUrl && !isCurrentTrack(track)"
                         :play-title="playTitle(track)"
                         :play-aria-label="playAriaLabel(track)"
-                        :title-to="linkTitles ? `/music/tracks/${track.deezerId}` : ''"
+                        :title-to="linkTitles ? `${linkBase}/${track.deezerId}` : ''"
                         @play="emit('play', track)"
                         @pause="emit('pause')"
                     >

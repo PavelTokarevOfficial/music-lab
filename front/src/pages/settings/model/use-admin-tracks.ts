@@ -3,6 +3,7 @@ import {
     fetchAdminTracks,
     musicKeys,
     queryErrorMessage,
+    retryFailedAdminTrackDownloads,
     useAdminTrackAnalysisMutation,
     useDeleteTrackMutation,
     useRetryAdminTrackMutation,
@@ -23,6 +24,7 @@ export function useAdminTracks() {
     const search = ref('')
     const appliedSearch = ref('')
     const actionError = ref('')
+    const retryingFailedDownloads = ref(false)
     const pendingAnalysisKey = ref<string | null>(null)
     const deletingKey = ref<string | null>(null)
     const sentinel = ref<HTMLElement | null>(null)
@@ -126,6 +128,20 @@ export function useAdminTracks() {
         }
     }
 
+    async function retryFailedDownloads() {
+        if (retryingFailedDownloads.value) return
+        retryingFailedDownloads.value = true
+        actionError.value = ''
+        try {
+            const result = await retryFailedAdminTrackDownloads()
+            if (result.retried > 0) await list.reload()
+        } catch (reason) {
+            actionError.value = queryErrorMessage(reason, 'Не удалось повторить скачивание')
+        } finally {
+            retryingFailedDownloads.value = false
+        }
+    }
+
     async function deleteTrackPermanently(track: FavoriteTrackProgress) {
         if (deletingKey.value) return
         if (
@@ -160,6 +176,7 @@ export function useAdminTracks() {
         search,
         stats,
         actionError,
+        retryingFailedDownloads,
         pendingAnalysisKey,
         deletingKey,
         currentTrackId,
@@ -168,6 +185,7 @@ export function useAdminTracks() {
         pauseTrack,
         startAnalysis,
         retryDownload,
+        retryFailedDownloads,
         deleteTrackPermanently,
     }
 }

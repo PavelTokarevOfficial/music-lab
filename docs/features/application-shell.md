@@ -42,10 +42,11 @@ Provide the shared page layout and navigation between the main application pages
   «Выйти» logout button.
 - `/settings` is an admin-only nested section rendered in a full-height
   full-screen container with a left navigation sidebar. The sidebar contains
-  «Фичефлаги» (`/settings/feature-flags`) and «Все треки»
-  (`/settings/tracks`); `/settings` redirects to `/settings/feature-flags`.
-  The right content pane scrolls independently inside the container and
-  smoothly scrolls to top when the selected section changes.
+  «Все треки» (`/settings/tracks`) first and «Фичефлаги»
+  (`/settings/feature-flags`) second; `/settings` redirects to
+  `/settings/tracks`, and the «Все треки» item stays active on its nested track
+  detail route. The right content pane scrolls independently inside the
+  container and smoothly scrolls to top when the selected section changes.
 - Navigating forward to another page smooth-scrolls the window to top
   (`prefers-reduced-motion` makes it instant). Navigating back via browser
   history, the header back arrow, or `router.back()` restores the previous
@@ -92,9 +93,9 @@ Provide the shared page layout and navigation between the main application pages
 | `/music/albums/:albumId` | Library album detail | Shows album metadata and its saved tracks from the media library |
 | `/music/playlists` | Library playlists list | Paginated saved playlists from PostgreSQL |
 | `/music/playlists/:deezerId` | Library playlist detail | Shows a saved playlist and its Deezer track data |
-| `/settings` | Application settings (admin only) | Redirects to `/settings/feature-flags` |
-| `/settings/feature-flags` | Settings → Фичефлаги | Lists database-backed feature flags in an editable Data Table with search, sorting, typed values, create, edit, and delete |
-| `/settings/tracks` | Settings → Все треки | Admin catalog of all shared tracks with server-side search, infinite-scroll pagination, global queue stats (Всего / Обработано / Осталось plus breakdown), status icons, analysis start/retry, playback, and permanent deletion |
+| `/settings` | Application settings (admin only) | Redirects to `/settings/tracks` |
+| `/settings/tracks` | Settings → Все треки | Admin catalog of all shared tracks with server-side search, infinite-scroll pagination, global queue stats (Всего / Обработано / Осталось plus breakdown), a bulk-actions toolbar with retry-all-download-errors, status icons, analysis start/retry, playback, permanent deletion, and links to the nested track detail page |
+| `/settings/tracks/:deezerId` | Settings → Track detail | Admin version of the track detail page with cover hero, metadata, analysis results, lyrics, album tracks, processing trace, admin analysis/download controls, permanent deletion, and back navigation to `/settings/tracks`; it renders inside the settings content pane with the sidebar still active |
 
 Home routes are children of `/` and Медиатека routes are children of `/music`;
 the same catalog list/detail pages are reused with a `source` prop that selects
@@ -139,7 +140,7 @@ is added later.
   `front/src/shared/api/query-keys.ts`,
   `front/src/shared/api/music-cache.ts`
 - Profile page: `front/src/pages/profile/ui/ProfilePage.vue`
-- Settings layout, pages, and Data Table: `front/src/pages/settings/ui/SettingsLayout.vue`, `front/src/pages/settings/ui/SettingsFeatureFlagsPage.vue`, `front/src/pages/settings/ui/SettingsAllTracksPage.vue`, `front/src/pages/settings/model/use-admin-tracks.ts`, `front/src/pages/settings/ui/FeatureFlagsPanel.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
+- Settings layout, pages, and Data Table: `front/src/pages/settings/ui/SettingsLayout.vue`, `front/src/pages/settings/ui/SettingsFeatureFlagsPage.vue`, `front/src/pages/settings/ui/SettingsAllTracksPage.vue`, `front/src/pages/settings/ui/SettingsTracksBulkBar.vue`, `front/src/pages/settings/model/use-admin-tracks.ts`, `front/src/pages/settings/ui/FeatureFlagsPanel.vue`, `front/src/pages/settings/ui/FeatureFlagRow.vue`
 - Vector representation panel and chart: `front/src/pages/home/ui/VectorRepresentationPanel.vue`, `front/src/pages/home/ui/VectorMapChart.vue`, `front/src/pages/home/model/use-vector-map.ts`
 - Feature flag API helpers: `front/src/pages/settings/api/feature-flags.ts`
 - Shared music search feature: `front/src/features/music-search/ui/MusicSearch.vue`
@@ -189,10 +190,12 @@ Not applicable. Navigation and page rendering are entirely frontend concerns.
 - Verify `/` shows the vector representation map panel as its first content
   block for both `ADMIN` and `USER` accounts.
 - Click the «Настройки» header link and verify `/settings` redirects to
-  `/settings/feature-flags`, shows the full-screen container with left
-  navigation «Фичефлаги» and «Все треки», and each section loads in the right
-  pane. Verify `/settings/tracks` shows global stats, search, track actions,
-  and infinite scroll.
+  `/settings/tracks`, shows the full-screen container with left navigation
+  «Все треки» first and «Фичефлаги» second, and each section loads in the right
+  pane. Verify `/settings/tracks` shows global stats, search, bulk-actions
+  toolbar with retry-all-download-errors, track actions, infinite scroll, and
+  track titles that open `/settings/tracks/:deezerId` with «Все треки» still
+  active in the sidebar and the header back arrow returning to `/settings/tracks`.
 - Scroll down a long page (for example Home or a media list), open a deeper
   detail page, and verify the new page smooth-scrolls to the top. Return with
   browser back or the header back arrow and verify the previous scroll

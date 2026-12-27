@@ -18,6 +18,7 @@ const props = withDefaults(
         pendingAnalysisKey?: string | null
         statusBeforeDuration?: boolean
         seeAllTo?: string
+        linkBase?: string
         columns?: 1 | 2
         currentTrackId?: string | null
         isPlaying?: boolean
@@ -32,6 +33,7 @@ const props = withDefaults(
         pendingAnalysisKey: null,
         statusBeforeDuration: false,
         seeAllTo: '',
+        linkBase: '/music/tracks',
         columns: 2,
         currentTrackId: null,
         isPlaying: false,
@@ -56,7 +58,7 @@ const rows = computed(() =>
             track,
             index,
             favorite,
-            titleTo: downloaded ? `/music/tracks/${track.id}` : '',
+            titleTo: downloaded ? `${props.linkBase}/${track.id}` : '',
             titleHref: downloaded ? '' : (track.link ?? ''),
         }
     })

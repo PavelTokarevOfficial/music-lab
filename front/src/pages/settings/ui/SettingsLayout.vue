@@ -5,11 +5,15 @@ import { Flag, ListMusic } from '@lucide/vue'
 import { ScrollToTopButton } from '@/shared/ui/scroll-to-top'
 
 const sections = [
-    { to: '/settings/feature-flags', label: 'Фичефлаги', icon: Flag },
     { to: '/settings/tracks', label: 'Все треки', icon: ListMusic },
+    { to: '/settings/feature-flags', label: 'Фичефлаги', icon: Flag },
 ]
 
 const route = useRoute()
+
+function isSectionActive(path: string): boolean {
+    return route.path === path || route.path.startsWith(`${path}/`)
+}
 const contentPane = ref<HTMLElement | null>(null)
 
 watch(
@@ -39,8 +43,12 @@ watch(
                         v-for="section in sections"
                         :key="section.to"
                         :to="section.to"
-                        class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-300 transition-colors hover:bg-amber-400/15 hover:text-amber-300"
-                        active-class="bg-amber-500 text-zinc-950 hover:bg-amber-500 hover:text-zinc-950"
+                        :class="
+                            isSectionActive(section.to)
+                                ? 'bg-amber-500 text-zinc-950 hover:bg-amber-500 hover:text-zinc-950'
+                                : 'text-zinc-300 hover:bg-amber-400/15 hover:text-amber-300'
+                        "
+                        class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
                     >
                         <component
                             :is="section.icon"

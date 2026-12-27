@@ -142,6 +142,8 @@ regardless of user library links, used by `/settings/tracks`):
 - `POST /music/admin/tracks/:deezerId/analysis/text/start|stop|reset`
 - `POST /music/admin/tracks/:deezerId/analysis/vector/start|stop|reset`
 - `POST /music/admin/tracks/:deezerId/retry`
+- `POST /music/admin/tracks/retry-failed-downloads` (batch retry for all
+  shared tracks with a download error; used by the `/settings/tracks` bulk bar)
 
 Unknown analysis kind or action returns HTTP 400; an unknown track returns HTTP
 404; non-admin users get HTTP 403.
@@ -252,8 +254,10 @@ Manual:
    a track row (or start in the detail trace) and verify it runs.
 9. Open `/settings/tracks` as admin, click a pending/failed/stopped analysis
    icon on a track not linked to the admin's library, and verify the admin
-   endpoint starts that analysis and updates the row; verify non-admin users
-   get `403` from `/music/admin/tracks/:deezerId/analysis/...`.
+   endpoint starts that analysis and updates the row; open that track's nested
+   detail page `/settings/tracks/:deezerId` and verify the processing trace
+   actions also use the admin endpoints; verify non-admin users get `403` from
+   `/music/admin/tracks/:deezerId/analysis/...`.
 
 ## Known limitations
 

@@ -18,13 +18,14 @@ The flags page is fully manageable: admins can create, edit, and delete any
 flag, including its name, description, key, type, and value.
 
 Settings is an admin-only nested section rendered in a full-height container
-with a left navigation sidebar. It has two sections: «Фичефлаги»
-(`/settings/feature-flags`) and «Все треки» (`/settings/tracks`), with
-`/settings` redirecting to `/settings/feature-flags`. The all-tracks section
-lists, searches, plays, analyzes, and permanently deletes shared tracks and
-shows the global processing queue stats; see [music.md](./music.md). The vector
-representation map now lives on Home for all users; see
-[vector-analysis.md](./vector-analysis.md).
+with a left navigation sidebar. It has two sections: «Все треки»
+(`/settings/tracks`) first and «Фичефлаги» (`/settings/feature-flags`) second,
+with `/settings` redirecting to `/settings/tracks`. The all-tracks section
+lists, searches, plays, analyzes, bulk-retries failed downloads, and permanently
+deletes shared tracks, shows the global processing queue stats, and opens a
+nested track detail page at `/settings/tracks/:deezerId`; see
+[music.md](./music.md). The vector representation map now lives on Home for
+all users; see [vector-analysis.md](./vector-analysis.md).
 
 ## Current behavior
 
@@ -33,8 +34,9 @@ representation map now lives on Home for all users; see
   child routes, and all `/feature-flags` and `/music/admin/*` API routes require
   an authenticated `ADMIN` token.
 - The settings layout renders a full-screen container with a left sidebar
-  containing «Фичефлаги» and «Все треки» links and a separately scrolling right
-  content pane.
+  containing «Все треки» and «Фичефлаги» links in that order and a separately
+  scrolling right content pane. The «Все треки» link stays active on the nested
+  `/settings/tracks/:deezerId` detail route.
 - The «Фичефлаги» page renders flags with the shadcn-vue Table primitives and
   TanStack Table (`@tanstack/vue-table`). It supports search, column sorting,
   inline row editing, row deletion, and adding a new row.
@@ -47,11 +49,12 @@ representation map now lives on Home for all users; see
   Saving creates the flag; cancelling removes the row.
 - Editing the key renames the primary key through `PATCH /feature-flags/:key`.
   Deleting removes the row through `DELETE /feature-flags/:key`.
-- Feature flags and the admin all-tracks list are loaded through cached
-  Vue Query requests; mutations patch the cached feature-flag list/drafts and
-  the admin list reloads after permanent deletion to refresh queue stats.
-  Revisiting either settings section within the cache lifetime reuses cached
-  data (see [request-caching.md](./request-caching.md)).
+- Feature flags, the admin all-tracks list, and the admin track detail query are
+  loaded through cached Vue Query requests; mutations patch the cached
+  feature-flag list/drafts, admin list, and admin detail track, and the admin
+  list reloads after permanent deletion or bulk download retry to refresh
+  statuses and queue stats. Revisiting either settings section within the cache
+  lifetime reuses cached data (see [request-caching.md](./request-caching.md)).
 - Flag values are stored as strings. Boolean values are normalized to `true` or
   `false`; boolean consumer flags currently treat `true` and `1` as enabled and
   other values as disabled.
@@ -114,9 +117,14 @@ Feature flag shape:
 - Feature flags page and table panel:
   `front/src/pages/settings/ui/SettingsFeatureFlagsPage.vue`,
   `front/src/pages/settings/ui/FeatureFlagsPanel.vue`
-- All tracks page and state:
+- All tracks page, bulk-actions bar, and state:
   `front/src/pages/settings/ui/SettingsAllTracksPage.vue`,
+  `front/src/pages/settings/ui/SettingsTracksBulkBar.vue`,
   `front/src/pages/settings/model/use-admin-tracks.ts`
+- Shared track detail page with admin context support:
+  `front/src/pages/music/ui/MusicTrack.vue`,
+  `front/src/pages/music/model/use-track-detail.ts`,
+  `front/src/pages/music/model/use-track-status.ts`
 - Editable row component: `front/src/pages/settings/ui/FeatureFlagRow.vue`
 - Table primitives added via shadcn-vue CLI: `front/src/shared/ui/table/`
   (`@tanstack/vue-table` dependency in `front/package.json`)
@@ -151,14 +159,16 @@ npm run build
 Manual:
 
 1. Open `/settings` using the header «Настройки» link and verify it redirects
-   to `/settings/feature-flags`, the full-screen container shows the left
-   navigation with «Фичефлаги» and «Все треки», and all three analyses
-   (genre, text, vector) appear in the table with name, description, key, type
-   `Чекбокс`, and a checked value.
-2. Switch to «Все треки» and verify the global queue stats block, search,
-   track status icons, analysis actions, and permanent delete are available;
-   return to «Фичефлаги» and confirm the left navigation active state follows
-   the section.
+   to `/settings/tracks`, the full-screen container shows the left navigation
+   with «Все треки» first and «Фичефлаги» second.
+2. Open «Все треки» and verify the global queue stats block, search, bulk
+   retry-all-download-errors action, track status icons, analysis actions,
+   permanent delete, and track detail links are available; return to
+   «Фичефлаги» and verify all three analyses (genre, text, vector) appear in the
+   table with name, description, key, type `Чекбокс`, and a checked value, and
+   the left navigation active state follows the section. Open
+   `/settings/tracks/:deezerId` and verify the nested detail page renders in the
+   right pane with «Все треки» still active.
 3. Edit a row's name, description, key, and type; save and reload the page to
    verify persistence, including renaming the key.
 4. Press «Добавить поле», choose each type, verify the value control changes

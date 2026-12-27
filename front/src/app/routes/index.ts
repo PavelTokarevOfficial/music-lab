@@ -195,7 +195,7 @@ export const router = createRouter({
             children: [
                 {
                     path: '',
-                    redirect: '/settings/feature-flags',
+                    redirect: '/settings/tracks',
                 },
                 {
                     path: 'feature-flags',
@@ -204,6 +204,12 @@ export const router = createRouter({
                 {
                     path: 'tracks',
                     component: SettingsAllTracksPage,
+                },
+                {
+                    path: 'tracks/:deezerId',
+                    component: MusicTrack,
+                    props: { context: 'admin' },
+                    meta: { backTo: '/settings/tracks', backHistory: true },
                 },
             ],
         },

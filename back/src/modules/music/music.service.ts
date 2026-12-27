@@ -252,6 +252,27 @@ export class MusicService {
     return { ...result, queue };
   }
 
+  async getSharedTrack(deezerId: string) {
+    return this.library.toPublicTrack(await this.requireSharedTrack(deezerId));
+  }
+
+  async retryFailedDownloadTracks(): Promise<{ retried: number }> {
+    const tracks = await this.prisma.track.findMany({
+      where: { status: 'FAILED', downloadError: { not: null } },
+      orderBy: { createdAt: 'desc' },
+    });
+    let retried = 0;
+    try {
+      for (const track of tracks) {
+        await this.processing.enqueueDownload(track, false);
+        retried += 1;
+      }
+    } finally {
+      if (retried > 0) await this.library.broadcast();
+    }
+    return { retried };
+  }
+
   async getLibraryArtists(index?: string, limit?: string) {
     const pagination = this.parsePagination(index, limit, HOME_SECTION_LIMIT);
     return this.library.listArtists(pagination.index, pagination.limit);

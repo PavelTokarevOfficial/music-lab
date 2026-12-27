@@ -171,6 +171,21 @@ function updateLibraryTrackLists(
     )
 }
 
+function updateAdminTrackDetails(
+    queryClient: QueryClient,
+    byId: Map<string, FavoriteTrackProgress>
+): void {
+    queryClient.setQueriesData<FavoriteTrackProgress>(
+        { queryKey: musicKeys.adminTrackPrefix() },
+        (track) => {
+            if (!track) return track
+            const updated = byId.get(track.deezerId)
+            if (!updated) return track
+            return mergeIfChanged(track, updated)
+        }
+    )
+}
+
 export function applyMusicSnapshot(queryClient: QueryClient, snapshot: MusicSnapshot): void {
     const artists = snapshot.artists as unknown as FavoriteArtist[]
     const tracks = snapshot.tracks ?? []
@@ -190,6 +205,7 @@ export function applyMusicSnapshot(queryClient: QueryClient, snapshot: MusicSnap
         musicKeys.adminTracksPrefix(),
         (items) => updateExistingTracks(items, byId)
     )
+    updateAdminTrackDetails(queryClient, byId)
 
     const artistsById = new Map(artists.map((artist) => [artist.deezerId, artist]))
     updateInfinitePages<FavoriteArtist>(queryClient, musicKeys.libraryArtistsPrefix(), (items) =>
@@ -229,6 +245,7 @@ export function applyMusicTrack(queryClient: QueryClient, track: FavoriteTrackPr
         musicKeys.adminTracksPrefix(),
         (items) => updateExistingTracks(items, byId)
     )
+    updateAdminTrackDetails(queryClient, byId)
 }
 
 export function applyAdminTrackUpdate(
@@ -242,6 +259,7 @@ export function applyAdminTrackUpdate(
         musicKeys.adminTracksPrefix(),
         (items) => updateExistingTracks(items, byId)
     )
+    updateAdminTrackDetails(queryClient, byId)
     updateFavoritesTrackCollection(queryClient, (items) => updateExistingTracks(items, byId))
     updateLibraryTrackLists(queryClient, (items) => updateExistingTracks(items, byId))
     updateDetailTracks(queryClient, (items) => updateExistingTracks(items, byId))
@@ -365,6 +383,7 @@ export function applyPermanentTrackDelete(queryClient: QueryClient, deezerId: st
         musicKeys.adminTracksPrefix(),
         (items) => filterTracks(items, deezerId)
     )
+    queryClient.removeQueries({ queryKey: musicKeys.adminTrack(deezerId), exact: true })
     invalidateOrRemoveInactiveQueries(queryClient, musicKeys.libraryAlbumsPrefix())
     invalidateOrRemoveInactiveQueries(queryClient, musicKeys.libraryAlbumPrefix())
     invalidateOrRemoveInactiveQueries(queryClient, musicKeys.vectorMap())

@@ -23,13 +23,17 @@ is unchanged.
   refetches in the background while keeping cached data available.
 - Paginated music lists and the admin all-tracks list use cached infinite
   queries. Infinite scroll, load-more progress/error retry, and explicit
-  reload/reset behavior remain available.
+  reload/reset behavior remain available. The admin track detail page uses a
+  cached `['music', 'admin-track', deezerId]` query so revisiting a track
+  within `staleTime` reuses the data.
 - Music mutations update the shared cache immediately with the server
   response: favorite track/artist/playlist add/remove, playlist/track analysis
   start/stop/reset and download retry, admin track analysis/retry, and admin
-  permanent track deletion. Derived lists that cannot be patched locally
-  (library albums, album/artist details, admin track queue stats) are
-  invalidated or reloaded as needed.
+  permanent track deletion. Admin track detail queries are patched alongside
+  admin list rows and removed after permanent deletion. Bulk retry of failed
+  admin downloads reloads the admin all-tracks list query to refresh statuses
+  and queue stats. Derived lists that cannot be patched locally (library
+  albums, album/artist details) are invalidated or reloaded as needed.
 - Feature-flag create/update/delete mutations patch the cached feature-flag
   list and drafts directly. The admin all-tracks list caches each
   `limit + search query` key and reloads after permanent deletion so global
@@ -38,10 +42,10 @@ is unchanged.
   while the user is authenticated. It applies realtime cache updates to the
   shared queries:
   - `music-updated` replaces the full favorites snapshot (`artists`, `tracks`,
-    `playlists`, `queue`) and updates matching library list/detail and admin
-    track rows;
+    `playlists`, `queue`) and updates matching library list/detail, admin list,
+    and admin detail track queries;
   - `track-progress` merges a single updated track row into cached favorites,
-    library, detail, and admin lists.
+    library, detail, admin lists, and admin track detail queries.
   Because realtime updates patch the cache instead of per-page local state, all
   mounted pages and later cached navigation stay consistent.
 - Login, logout, session clear, failed session restore, and unauthorized
@@ -76,6 +80,7 @@ is unchanged.
 - Cached page/feature models:
   `front/src/pages/home/model/use-home.ts`,
   `front/src/pages/home/model/use-vector-map.ts`,
+  `front/src/pages/music/model/use-track-detail.ts`,
   `front/src/pages/music/model/use-*.ts`,
   `front/src/features/music-search/model/use-music-search.ts`,
   `front/src/pages/settings/model/use-admin-tracks.ts`,
@@ -106,8 +111,10 @@ music, admin, feature-flag, and lyrics endpoints and the existing
   and cached pages reflect the change when revisited.
 - Verify infinite scroll still appends pages, load-more errors can be retried,
   and explicit retry/reload resets the query.
-- Verify admin all-tracks search requests are cached per query string and
-  permanent deletion refreshes the list and queue stats.
+- Verify admin all-tracks search requests are cached per query string, track
+  detail queries are reused per Deezer ID, and permanent deletion refreshes the
+  list and queue stats; bulk download retry reloads the admin list after
+  re-enqueueing tracks.
 - Verify feature-flag create, edit, and delete update the table immediately and
   survive revisiting the settings page within the cache lifetime.
 - Trigger realtime processing/favorite updates and verify mounted lists and

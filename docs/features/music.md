@@ -118,9 +118,10 @@ asynchronously through the Kafka processing pipeline.
   realtime updates keep it current (see
   [request-caching.md](./request-caching.md)).
 - Admin settings `/settings` is a nested admin-only section in a full-screen
-  container with left navigation «Фичефлаги» (`/settings/feature-flags`) and
-  «Все треки» (`/settings/tracks`; `/settings` redirects to feature flags). The
-  «Все треки» section manages all shared tracks regardless of library links:
+  container with left navigation «Все треки» (`/settings/tracks`) first and
+  «Фичефлаги» (`/settings/feature-flags`) second; `/settings` redirects to
+  `/settings/tracks`. The «Все треки» section manages all shared tracks
+  regardless of library links:
   - a server-side search input filters by title, artist, album, or Deezer ID
     (300 ms debounce) and resets infinite-scroll pagination;
   - the global queue stats block from the Медиатека page (`Всего / Обработано /
@@ -138,11 +139,21 @@ asynchronously through the Kafka processing pipeline.
     track rows with cover, title, artist/album, full status icons, play/pause,
     analysis start/retry, download retry, and action menu with permanent
     «Удалить из базы» (no per-user «Удалить» item);
-  - clicking pending/failed/stopped analysis icons starts the analysis for the
-    shared track through admin endpoints, even if the admin has not linked the
-    track to their own library;
-  - tracks are not linked to a detail page from this section (`linkTitles=false`)
-    and errors are shown inline with retry.
+  - above the songs table is a reusable bulk-actions toolbar. Its first action
+    is «Повтор скачивания»: it asks the backend to re-enqueue every shared track
+    currently in `FAILED` status with a non-null `downloadError`, shows a
+    spinner while the request is running, surfaces errors inline, and reloads
+    the list/stats when at least one track was retried;
+  - track titles link to the nested admin track detail page
+    `/settings/tracks/:deezerId`; errors are shown inline with retry;
+  - the nested admin track detail page reuses the media-library track detail
+    experience inside the settings content pane (cover-derived hero, metadata,
+    analysis results, lyrics, album tracks, and processing trace) but loads the
+    shared track from `GET /music/admin/tracks/:deezerId`, sends status-trace
+    retry and analysis actions to the admin endpoints, hides the per-user
+    «Удалить» action, keeps the admin-only «Удалить из базы» action, links album
+    tracks under `/settings/tracks`, and returns to `/settings/tracks` after
+    deletion or via the header back arrow.
 - Media library track rows show cover, title, artist/album, compact inline
   status icons (download, genre analysis, text analysis, vector representation,
   done), and a compact
@@ -371,11 +382,16 @@ asynchronously through the Kafka processing pipeline.
   `front/src/pages/settings/ui/SettingsLayout.vue`,
   `front/src/pages/settings/ui/SettingsFeatureFlagsPage.vue`,
   `front/src/pages/settings/ui/SettingsAllTracksPage.vue`,
+  `front/src/pages/settings/ui/SettingsTracksBulkBar.vue`,
   `front/src/pages/settings/ui/FeatureFlagsPanel.vue`,
   `front/src/pages/settings/ui/FeatureFlagRow.vue`,
   `front/src/pages/settings/model/use-feature-flags.ts`,
   `front/src/pages/settings/model/use-admin-tracks.ts`,
   `front/src/pages/settings/api/feature-flags.ts`
+- Shared track detail page and admin-context support:
+  `front/src/pages/music/ui/MusicTrack.vue`,
+  `front/src/pages/music/model/use-track-detail.ts`,
+  `front/src/pages/music/model/use-track-status.ts`
 - Header link and profile page: `front/src/widgets/header/ui/Header.vue`,
   `front/src/pages/profile/ui/ProfilePage.vue`
 - API base: `VITE_API_URL`, with `http://localhost:3000` as fallback.
@@ -420,6 +436,12 @@ asynchronously through the Kafka processing pipeline.
     `{ items, index, limit, hasMore, queue }` over all shared `Track` rows,
     default limit 20, optional case-insensitive substring search over title,
     artist, album, and Deezer ID; `queue` is the global processing stats block;
+  - `GET /music/admin/tracks/:deezerId` returns the public track shape for any
+    shared track regardless of user library links, or 404 when unknown;
+  - `POST /music/admin/tracks/retry-failed-downloads` finds shared tracks with
+    `status = FAILED` and a non-null `downloadError`, re-enqueues each download
+    through the processing pipeline with one broadcast when any were queued, and
+    returns `{ retried }`;
   - `POST /music/admin/tracks/:deezerId/retry` retries processing for any
     shared track;
   - `POST /music/admin/tracks/:deezerId/analysis/:kind/start|stop|reset` with
@@ -538,13 +560,21 @@ WebSocket events are documented in
   loaded content renders without skeleton flash.
 - On Медиатека, verify cached favorite tracks and artists render immediately
   when only albums or playlists are still loading.
-- Open `/settings/tracks` as admin and verify the nested sidebar navigation,
+- Open `/settings` as admin and verify it redirects to `/settings/tracks` and
+  the sidebar lists «Все треки» before «Фичефлаги». On `/settings/tracks` verify
   the global stats block (`Всего / Обработано / Осталось`), debounced search by
-  title/artist/album/Deezer ID, infinite scroll of 20-track pages, analysis
+  title/artist/album/Deezer ID, the bulk-actions toolbar with
+  retry-all-download-errors (including spinner, retried/empty notice, error
+  handling, and list/stats reload), infinite scroll of 20-track pages, analysis
   start/retry icons, permanent delete with confirmation and queue-stats
-  refresh, and the absence of the per-user «Удалить» action. Verify regular
-  users cannot open `/settings/tracks` and get 403 from
-  `/music/admin/tracks`.
+  refresh, and the absence of the per-user «Удалить» action. Verify track
+  titles open `/settings/tracks/:deezerId` inside the settings pane with
+  «Все треки» still active, the detail page loads shared tracks absent from the
+  admin's favorites, status actions use admin endpoints, the album list links
+  stay under `/settings/tracks`, «Удалить» is hidden, «Удалить из базы» works
+  and returns to `/settings/tracks`, and the header back arrow returns to
+  `/settings/tracks`. Verify regular users cannot open `/settings/tracks` or
+  `/settings/tracks/:deezerId` and get 403 from `/music/admin/*`.
 - Open `/music/tracks`, `/music/artists`, `/music/albums`, and
   `/music/playlists` and verify paginated loading while scrolling.
 - Add and remove favorites, reopen the page, and verify PostgreSQL-backed local

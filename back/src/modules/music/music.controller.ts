@@ -66,6 +66,18 @@ export class MusicController {
   }
 
   @Roles('ADMIN')
+  @Get('admin/tracks/:deezerId')
+  adminTrack(@Param('deezerId') deezerId: string) {
+    return this.musicService.getSharedTrack(deezerId);
+  }
+
+  @Roles('ADMIN')
+  @Post('admin/tracks/retry-failed-downloads')
+  adminRetryFailedDownloads() {
+    return this.musicService.retryFailedDownloadTracks();
+  }
+
+  @Roles('ADMIN')
   @Post('admin/tracks/:deezerId/retry')
   adminRetryTrack(@Param('deezerId') deezerId: string) {
     return this.musicService.retrySharedTrack(deezerId);

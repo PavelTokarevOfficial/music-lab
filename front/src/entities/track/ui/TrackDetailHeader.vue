@@ -16,6 +16,7 @@ const props = withDefaults(
         isLoading?: boolean
         removing?: boolean
         isAdmin?: boolean
+        showRemove?: boolean
         genres?: GenreProbability[]
     }>(),
     {
@@ -25,6 +26,7 @@ const props = withDefaults(
         isLoading: false,
         removing: false,
         isAdmin: false,
+        showRemove: true,
         genres: () => [],
     }
 )
@@ -147,6 +149,7 @@ function onToggle() {
                 <TrackActionsMenu
                     :track-title="track.title"
                     :is-admin="isAdmin"
+                    :show-remove="showRemove"
                     :disabled="removing"
                     trigger-class="bg-zinc-950/45 ring-1 ring-white/10 backdrop-blur-md hover:bg-zinc-800/80"
                     @remove="emit('remove')"

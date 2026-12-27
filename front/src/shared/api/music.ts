@@ -226,6 +226,10 @@ export interface AdminTracksResponse extends PagedResult<FavoriteTrackProgress> 
     queue: QueueStats
 }
 
+export interface AdminRetryFailedResponse {
+    retried: number
+}
+
 export interface FavoritesResponse {
     artists: FavoriteArtist[]
     tracks: FavoriteTrackProgress[]
@@ -331,6 +335,16 @@ export function fetchAdminTracks(params: {
     if (params.q) search.set('q', params.q)
     const query = search.toString()
     return request<AdminTracksResponse>(`/music/admin/tracks${query ? `?${query}` : ''}`)
+}
+
+export function fetchAdminTrack(deezerId: string): Promise<FavoriteTrackProgress> {
+    return request<FavoriteTrackProgress>(`/music/admin/tracks/${encodeURIComponent(deezerId)}`)
+}
+
+export function retryFailedAdminTrackDownloads(): Promise<AdminRetryFailedResponse> {
+    return request<AdminRetryFailedResponse>('/music/admin/tracks/retry-failed-downloads', {
+        method: 'POST',
+    })
 }
 
 export function fetchLibraryArtists(params: {

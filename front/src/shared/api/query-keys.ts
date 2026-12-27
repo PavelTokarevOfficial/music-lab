@@ -28,4 +28,6 @@ export const musicKeys = {
     adminTracksPrefix: () => [...musicKeys.all(), 'admin-tracks'] as const,
     adminTracks: (limit: number, query: string) =>
         [...musicKeys.adminTracksPrefix(), limit, query] as const,
+    adminTrackPrefix: () => [...musicKeys.all(), 'admin-track'] as const,
+    adminTrack: (deezerId: string) => [...musicKeys.adminTrackPrefix(), deezerId] as const,
 }
